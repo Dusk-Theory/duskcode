@@ -189,6 +189,7 @@ pub struct Workspace {
     pub right_scroll: ScrollHandle,
     /// Where the sidebar's chats are scrolled.
     pub chats_scroll: ScrollHandle,
+    pub hovered_chat: Option<String>,
     /// A project just added, which the sidebar scrolls to on the next frame.
     pub reveal: Option<crate::columns::sidebar::Reveal>,
     /// The right column's modules top to bottom, every one once.
@@ -334,6 +335,7 @@ pub struct Workspace {
     /// What the shown chat changed; `None` until the core answers.
     pub chat_changes: Option<dusk_protocol::project::ChatChanges>,
     /// The files changed in the shown chat's own folder, with their lines.
+    pub preview_diff: Option<(String, String)>,
     pub chat_files: Vec<dusk_protocol::project::FileDiff>,
     /// The job unfolded in the Background tasks list, and what it printed as last read.
     pub job_open: Option<(String, Option<String>)>,
@@ -380,6 +382,9 @@ pub struct Workspace {
     pub edge_drag: Option<crate::columns::edge::Drag>,
     /// Files to send with the next message.
     pub attachments: Vec<PathBuf>,
+    pub completion: chat::composer::Completion,
+    pub copying: Vec<(Option<String>, u64)>,
+    pub checklist: HashSet<(String, usize, usize, String)>,
     /// Long pasted texts, sent as the core's paste tags so it keeps them as files.
     pub pastes: Vec<String>,
     /// Messages written while the agent works: each sits above the composer,
@@ -397,6 +402,7 @@ pub struct Workspace {
     /// What `rows` were built from: the chat, its shape, whether a turn ran and the turn
     /// whose way is held open.
     pub rows_key: Option<(String, u64, bool, Option<usize>)>,
+    pub selection: crate::pages::chat::quote::Selection,
     pub navigator_open: bool,
     /// Fields for the settings a plugin lacks, in its detail window.
     pub secret_inputs: Vec<(String, Entity<InputState>)>,

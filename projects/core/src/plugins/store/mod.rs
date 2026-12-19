@@ -685,3 +685,7 @@ fn skill_folders(folder: &Path) -> Result<Vec<String>> {
     }
     Ok(names)
 }
+
+pub(crate) async fn skill_text(url: &str) -> anyhow::Result<Vec<u8>> {
+    fetch::fetch(url, 32 * 1024, fetch::Via::Direct).await
+}

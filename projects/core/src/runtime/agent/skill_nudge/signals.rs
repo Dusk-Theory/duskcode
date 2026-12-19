@@ -57,10 +57,22 @@ const CORRECTIONS: &[&str] = &[
     "я же говорил",
     "я же сказал",
     "опять ты",
+    "почему опять",
+    "ты снова",
+    "я уже просил",
+    "забыл про",
+    "you missed",
+    "same mistake",
 ];
 
 /// Phrases that state a rule for later.
 const REMEMBERS: &[&str] = &[
+    "update this skill",
+    "improve this skill",
+    "обнови скилл",
+    "дополни скилл",
+    "обнови навык",
+    "впредь используй",
     "remember to",
     "remember that",
     "from now on",

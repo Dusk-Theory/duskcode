@@ -317,7 +317,7 @@ fn pinned(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
         .flex()
         .flex_col()
         .gap_0p5()
-        .child(widgets::caption("Pinned", cx));
+        .child(widgets::caption("Pinned", cx).px_3().pt_3());
     for thread in &pinned {
         list = list.child(threads::chat_row(
             ws,

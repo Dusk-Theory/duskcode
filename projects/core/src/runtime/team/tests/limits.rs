@@ -52,7 +52,7 @@ async fn a_member_has_only_the_tools_of_the_allowlist() {
     // It reads to plan, and hands work out through the plan alone.
     let has = |name: &str| lead.iter().any(|offered| offered == name);
     assert!(
-        has("tasks") && has("read_file") && has("search_files"),
+        has("tasks") && has("project_graph") && !has("read_file") && !has("search_files"),
         "{lead:?}"
     );
     assert!(
@@ -73,7 +73,7 @@ async fn a_member_that_calls_a_tool_it_was_not_given_is_refused() {
     // The member tries to rewrite the plan and to start an agent before it answers.
     let rig = Rig::with(
         "team_tool_refused",
-        "mode: TEAM\nteam:\n  tools:\n    general: [read_file, tasks, ask_agent]\n",
+        "mode: TEAM\nteam:\n  tools:\n    general: [project_graph, tasks, ask_agent]\n",
         move |asked| match asked.lead {
             true => Out::Say("Noted.".into()),
             false => match calls.fetch_add(1, Ordering::Relaxed) {
@@ -101,7 +101,7 @@ async fn a_member_that_calls_a_tool_it_was_not_given_is_refused() {
     // The settings named `tasks` and `ask_agent` for the role, and gave neither: a
     // list narrows what a member may have and adds nothing to it.
     let member = rig.members().await.remove(0);
-    assert_eq!(rig.offered(&member), ["read_file"]);
+    assert_eq!(rig.offered(&member), ["project_graph"]);
     let results: Vec<String> = sqlx::query_scalar(
         "SELECT content FROM messages WHERE thread_id = ? AND content LIKE '%unknown tool%'",
     )

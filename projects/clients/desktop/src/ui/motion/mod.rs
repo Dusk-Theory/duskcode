@@ -53,7 +53,7 @@ pub const HOVER_IN: Duration = Duration::from_millis(60);
 pub const HOVER_OUT: Duration = Duration::from_millis(100);
 /// How long the pointer rests on a drag edge before it lights and answers, so sweeping
 /// across the window does not flash it or start a resize.
-pub const DIVIDER_HOVER_DELAY: Duration = Duration::from_millis(400);
+pub const DIVIDER_HOVER_DELAY: Duration = Duration::from_millis(110);
 /// An armed drag edge lighting, and going out when the pointer has left.
 pub const DIVIDER_FADE: Duration = Duration::from_millis(120);
 /// A menu, a popup or a note appearing.

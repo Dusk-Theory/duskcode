@@ -11,6 +11,7 @@ mod lists;
 mod marks;
 mod mention;
 mod send;
+mod storage;
 mod suggest;
 
 pub use attach::paste_label;
@@ -33,7 +34,19 @@ use gpui_kit::{
 use super::dock::panel;
 use crate::workspace::Workspace;
 use attach::{PASTE_THRESHOLD, attach_menu, strip};
+pub use mention::Completion;
 use mention::mention_menu;
+actions!(
+    duskcode,
+    [
+        CompleteUp,
+        CompleteDown,
+        CompletePick,
+        CompleteHide,
+        ComposerTab,
+        ComposerBackTab
+    ]
+);
 
 /// The widest the chat's text column is: the transcript's rows and the box over them.
 pub const WIDTH: f32 = 780.;
@@ -148,7 +161,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
     let under_right = place(&layout.under_right, window, cx);
     let accent = cx.theme().primary;
     let writing = gpui_kit::Focusable::focus_handle(ws.composer.read(cx), cx).is_focused(window);
-    let mentions = mention_menu(ws, cx).or_else(|| super::commands::menu(ws, cx));
+    let mentions = writing.then(|| mention_menu(ws, cx)).flatten();
     let chips = strip(ws, cx);
     let hint = suggest::tab_hint(ws, cx);
     // Written in, the box takes on a soft glow that comes and goes over a moment; its edge
@@ -186,6 +199,25 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
         });
     }
     let card = div()
+        .key_context(if mentions.is_some() {
+            "Completion"
+        } else {
+            "Composer"
+        })
+        .on_action(cx.listener(|ws, _: &CompleteUp, _, cx| ws.step_completion(false, cx)))
+        .on_action(cx.listener(|ws, _: &CompleteDown, _, cx| ws.step_completion(true, cx)))
+        .on_action(cx.listener(|ws, _: &CompleteHide, _, cx| ws.dismiss_completion(cx)))
+        .on_action(cx.listener(|ws, _: &CompletePick, window, cx| {
+            ws.pick_completion(window, cx);
+        }))
+        .on_action(cx.listener(|ws, _: &ComposerTab, window, cx| ws.composer_tab(window, cx)))
+        .on_action(cx.listener(|ws, _: &ComposerBackTab, window, cx| {
+            if ws.composer.read(cx).value().is_empty() {
+                ws.next_mode(cx);
+            } else if !ws.list_edit(ListKey::Outdent, window, cx) {
+                cx.propagate();
+            }
+        }))
         .flex()
         .flex_col()
         .rounded(px(crate::ui::radius::XL))
@@ -304,7 +336,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
             for entry in item.entries() {
                 match entry {
                     ClipboardEntry::ExternalPaths(paths) => {
-                        ws.attachments.extend(paths.paths().iter().cloned());
+                        ws.attach_paths(paths.paths().to_vec(), cx);
                         found = true;
                     }
                     // A screenshot becomes a file; on send the core copies it among the
@@ -312,10 +344,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                     ClipboardEntry::Image(image)
                         if matches!(image.format, ImageFormat::Png | ImageFormat::Jpeg) =>
                     {
-                        match ws.keep_pasted_image(image) {
-                            Ok(path) => ws.attachments.push(path),
-                            Err(error) => ws.fail(error, cx),
-                        }
+                        ws.attach_picture(image, cx);
                         found = true;
                     }
                     _ => {}
@@ -377,24 +406,21 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 cx.stop_propagation();
             } else if keys.key == "tab" && !keys.modifiers.shift && !keys.modifiers.control {
                 cx.stop_propagation();
-                // Over a mention or a command, Tab completes it, as in the TUI; over the
-                // empty box it takes in the suggestion shown there.
-                if ws.accept_suggestion(window, cx) {
-                    // Taken in.
-                } else if let Some(name) = ws.mention_matches(cx).first().cloned() {
-                    ws.complete_mention(name, cx);
-                } else if let Some((name, _)) = ws.command_matches(cx).first().copied() {
-                    ws.complete_command(name, window, cx);
-                } else if ws.list_edit(ListKey::Indent, window, cx) {
-                    // A list line took Tab in a level.
-                } else {
-                    ws.next_mode(cx);
-                }
+                ws.composer_tab(window, cx);
             }
         }))
 }
 
 impl Workspace {
+    pub fn composer_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.accept_suggestion(window, cx)
+            && !self.pick_completion(window, cx)
+            && !self.list_edit(ListKey::Indent, window, cx)
+        {
+            self.next_mode(cx);
+        }
+    }
+
     /// Puts `text` in the box as one edit Cmd+Z takes back, the caret after it;
     /// `set_value` would wipe the box's history. Leaves the box alone when it has the text.
     pub fn write_composer(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {

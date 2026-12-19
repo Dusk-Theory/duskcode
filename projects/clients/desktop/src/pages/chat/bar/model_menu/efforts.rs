@@ -63,8 +63,8 @@ pub fn render(ws: &Workspace, width: f32, window: &mut Window, cx: &mut Context<
     let set = ws.shown_effort();
     // While the thumb is held the name is the level under it.
     let live = ws.held_effort(levels).map(Some).unwrap_or(set);
-    let model = ws.chat_model().unwrap_or_default();
-    let model = model.rsplit('/').next().unwrap_or_default().to_owned();
+    let full = ws.chat_model().unwrap_or_default();
+    let model = full.rsplit('/').next().unwrap_or_default().to_owned();
     let corner = |id: &'static str, icon: IconName, tip: &'static str, level: Option<Effort>| {
         Button::new(id)
             .ghost()
@@ -105,7 +105,7 @@ pub fn render(ws: &Workspace, width: f32, window: &mut Window, cx: &mut Context<
                         .child(title(live)),
                 )
                 .child(
-                    div()
+                    super::with_full_name(div().id("effort-model-name"), &full)
                         .max_w_full()
                         .truncate()
                         .small()

@@ -27,9 +27,9 @@ use crate::{
     state::artifacts::ArtifactStore,
     state::{Identity, State},
     tools::{
-        AgentState, Approvals, AskAgent, AskUser, Branch, DisplayAudio, DisplayImage, DrawDiagram,
-        Jobs, McpTool, MessageParent, PlanEdit, ReadHistory, Remember, RunCommand, SearchWorkshop,
-        Show, SuggestFromWorkshop, SuggestNext, Tasks, ToolRegistry, ToolScope,
+        AgentState, Approvals, AskAgent, AskUser, DisplayAudio, DisplayImage, DrawDiagram, Jobs,
+        McpTool, MessageParent, PlanEdit, ReadHistory, Remember, RunCommand, SearchWorkshop, Show,
+        SuggestFromWorkshop, SuggestNext, Tasks, ToolRegistry, ToolScope,
     },
 };
 
@@ -148,7 +148,6 @@ impl Launcher {
         };
         tools.add(Box::new(RunCommand::with_jobs(owner.clone())));
         tools.add(Box::new(Jobs(owner)));
-        tools.add(Box::new(Branch));
         let history = ReadHistory::new(Arc::clone(&self.state), thread_id.to_owned());
         tools.add(Box::new(history));
         let tasks = Tasks::new(Arc::clone(&self.state), thread_id.to_owned());
@@ -378,15 +377,12 @@ mod tests {
         ("agent_state", true, false),
         ("ask_agent", false, false),
         ("ask_user", true, false),
-        ("branch", false, false), // true for status and list only, both ways
-        ("changes", true, true),
         ("click", false, false),
         ("computer_actions", false, false),
         ("display_audio", true, false),
         ("display_image", true, false),
         ("draw_diagram", true, false),
         // A second run would not find `old` again, and says so: asked anew instead.
-        ("edit_file", false, false),
         ("jobs", false, false), // true for list, status and output only, both ways
         ("load_skill", true, true),
         ("message_parent", false, false),
@@ -394,14 +390,12 @@ mod tests {
         ("project_graph", true, true),
         ("physical_input", false, false),
         ("press_keys", false, false),
-        ("read_file", true, true),
         ("read_history", true, true),
         ("recall", true, true),
         ("remember", true, false),
         ("remember_project", true, false),
         ("run_command", false, false),
         ("screenshot", true, false),
-        ("search_files", true, true),
         ("search_workshop", true, true),
         ("show", true, false),
         ("suggest_from_workshop", true, false),
@@ -411,7 +405,6 @@ mod tests {
         ("tasks", false, false),
         ("type_text", false, false),
         ("window_session", false, false),
-        ("write_file", false, false),
     ];
 
     /// The registries a chat (depth 0) and an agent (depth 1) get, as the launcher builds
@@ -466,10 +459,7 @@ mod tests {
     #[tokio::test]
     async fn argument_dependent_tools_repeat_only_for_reads() {
         let (chat, _) = registries("arguments").await;
-        let cases: [(&str, Value, bool); 14] = [
-            ("branch", json!({"action": "status"}), true),
-            ("branch", json!({"action": "list"}), true),
-            ("branch", json!({"action": "merge"}), false),
+        let cases: [(&str, Value, bool); 11] = [
             ("jobs", json!({"action": "list"}), true),
             ("jobs", json!({"action": "status", "job_id": "j"}), true),
             ("jobs", json!({"action": "output", "job_id": "j"}), true),

@@ -29,6 +29,8 @@ pub struct State {
     pub(super) typed: u64,
     /// The edit the last check of the form was made after.
     pub(super) checked: Option<u64>,
+    /// Saving the configuration can fail independently of the provider probe.
+    pub(super) save_error: Option<String>,
     /// The connection is being saved.
     pub(super) connecting: bool,
     /// The provider the form just connected, whose models it lists.
@@ -78,6 +80,10 @@ impl State {
             window,
             |ws, _, event: &InputEvent, window, cx| match event {
                 InputEvent::PressEnter { .. } => ws.connect_provider(window, cx),
+                InputEvent::Change => {
+                    ws.providers_page.save_error = None;
+                    cx.notify();
+                }
                 _ => cx.notify(),
             },
         )
@@ -91,6 +97,7 @@ impl State {
             first_model: None,
             typed: 0,
             checked: None,
+            save_error: None,
             connecting: false,
             connected: None,
             checks: HashMap::new(),
@@ -131,6 +138,7 @@ impl Workspace {
     /// the typing has stopped for a moment.
     fn form_typed(&mut self, cx: &mut Context<Self>) {
         let page = &mut self.providers_page;
+        page.save_error = None;
         page.typed += 1;
         page.form_check = None;
         page.first_model = None;

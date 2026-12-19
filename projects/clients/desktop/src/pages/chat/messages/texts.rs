@@ -75,6 +75,7 @@ impl Texts {
         cx: &mut Context<Workspace>,
     ) -> TextView {
         links::kept(&self.state(key, item, text, true, growing, cx), true)
+            .table_actions(|table, _, cx| super::super::code::table_actions(&table.markdown, cx))
     }
 
     fn state(

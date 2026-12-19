@@ -373,57 +373,25 @@ fn the_graph_and_recall_tools_are_on_until_switched_off() {
 /// a saved choice either way stands, PLAN and TEAM keep their own read tools, and an
 /// agent definition that names one has it unless the user switched it off.
 #[test]
-fn the_file_tools_are_off_until_switched_on_and_a_saved_choice_wins() {
-    use super::switches::SHELL_INSTEAD;
+fn legacy_config_cannot_enable_retired_tools() {
     use crate::{catalog::modes, tools::ToolKind};
-    let config = parse(PROVIDERS).unwrap();
-    for name in SHELL_INSTEAD {
-        assert!(
-            !config.mode_tool_enabled(modes::MAIN, name, ToolKind::Files),
-            "{name}"
-        );
-        assert!(config.listed_tool_enabled(name, ToolKind::Files), "{name}");
-    }
-    for (name, kind) in [
-        ("run_command", ToolKind::Console),
-        ("jobs", ToolKind::Console),
-        ("project_graph", ToolKind::Files),
-        ("load_skill", ToolKind::Harness),
-        ("ask_agent", ToolKind::Agents),
+    for name in [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_files",
+        "changes",
+        "branch",
     ] {
-        assert!(config.mode_tool_enabled(modes::MAIN, name, kind), "{name}");
-    }
-    for mode in [modes::PLAN, modes::TEAM] {
-        for name in ["read_file", "search_files"] {
+        let config = parse(&format!("{PROVIDERS}tools:\n  {name}: true\n")).unwrap();
+        for mode in [modes::MAIN, modes::PLAN, modes::TEAM, modes::ORCHESTRATOR] {
             assert!(
-                config.mode_tool_enabled(mode, name, ToolKind::Files),
-                "{name} in {mode}"
+                !config.mode_tool_enabled(mode, name, ToolKind::Files),
+                "{mode} {name}"
             );
         }
-        assert!(!config.mode_tool_enabled(mode, "edit_file", ToolKind::Files));
-        assert!(!config.mode_tool_enabled(mode, "run_command", ToolKind::Console));
+        assert!(!config.listed_tool_enabled(name, ToolKind::Files));
     }
-    let saved = parse(&format!(
-        "{PROVIDERS}tools:\n  edit_file: true\n  read_file: true\n  search_files: false\n"
-    ))
-    .unwrap();
-    for (name, on) in [
-        ("edit_file", true),
-        ("read_file", true),
-        ("write_file", false),
-    ] {
-        assert_eq!(
-            saved.mode_tool_enabled(modes::MAIN, name, ToolKind::Files),
-            on,
-            "{name}"
-        );
-    }
-    assert!(!saved.listed_tool_enabled("search_files", ToolKind::Files));
-    // Switched on in the settings, the choice is written and read back the same.
-    let mut switched = parse(PROVIDERS).unwrap();
-    switched.set_mode_tool_enabled(modes::MAIN, "write_file", true);
-    let again = parse(&switched.to_yaml().unwrap()).unwrap();
-    assert!(again.mode_tool_enabled(modes::MAIN, "write_file", ToolKind::Files));
 }
 
 /// The physical input switch is the user's alone, so it reads the same in every mode.

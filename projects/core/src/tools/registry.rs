@@ -547,14 +547,7 @@ mod tests {
             tools.push(Box::new(crate::tools::WindowSession(screen)));
         }
         // The tools a person watches run say what each call does.
-        let described = [
-            "run_command",
-            "read_file",
-            "search_files",
-            "edit_file",
-            "write_file",
-            "plan_edit",
-        ];
+        let described = ["run_command", "plan_edit"];
         for tool in tools {
             let schema = tool.parameters();
             let name = tool.name();

@@ -59,13 +59,9 @@ use crate::{
 /// and check the result. Anything else is denied without being named: a member starts
 /// no agent, changes no plan, writes no memory, reports through the core and not by a
 /// message of its own, and reaches no MCP server and no screen.
-pub(crate) const MEMBER_TOOLS: [&str; 10] = [
+pub(crate) const MEMBER_TOOLS: [&str; 6] = [
     "run_command",
     "jobs",
-    "read_file",
-    "edit_file",
-    "write_file",
-    "search_files",
     "project_graph",
     "recall",
     "read_history",
@@ -80,8 +76,7 @@ pub(crate) fn is_member(thread: &Thread) -> bool {
 /// Cuts a member's tools to what a member of `role` may have: `MEMBER_TOOLS`, less what
 /// the role's own definition leaves out (the launcher did that already), less what the
 /// user's `team.tools` leaves out for the role. Each list only narrows: neither a role
-/// nor the settings add a tool that `MEMBER_TOOLS` does not name. A file tool such a list
-/// names is on, though the file tools are off by default.
+/// nor the settings add a tool that `MEMBER_TOOLS` does not name.
 pub(crate) fn limit_tools(tools: &mut ToolRegistry, config: &Config, role: &str) {
     let narrowed = config.team().tools.get(role);
     let kept: Vec<String> = MEMBER_TOOLS

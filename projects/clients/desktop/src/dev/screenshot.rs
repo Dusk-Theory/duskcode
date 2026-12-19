@@ -837,6 +837,7 @@ fn act(
             cx.notify();
         }
         "fake" if value.starts_with("blocks") => super::blocks::fake(ws, value, cx),
+        "fake" if value.starts_with("panels") => super::diagrams::panels(ws, value, cx),
         "fake" if value.starts_with("diagram") => super::diagrams::fake(ws, value, cx),
         "fake" if value == "mcp" => super::polish::mcp(ws, cx),
         "fake" if value == "queued" => super::polish::queued(ws, window, cx),
@@ -1657,7 +1658,7 @@ fn fake_forge(ws: &mut Workspace, sign_in: bool, cx: &mut Context<Workspace>) {
 
 /// Pull requests in every state, for the Changes module and a chat row's icon.
 /// Three loose chats at the top of the list: one unread, one read, one unread whose
-/// agent works again, so its ring stands where the dot would be.
+/// agent works again, with a ring beside its title.
 fn fake_unread(ws: &mut Workspace, cx: &mut Context<Workspace>) {
     let chats = [
         ("fake-unread", "Answered while you were away", true),

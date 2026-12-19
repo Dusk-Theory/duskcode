@@ -343,12 +343,9 @@ fn linkify_clean(text: &str, marked: bool) -> String {
         }
     };
     let mut out = String::with_capacity(text.len());
-    let mut fenced = false;
+    let mut fence = super::Fence::default();
     for line in text.split_inclusive('\n') {
-        if line.trim_start().starts_with("```") {
-            fenced = !fenced;
-        }
-        if fenced || line.contains("``") {
+        if fence.code(line) || line.contains("``") {
             out.push_str(line);
             continue;
         }

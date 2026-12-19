@@ -31,15 +31,16 @@ impl Workspace {
     /// Sends the composer's text to the shown chat, or to a new chat of the selected
     /// project when none is shown.
     pub fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.shown.is_none() && self.drafts.starting() {
+        if self.copying_files() || (self.shown.is_none() && self.drafts.starting()) {
             return;
         }
-        let typed = self.composer.read(cx).value().trim().to_owned();
-        if self.run_command(&typed, window, cx) {
+        let expanded = self.expand_skill_names(&self.composer.read(cx).value());
+        let typed = expanded.trim();
+        if self.run_command(typed, window, cx) {
             return;
         }
         let draft = super::Draft {
-            text: self.composer.read(cx).value().to_string(),
+            text: expanded,
             attachments: std::mem::take(&mut self.attachments),
             pastes: std::mem::take(&mut self.pastes),
         };
@@ -129,7 +130,7 @@ impl Workspace {
                             ws.show(thread_id.clone(), cx);
                         }
                         ws.reload_threads(cx);
-                        ws.deliver(thread_id, text, None, generation, draft, cx);
+                        ws.deliver_new(thread_id, generation, draft, cx);
                     }
                     Err(error) => {
                         ws.edit_draft_at(None, generation, super::Change::Restore(draft), cx);
@@ -145,7 +146,7 @@ impl Workspace {
 
     /// Gives the text to a thread that is already on the page; a failed send puts the
     /// draft back where it was written.
-    fn deliver(
+    pub(super) fn deliver(
         &mut self,
         thread_id: String,
         text: String,

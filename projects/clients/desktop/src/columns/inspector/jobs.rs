@@ -40,7 +40,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let now = dusk_protocol::system::now_ms();
     let mut column = div().flex().flex_col();
     if tasks.running.is_empty() {
-        column = column.child(widgets::muted("Nothing runs in the background.", cx));
+        column = column.child(widgets::muted("No active tasks", cx));
     } else {
         // The clocks of what runs tick each second.
         column = column.child(crate::pages::chat::activity::second_tick());

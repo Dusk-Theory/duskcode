@@ -3,16 +3,13 @@ use std::time::Duration;
 
 use gpui_kit::{component::ActiveTheme, *};
 
-use crate::ui::looping::Loop;
+use crate::ui::looping;
 use crate::workspace::Workspace;
 
-/// Time until all stars are visible.
+/// Time for the working sky to gain one step of brightness.
 const DUSK_INTERVAL: f32 = 15. * 60.;
 /// How long the star shows after a turn ends.
 const STAR: Duration = Duration::from_millis(1600);
-
-/// The most stars the sky holds, out by the end of dusk.
-const STARS: usize = 18;
 
 /// Whether the sky is drawn at all; Appearance can switch it off.
 pub fn shown(cx: &App) -> bool {
@@ -69,55 +66,173 @@ pub fn glow(state: Sky) -> Background {
     )
 }
 
-pub fn stars(state: Sky, cx: &App) -> Div {
-    let (out, moving) = match state {
-        Sky::Working(late) => (
-            5 + (late.min(1.) * (STARS - 5) as f32).round() as usize,
-            !cx.reduce_motion(),
-        ),
-        Sky::Idle | Sky::Waiting => (4, false),
-    };
+pub fn stars(state: Sky, cx: &App) -> impl IntoElement {
     let dark = cx.theme().is_dark();
-    let mut sky = div().absolute().inset_0().overflow_hidden();
-    // A meteor needs a night to fall through: it waits for the first stars.
-    if moving && dark {
-        sky = sky.child(meteor());
-    }
-    for index in 0..out {
-        let seed = (index as u32).wrapping_mul(2_654_435_761);
-        let x = 0.05 + (seed % 1000) as f32 / 1000. * 0.88;
-        let y = 0.15 + (seed / 1000 % 1000) as f32 / 1000. * 0.7;
-        let beat = 1800 + (seed % 1700) as u64;
-        let shape = star_shape(seed, dark).left(relative(x)).top(relative(y));
-        if !moving {
-            sky = sky.child(shape.opacity(0.38));
-            continue;
-        }
-        sky = sky.child(
-            shape
-                .looping(Duration::from_millis(beat), move |star, delta| {
-                    let shine = 0.3 + 0.5 * (delta * std::f32::consts::TAU).sin().abs();
-                    star.opacity(shine)
-                })
-                .breathing(),
+    let moving = matches!(state, Sky::Working(_)) && !cx.reduce_motion();
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, cx| {
+            if bounds.size.width < px(80.) || bounds.size.height < px(18.) {
+                return;
+            }
+            let meteor = (moving && dark && bounds.size.width >= px(180.))
+                .then(meteor)
+                .flatten();
+            let phase = if moving {
+                if meteor.is_some() {
+                    looping::ask_frame(window, cx);
+                } else {
+                    looping::ask_redraw(2, window, cx);
+                }
+                looping::phase(Duration::from_secs(36), std::time::Instant::now())
+            } else {
+                0.
+            };
+            paint_field(bounds, state, dark, phase, window);
+            if let Some(meteor) = meteor {
+                paint_meteor(bounds, meteor, window);
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+}
+
+// Each star owns a horizontal slot. A stable seed keeps the field in place
+// through redraws, while new slots appear as the window grows.
+fn sample(mut seed: u32) -> f32 {
+    seed = (seed ^ (seed >> 16)).wrapping_mul(0x7feb352d);
+    seed = (seed ^ (seed >> 15)).wrapping_mul(0x846ca68b);
+    (seed ^ (seed >> 16)) as f32 / u32::MAX as f32
+}
+
+fn paint_field(bounds: Bounds<Pixels>, state: Sky, dark: bool, phase: f32, window: &mut Window) {
+    let (w, h) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());
+    let rect = |x: f32, y: f32, width: f32, height: f32| {
+        Bounds::new(
+            bounds.origin + point(px(x - width / 2.), px(y - height / 2.)),
+            size(px(width), px(height)),
+        )
+    };
+    let (strength, hues) = match state {
+        Sky::Idle => (0.62, [0.61, 0.72, 0.94]),
+        Sky::Working(late) => (0.86 + late * 0.07, [0.60, 0.72, 0.89]),
+        Sky::Waiting => (0.72, [0.72, 0.98, 0.085]),
+    };
+    let haze = |window: &mut Window, area: Bounds<Pixels>, blur: f32, color: Hsla| {
+        window.paint_drop_shadows(
+            area,
+            (area.size.height / 2.).into(),
+            &[BoxShadow {
+                color,
+                blur_radius: px(blur),
+                offset: point(px(0.), px(0.)),
+                spread_radius: px(0.),
+                inset: false,
+            }],
         );
+    };
+    let angle = phase * std::f32::consts::TAU;
+    // Overlapping banks of light, feathered before either end of the free space.
+    if dark && w >= 220. {
+        for (i, (x, y)) in [(0.32, 0.84), (0.54, 0.48), (0.73, 0.08)]
+            .into_iter()
+            .enumerate()
+        {
+            let drift = (angle * 2. + i as f32 * 2.).sin() * 0.055;
+            haze(
+                window,
+                rect(w * x, h * (y + drift), w * 0.23, h * 0.56),
+                h * 0.98,
+                hsla(hues[i], 0.84, 0.63, 0.39 * strength),
+            );
+        }
     }
-    sky
+    // A ribbon of distant dust and a sparser foreground of bright stars.
+    for (layer, spacing) in [(0, 9.), (1, 38.)] {
+        for slot in 0..(w / spacing) as u32 {
+            let seed = 41 + layer * 10000 + slot * 5;
+            let x = spacing * (slot as f32 + 0.15 + sample(seed) * 0.7);
+            let edge = (x.min(w - x) / 40.).min(1.);
+            let near = layer == 1;
+            let y = if near {
+                6. + sample(seed + 1) * (h - 12.)
+            } else {
+                let band = 0.53 + (x / w * 6. - 1.4).cos() * 0.22;
+                h * (band + (sample(seed + 1) + sample(seed + 2) - 1.) * 0.62)
+            };
+            if y < 2. || y > h - 2. {
+                continue;
+            }
+            // One flare per six slots, with room between neighbouring groups.
+            let flare = near && h >= 30. && slot % 6 == 1 + (sample(slot / 6 + 17) * 3.99) as u32;
+            let tint = hues[(seed as usize / 5) % 3];
+            let wave =
+                (angle * (5. + (slot % 5) as f32) + sample(seed + 3) * std::f32::consts::TAU).cos();
+            let brightness = if near {
+                0.75 + 0.24 * wave
+            } else {
+                0.13 + sample(seed + 4) * 0.32
+            };
+            let alpha = strength * edge * brightness;
+            let color = hsla(tint, 0.78, if dark { 0.91 } else { 0.32 }, alpha);
+            let radius = if flare {
+                1.25
+            } else if near {
+                0.85
+            } else {
+                0.5
+            };
+            if flare {
+                haze(
+                    window,
+                    rect(x, y, 6., 6.),
+                    7.,
+                    hsla(tint, 0.93, 0.72, alpha * 0.85),
+                );
+                for (direction, dx, dy) in [
+                    (90., 1_f32, 0_f32),
+                    (270., -1., 0.),
+                    (0., 0., 1.),
+                    (180., 0., -1.),
+                ] {
+                    let reach = (3.6 + 2.4 * sample(seed + 4) + wave) * (1. + 0.32 * dy.abs());
+                    let ray = rect(
+                        x + dx * reach / 2.,
+                        y + dy * reach / 2.,
+                        1. + dx.abs() * reach,
+                        1. + dy.abs() * reach,
+                    );
+                    window.paint_quad(fill(
+                        ray,
+                        linear_gradient(
+                            direction,
+                            linear_color_stop(color, 0.),
+                            linear_color_stop(color.opacity(0.), 1.),
+                        ),
+                    ));
+                }
+            }
+            window.paint_quad(
+                fill(rect(x, y, radius * 2., radius * 2.), color).corner_radii(px(radius)),
+            );
+        }
+    }
 }
 
 /// How often the sky looks for a meteor.
 const METEOR_EVERY: i64 = 11_000;
 /// A small one: how long it flies, and how long its trail takes to go out.
-const SMALL: (f32, f32, f32) = (190., 0., 260.);
+const SMALL: (f32, f32, f32) = (320., 0., 440.);
 /// The needles a small one's trail is laid from.
 const SMALL_PARTS: usize = 12;
-/// A great one crosses the whole sky in an instant; its trail hangs there for a moment,
+/// A great one crosses the sky in half a second; its trail hangs there for a moment,
 /// as the eye keeps it, and only then goes out.
-const GREAT: (f32, f32, f32) = (130., 420., 950.);
+const GREAT: (f32, f32, f32) = (560., 60., 820.);
 /// One meteor in so many is a great one.
 const GREAT_ONE_IN: u32 = 24;
 /// The shells its flame is laid from; enough that it reads as one stroke of light.
-const METEOR_PARTS: usize = 28;
+const METEOR_PARTS: usize = 18;
 /// The steps one side of a shell's outline is drawn in.
 const METEOR_STEPS: usize = 30;
 /// How wide the tail is against the head, before it thins to nothing.
@@ -148,62 +263,49 @@ struct Meteor {
 /// small one, a short white scratch downward and aside; rarely a great one that crosses the whole
 /// sky at once and leaves its trail hanging for a moment. The clock picks the moments and the paths, so nothing has to be
 /// remembered.
-fn meteor() -> impl IntoElement {
-    div()
-        .absolute()
-        .inset_0()
-        .looping(Duration::from_millis(METEOR_EVERY as u64), |sky, _| {
-            let now = dusk_protocol::system::now_ms();
-            let seed = ((now / METEOR_EVERY) as u32).wrapping_mul(2_654_435_761);
-            let at = (now % METEOR_EVERY) as f32;
-            // The screenshot tool cannot wait for the sky: it names the moment itself.
-            #[cfg(feature = "screenshot")]
-            let (seed, at) = match std::env::var("DUSK_METEOR").map(|at| at.parse()) {
-                // A great one, or with `DUSK_METEOR_SMALL` a small one, or with
-                // `DUSK_METEOR_LEFT` a great one from the left.
-                Ok(Ok(at)) if std::env::var("DUSK_METEOR_SMALL").is_ok() => (3 * 4001, at),
-                Ok(Ok(at)) if std::env::var("DUSK_METEOR_LEFT").is_ok() => (6 * GREAT_ONE_IN, at),
-                Ok(Ok(at)) => (3 * GREAT_ONE_IN, at),
-                _ => (seed, at),
-            };
-            // About one window in three has one, nearly always a small one.
-            if !seed.is_multiple_of(3) {
-                return sky;
-            }
-            let unit = |shift: u32| (seed / shift % 1000) as f32 / 1000.;
-            let great = (seed / 3).is_multiple_of(GREAT_ONE_IN);
-            let (flight, hold, fade) = if great { GREAT } else { SMALL };
-            if at >= flight + hold + fade {
-                return sky;
-            }
-            // It slows a little as it burns up.
-            let gone = (at / flight).min(1.);
-            // A great one comes in from either edge, half the time each.
-            let from_left = great && !(seed / 11).is_multiple_of(2);
-            let meteor = Meteor {
-                from: match (great, from_left) {
-                    (true, true) => 0.01,
-                    (true, false) => 0.99,
-                    _ => 0.1 + unit(3) * 0.85,
-                },
-                dir: if from_left { -1. } else { 1. },
-                // A small one leans either way off straight down, up to forty degrees.
-                angle: (if great { 4.5 } else { unit(3000) * 80. - 40. }).to_radians(),
-                run: if great { 0.95 } else { 0.45 + unit(7) * 0.5 },
-                flown: 1. - (1. - gone) * (1. - gone),
-                left: 1. - ((at - flight - hold) / fade).clamp(0., 1.),
-                head: 1. - ((at - flight) / 90.).clamp(0., 1.),
-                great,
-            };
-            sky.child(
-                canvas(
-                    |_, _, _| {},
-                    move |bounds, _, window, _| paint_meteor(bounds, meteor, window),
-                )
-                .absolute()
-                .inset_0(),
-            )
-        })
+fn meteor() -> Option<Meteor> {
+    let now = dusk_protocol::system::now_ms();
+    let seed = ((now / METEOR_EVERY) as u32).wrapping_mul(2_654_435_761);
+    let at = (now % METEOR_EVERY) as f32;
+    // The screenshot tool cannot wait for the sky: it names the moment itself.
+    #[cfg(feature = "screenshot")]
+    let (seed, at) = match std::env::var("DUSK_METEOR").map(|at| at.parse()) {
+        // A great one, or with `DUSK_METEOR_SMALL` a small one, or with
+        // `DUSK_METEOR_LEFT` a great one from the left.
+        Ok(Ok(at)) if std::env::var("DUSK_METEOR_SMALL").is_ok() => (3 * 4001, at),
+        Ok(Ok(at)) if std::env::var("DUSK_METEOR_LEFT").is_ok() => (6 * GREAT_ONE_IN, at),
+        Ok(Ok(at)) => (3 * GREAT_ONE_IN, at),
+        _ => (seed, at),
+    };
+    // About one window in three has one, nearly always a small one.
+    if !seed.is_multiple_of(3) {
+        return None;
+    }
+    let unit = |shift: u32| (seed / shift % 1000) as f32 / 1000.;
+    let great = (seed / 3).is_multiple_of(GREAT_ONE_IN);
+    let (flight, hold, fade) = if great { GREAT } else { SMALL };
+    if at >= flight + hold + fade {
+        return None;
+    }
+    // It slows a little as it burns up.
+    let gone = (at / flight).min(1.);
+    // A great one comes in from either edge, half the time each.
+    let from_left = great && !(seed / 11).is_multiple_of(2);
+    Some(Meteor {
+        from: match (great, from_left) {
+            (true, true) => 0.01,
+            (true, false) => 0.99,
+            _ => 0.1 + unit(3) * 0.85,
+        },
+        dir: if from_left { -1. } else { 1. },
+        // A small one leans either way off straight down, up to forty degrees.
+        angle: (if great { 4.5 } else { unit(3000) * 80. - 40. }).to_radians(),
+        run: if great { 0.95 } else { 0.45 + unit(7) * 0.5 },
+        flown: 1. - (1. - gone) * (1. - gone),
+        left: 1. - ((at - flight - hold) / fade).clamp(0., 1.),
+        head: 1. - ((at - flight) / 90.).clamp(0., 1.),
+        great,
+    })
 }
 
 /// A small one: a short white scratch of light, downward and a little aside, gone almost
@@ -267,7 +369,7 @@ fn paint_meteor(bounds: Bounds<Pixels>, meteor: Meteor, window: &mut Window) {
     // The trail reaches back to where it came in, then goes out from that end.
     let trail = run * meteor.flown * (0.25 + 0.75 * meteor.left);
     // How wide the flame is at its widest, and the glow around it.
-    let (flame, glow) = (9., 20.);
+    let (flame, glow) = (4., 13.);
     // Nothing of the body shows, only the flame round it, and the flame has one shape:
     // a drop. It comes to a rounded nose, is widest a little way back, then narrows
     // without a corner into a thin tail that goes on for the whole trail. It is drawn
@@ -337,67 +439,6 @@ fn paint_meteor(bounds: Bounds<Pixels>, meteor: Meteor, window: &mut Window) {
         let white = hsla(0.6, 0.2, 0.98, 0.26 * meteor.left);
         shell(trail * part as f32 * 0.045, flame * 0.45, white, window);
     }
-}
-
-/// One star: a soft point in a haze, and on the larger ones four short rays that thin
-/// out to nothing. A rare one leans a little to blue, green or red.
-fn star_shape(seed: u32, dark: bool) -> Div {
-    // Light stars on a dark header; on a light theme they are drawn in ink instead.
-    let (light, soft) = if dark { (0.87, 0.92) } else { (0.42, 0.36) };
-    let color = match seed / 7 % 9 {
-        0 => hsla(0.6, 0.55, light, 1.),
-        1 => hsla(0.42, 0.4, light, 1.),
-        2 => hsla(0.99, 0.55, light, 1.),
-        _ => hsla(if dark { 0.12 } else { 0.72 }, 0.6, soft, 1.),
-    };
-    let large = seed.is_multiple_of(3);
-    let core = if large { 2. } else { 1.5 };
-    let reach = if large { 5. } else { 0. };
-    let side = core + reach * 2.;
-    let middle = reach + core / 2. - 0.5;
-    let haze = BoxShadow {
-        color: color.opacity(0.55),
-        offset: point(px(0.), px(0.)),
-        blur_radius: px(if large { 5. } else { 3. }),
-        spread_radius: px(0.5),
-        inset: false,
-    };
-    let mut star = div().absolute().size(px(side)).child(
-        div()
-            .absolute()
-            .left(px(reach))
-            .top(px(reach))
-            .size(px(core))
-            .rounded_full()
-            .bg(color.opacity(0.9))
-            .shadow(vec![haze]),
-    );
-    if !large {
-        return star;
-    }
-    // Each ray starts at the point and fades away from it: angle, left, top, wide, tall.
-    let rays = [
-        (90., reach + core, middle, reach, 1.),
-        (270., 0., middle, reach, 1.),
-        (0., middle, 0., 1., reach),
-        (180., middle, reach + core, 1., reach),
-    ];
-    for (angle, left, top, wide, tall) in rays {
-        star = star.child(
-            div()
-                .absolute()
-                .left(px(left))
-                .top(px(top))
-                .w(px(wide))
-                .h(px(tall))
-                .bg(linear_gradient(
-                    angle,
-                    linear_color_stop(color.opacity(0.7), 0.),
-                    linear_color_stop(color.opacity(0.), 1.),
-                )),
-        );
-    }
-    star
 }
 
 /// A star that brightens and fades once, just after the shown chat's turn ended.

@@ -38,16 +38,18 @@ pub struct Palette {
 impl Palette {
     fn of(cx: &App) -> Self {
         let theme = cx.theme();
+        let blue =
+            crate::pages::chat::markdown::marks::colors(dusk_protocol::thread::Tone::Info, cx).0;
         Self {
             background: theme.background,
-            surface: theme.muted,
-            border: theme.foreground.opacity(0.16),
+            surface: theme.background.blend(blue.opacity(0.14)),
+            border: blue.opacity(0.32),
             text: theme.foreground,
             muted: theme.muted_foreground,
-            edge: theme.foreground.opacity(0.42),
+            edge: theme.foreground.opacity(0.56),
             hair: theme.foreground.opacity(0.16),
             accent: theme.primary,
-            info: theme.info,
+            info: blue,
             success: theme.success,
             warning: theme.warning,
             danger: theme.danger,
@@ -120,7 +122,7 @@ pub fn render(
                 let radius = if node.figure == Figure::Pill {
                     r.h / 2.
                 } else {
-                    8.
+                    11.
                 };
                 let face = place(r.x, r.y, r.w, r.h)
                     .rounded(px(radius))
@@ -202,16 +204,13 @@ pub fn render(
         .overflow_hidden()
         .flex()
         .flex_col()
-        .gap_3()
-        .p(px(PAD))
-        .rounded(px(crate::ui::radius::L))
-        .border_1()
-        .border_color(cx.theme().border)
+        .gap_4()
+        .py_3()
         .bg(palette.background);
     if let Some(title) = diagram.title() {
         frame = frame.child(
             div()
-                .small()
+                .text_size(rems(1.1))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(palette.text)
                 .child(SharedString::from(title.to_owned())),

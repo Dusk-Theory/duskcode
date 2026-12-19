@@ -12,8 +12,6 @@ const PANEL_MIN: f32 = 260.;
 const MAX_SHARE: f32 = 0.4;
 /// The chat keeps at least this much beside the columns while one is dragged wider.
 const CHAT_MIN: f32 = 480.;
-/// The width of the handle over the edge.
-const HANDLE: f32 = 6.;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Side {
@@ -52,6 +50,7 @@ pub fn handle(
     ws: &Workspace,
     side: Side,
     width: f32,
+    offset: Pixels,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Stateful<Div> {
@@ -72,27 +71,29 @@ pub fn handle(
         .absolute()
         .top_0()
         .bottom_0()
-        .w(px(HANDLE))
+        .w(px(divider::REACH * 2.))
+        .justify_center()
         .flex()
         .occlude();
-    let handle = watch.bind(handle, true).on_mouse_down(MouseButton::Left, {
-        let watch = watch.clone();
-        cx.listener(move |ws, event: &MouseDownEvent, _, cx| {
-            if !watch.pressable(cx) {
-                return;
-            }
-            ws.edge_drag = Some(Drag {
-                side,
-                from: event.position.x,
-                start: width,
-                width,
-            });
-            cx.notify();
-        })
-    });
+    // Only the glow waits for hover intent. A press on the seam works immediately.
+    let handle = watch
+        .bind(handle, true)
+        .cursor_col_resize()
+        .on_mouse_down(MouseButton::Left, {
+            cx.listener(move |ws, event: &MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                ws.edge_drag = Some(Drag {
+                    side,
+                    from: event.position.x,
+                    start: width,
+                    width,
+                });
+                cx.notify();
+            })
+        });
     match side {
-        Side::Left => handle.right_0().justify_end().child(line),
-        Side::Right => handle.left_0().justify_start().child(line),
+        Side::Left => handle.left(offset - px(divider::REACH)).child(line),
+        Side::Right => handle.right(offset - px(divider::REACH)).child(line),
     }
 }
 

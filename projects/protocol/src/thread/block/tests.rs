@@ -250,7 +250,7 @@ fn only_one_layer_is_emphasised_and_choices_differ() {
     let both = json!({ "choices": { "labels": ["a", "b"] }, "checks": checks(1)["checks"] });
     assert_eq!(
         read(both).unwrap_err(),
-        "give exactly one of flow, checks and choices"
+        "give exactly one of flow, checks, choices or panel"
     );
 }
 
@@ -384,4 +384,48 @@ fn a_diagram_is_shown_only_by_a_draw_diagram_call() {
     let out_of_caps = json!({ "kind": "tree", "nodes": [{ "id": "a" }],
                               "edges": [{ "from": "a", "to": "zz" }] });
     assert_eq!(Block::asked(&call(DIAGRAM_TOOL, out_of_caps)), None);
+}
+
+#[test]
+fn panels_round_trip_and_keep_values_in_plain_text() {
+    for layout in ["line", "bars", "donut", "ranking"] {
+        let args = json!({"panel":{"layout":layout,"title":"Requests","unit":"ms","items":[{"name":"A","value":12},{"name":"B","value":24}]}});
+        let panel = read(args.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&panel).unwrap(), args);
+        assert!(panel.text().contains("24 ms"));
+        assert!(panel.shown_by(&panel.text()));
+    }
+    for layout in ["specs", "cards", "gallery", "checklist"] {
+        let mut item = json!({"name":"A","badge":"Ready","tone":"success"});
+        if layout == "gallery" {
+            item["image"] = json!("https://example.org/a.png");
+        }
+        if layout == "checklist" {
+            item["done"] = json!(true);
+        }
+        let args = json!({"panel":{"layout":layout,"title":"Tools","items":[item]}});
+        assert_eq!(
+            serde_json::to_value(read(args.clone()).unwrap()).unwrap(),
+            args
+        );
+    }
+}
+
+#[test]
+fn panels_reject_misleading_values_unsafe_media_and_unknown_fields() {
+    for (layout, item) in [
+        ("bars", json!({"value":-1})),
+        ("bars", json!({})),
+        ("line", json!({"value":2})),
+        ("donut", json!({"value":0})),
+        ("gallery", json!({"image":"file:///tmp/x"})),
+        ("gallery", json!({})),
+        ("cards", json!({"action":"run"})),
+        ("specs", json!({"done":true})),
+    ] {
+        let mut i = item;
+        i["name"] = json!("A");
+        assert!(read(json!({"panel":{"layout":layout,"title":"Test","items":[i]}})).is_err());
+    }
+    assert!(read(json!({"panel":{"layout":"ranking","title":"Test","max":10,"items":[{"name":"A","value":11}]}})).is_err());
 }

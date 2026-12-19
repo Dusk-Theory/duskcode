@@ -105,7 +105,7 @@ impl Workspace {
                 match event {
                     InputEvent::PressEnter { shift: false, .. } => this.send(window, cx),
                     // An `@` word lists what it may name above the box.
-                    InputEvent::Change => cx.notify(),
+                    InputEvent::Change => this.completion_changed(cx),
                     _ => {}
                 }
             },
@@ -164,6 +164,7 @@ impl Workspace {
             right_moves: 0,
             right_scroll: ScrollHandle::new(),
             chats_scroll: ScrollHandle::new(),
+            hovered_chat: None,
             reveal: None,
             modal: None,
             modal_leaving: None,
@@ -245,6 +246,7 @@ impl Workspace {
             jobs: Vec::new(),
             chat_outputs: Vec::new(),
             chat_changes: None,
+            preview_diff: None,
             chat_files: Vec::new(),
             job_open: None,
             sources: Vec::new(),
@@ -273,9 +275,13 @@ impl Workspace {
             right_hidden: false,
             edge_drag: None,
             attachments: Vec::new(),
+            completion: Default::default(),
+            copying: Vec::new(),
+            checklist: HashSet::new(),
             pastes: Vec::new(),
             sent_rows: Vec::new(),
             rows_key: None,
+            selection: Default::default(),
             navigator_open: false,
             secret_inputs: Vec::new(),
             agent_path: Vec::new(),

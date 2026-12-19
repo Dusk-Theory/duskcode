@@ -23,22 +23,12 @@ every mode until `tools:` names it. Defaults are in `projects/core/src/config/se
 
 ## Changes and context
 
-- **File edits.** `edit_file` replaces one exact piece of a text file (`path`, `old`,
-  `new`, `replace_all`): `old` must be in the file once, or every occurrence is replaced
-  when the call says so. `write_file` writes a whole file. Both refuse a file the chat
-  did not read with `read_file`, and one that changed since; both keep the file's line
-  endings, byte-order mark and permissions, stay inside the tools' folders as `read_file`
-  does, and record their change in the ledger. Outside those folders the approval shows
-  the diff. Only the shell is on by default: `read_file`, `search_files`, `edit_file`,
-  `write_file` and `changes` wait for `tools: { edit_file: true, ... }` (or their switch
-  under Customize, Tools); PLAN and TEAM keep their read tools, and an agent definition
-  that names one has it unless it is switched off.
-- **Change ledger.** `limits.record_changes` (on): the files each command or edit changes in
-  its project are recorded (sizes, hash, a capped diff when the earlier text was read; never
-  for `.env*` or `.ssh`). It feeds the chat's list of changed files. The read-only
-  `changes` tool asks it by path, time and thread; `tools: { changes: false }` hides it.
-- **Result stubs.** `limits.stub_results` (on): old results of `run_command`,
-  `read_file`, `search_files` and `read_history` are sent as a one-line stub that names the
+- **File operations.** Agents use `run_command` to read, search and edit files
+  and inspect Git changes. The current branch is supplied automatically. PLAN
+  and the TEAM lead use the project graph, history and supplied material.
+- **Change ledger.** `limits.record_changes` records project changes made by
+  commands and supplies the chat's changed files view.
+- **Result stubs.** `limits.stub_results` (on): old results of `run_command` and `read_history` are sent as a one-line stub that names the
   `read_history {"result": N}` call returning them, when that pays for the cache it breaks.
   Results of the newest `limits.stub_keep_steps` (8) steps and results under
   `limits.stub_min_tokens` (200) stay whole. The full text stays stored.
@@ -52,9 +42,8 @@ every mode until `tools:` names it. Defaults are in `projects/core/src/config/se
 - **Stable prefix.** `limits.stable_prefix` (on): each tool description stays as the
   thread first showed it until the next compaction, so memory or skill changes do not
   break the provider's cache.
-- **Reading several files.** `limits.read_many_files` (on): `read_file` also takes
-  `paths` (2 to 8 files in one call). `limits.parallel_reads` (on): the read-only calls of
-  one step run together, at most 8.
+- **Parallel reads.** With `limits.parallel_reads` on, up to eight read-only calls
+  in one step run together.
 - **Shaped command output.** `limits.shape_output` (on): the output of `cargo`,
   `pytest`, `npm`/`pnpm`/`yarn`, `tsc` and git transfers is sent without progress and
   passing tests, repeated lines folded, with a line saying how many were left out. Errors,
@@ -169,11 +158,10 @@ every mode until `tools:` names it. Defaults are in `projects/core/src/config/se
   marked stale and kept; a file that is gone takes its facts along. Records are checked:
   inside the project, no secret files, closed kinds, size and count caps, texts cleared of
   secrets, and a team member writes only about its task's files. A thread in a worktree of
-  its own (`branch`, `ask_agent` with `isolated`) gets a copy of its project's graph on its
+  its own (`ask_agent` with `isolated`) gets a copy of its project's graph on its
   first ask, measured against the worktree's files: a file changed on the branch is stale
   there only. A path in the project's folder reads as the same file in the worktree, but
-  facts are written only about the worktree's files. On a merge, the facts of the files
-  written about there replace the project's; an abandoned branch takes its copy along.
+  facts are written only about the worktree's files.
   `/graph`, `/graph update` and `/graph <path>` have the agent describe the project, its
   stale files or one path in the background: a describe run is a thread of its own that no
   list of chats shows, with no chat's history, erased when its turn ends; nothing is written
@@ -218,7 +206,7 @@ board too and no team runs.
   and the team goes on when the chat is back in TEAM mode.
 - **Members.** A member gets a card the core writes: the task, its files, how done is
   told, what was done before it, and the rules. Its tools are an allowlist (`run_command`,
-  `jobs`, `read_file`, `edit_file`, `write_file`, `search_files`, `project_graph`, `recall`, `read_history`,
+  `jobs`, `project_graph`, `recall`, `read_history`,
   `load_skill`); a role's own `tools` and `team: { tools: { <role>: [..] } }` only take
   from it. Its approval mode is the chat's, read again before each step. It answers on
   `team: { models: { <role>: provider/model } }`, else `team.model`, else the chat's

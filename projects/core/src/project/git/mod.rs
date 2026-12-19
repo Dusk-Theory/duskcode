@@ -20,12 +20,13 @@ pub use branches::{
     remove_merged, repository, unsaved,
 };
 pub use history::{commit_patch, history};
+pub(crate) use read::active_branch;
 pub use read::{changes, info, summary};
 pub use remote::{add_remote, fetch, pull, push, remove_remote};
 pub use worktree::{add as add_worktree, remove as remove_worktree};
 pub use write::{
     abort_merge, commit, create_branch, delete_merged_branch, discard, fast_forward, merge,
-    merge_recorded, merge_titled, stage, stage_all, stash, switch_branch, unstage,
+    merge_titled, stage, stage_all, stash, switch_branch, unstage,
 };
 
 pub(crate) use check::{branch as check_branch, message as check_message};

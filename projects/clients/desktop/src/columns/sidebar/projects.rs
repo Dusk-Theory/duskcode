@@ -123,11 +123,6 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
         let open = !ws.collapsed.contains(&project.id);
         let id = project.id.clone();
         let tools = Tools::of(&id, window, cx);
-        let chevron = if open {
-            IconName::ChevronDown
-        } else {
-            IconName::ChevronRight
-        };
         let header = div()
             .id(SharedString::from(format!("project-{}", project.id)))
             .flex()
@@ -142,8 +137,14 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
             .cursor_pointer()
             .child(crate::ui::hover::wash(hover).rounded(px(crate::ui::radius::S)))
             .press(hover, cx)
-            .child(widgets::icon(chevron, muted))
-            .child(widgets::icon(IconName::Folder, muted))
+            .child(widgets::icon(
+                if open {
+                    IconName::FolderOpen
+                } else {
+                    IconName::Folder
+                },
+                muted,
+            ))
             .child(
                 div()
                     .flex_1()
@@ -273,7 +274,9 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
         for thread in &grouped.loose {
             rows = rows.child(threads::chat_row(ws, thread, None, cx));
         }
-        list = list.child(widgets::caption("No project", cx)).child(rows);
+        list = list
+            .child(widgets::caption("No project", cx).px_3().pt_3())
+            .child(rows);
     }
     list
 }

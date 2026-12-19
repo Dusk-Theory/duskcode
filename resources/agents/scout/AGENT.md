@@ -2,7 +2,7 @@
 name: scout
 description: Read-only scouting for a team's plan that finds the real files, callers and causes and changes nothing.
 entry: false
-tools: [read_file, search_files, project_graph, recall, read_history, load_skill]
+tools: [project_graph, recall, read_history, load_skill]
 source: Dusk Code
 tags: [team, read-only, scouting]
 ---

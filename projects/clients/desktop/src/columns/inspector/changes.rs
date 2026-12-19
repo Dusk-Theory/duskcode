@@ -23,7 +23,10 @@ use crate::{
 /// "3 files · +177 −50" over every branch; "2 pull requests" beside it when there are some.
 pub fn summary(changes: &ChatChanges) -> Option<String> {
     let stat = total(changes);
-    let lines = (stat.added + stat.removed > 0).then(|| {
+    let lines = (stat.files > 0).then(|| {
+        if stat.added == 0 && stat.removed == 0 {
+            return widgets::count(stat.files as usize, "file");
+        }
         format!(
             "{} \u{00B7} +{} \u{2212}{}",
             widgets::count(stat.files as usize, "file"),
@@ -63,13 +66,53 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .map_or(&[][..], |changes| &changes.pulls[..]);
     let mut column = div().flex().flex_col();
     if ws.chat_files.is_empty() && others.is_empty() && pulls.is_empty() {
-        column = column.child(widgets::muted(
-            "The branches this chat works on and its pull requests show here.",
-            cx,
-        ));
+        column = column.child(widgets::muted("No changes yet", cx));
     }
     for (index, file) in ws.chat_files.iter().enumerate() {
-        column = column.child(file_row(index, file, cx));
+        let row = file_row(index, file, cx);
+        let Some(chat) = ws
+            .shown
+            .as_ref()
+            .filter(|_| file.hunks.iter().any(|h| !h.lines.is_empty()))
+        else {
+            column = column.child(row);
+            continue;
+        };
+        let key = (chat.clone(), file.path.clone());
+        let open = ws.preview_diff.as_ref() == Some(&key);
+        let toggle = div()
+            .id(("diff-toggle", index))
+            .w(px(25.))
+            .h(px(28.))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_md()
+            .cursor_pointer()
+            .text_color(cx.theme().muted_foreground)
+            .hover(|d| d.bg(cx.theme().muted))
+            .tooltip(|window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new("Preview changes").build(window, cx)
+            })
+            .child(if open { "⌄" } else { "›" })
+            .on_press(
+                "inspector.preview",
+                cx.listener(move |ws, _, _, cx| {
+                    ws.preview_diff = (!open).then(|| key.clone());
+                    cx.notify();
+                }),
+            );
+        column = column.child(
+            div()
+                .flex()
+                .items_center()
+                .child(row.min_w_0().flex_1())
+                .child(toggle),
+        );
+        if open {
+            column = column.child(preview(file, cx));
+        }
     }
     for (index, branch) in others.into_iter().enumerate() {
         column = column.child(branch_row(index, branch, cx));
@@ -105,6 +148,44 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     column
 }
 
+fn preview(file: &FileDiff, cx: &App) -> Div {
+    use dusk_protocol::project::DiffKind;
+    let theme = cx.theme();
+    let mut body = div()
+        .flex()
+        .flex_col()
+        .mx_1()
+        .mb_2()
+        .rounded_md()
+        .bg(theme.muted)
+        .p_2();
+    let mut lines = file
+        .hunks
+        .iter()
+        .flat_map(|h| &h.lines)
+        .filter(|l| l.kind != DiffKind::Context);
+    for line in lines.by_ref().take(8) {
+        let (prefix, color) = if line.kind == DiffKind::Added {
+            ("+", theme.success)
+        } else {
+            ("−", theme.danger)
+        };
+        let number = line.new.or(line.old).unwrap_or_default();
+        let text: String = line.text.chars().take(160).collect();
+        body = body.child(
+            div()
+                .meta()
+                .truncate()
+                .text_color(color)
+                .child(format!("{number}  {prefix} {text}")),
+        );
+    }
+    if lines.next().is_some() {
+        body = body.child(widgets::muted("… Open file for full diff", cx));
+    }
+    body
+}
+
 /// A file of the chat's folder: its name, its folder, and its added and removed lines.
 /// A click opens the full view on it.
 fn file_row(index: usize, file: &FileDiff, cx: &mut Context<Workspace>) -> Stateful<Div> {
@@ -116,6 +197,12 @@ fn file_row(index: usize, file: &FileDiff, cx: &mut Context<Workspace>) -> State
     };
     let path = file.path.clone();
     widgets::row(("chat-file", index), false, cx)
+        .tooltip({
+            let full = file.path.clone();
+            move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(window, cx)
+            }
+        })
         .child(
             div()
                 .w(px(12.))
@@ -132,7 +219,7 @@ fn file_row(index: usize, file: &FileDiff, cx: &mut Context<Workspace>) -> State
                 .flex_row()
                 .items_baseline()
                 .gap_1()
-                .child(div().flex_none().small().child(name))
+                .child(div().min_w_0().truncate().small().child(name))
                 .child(
                     div()
                         .min_w_0()

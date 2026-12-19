@@ -90,36 +90,7 @@ impl Approvals {
         progress: Option<Progress>,
         policy: ApprovalPolicy,
     ) -> Result<()> {
-        self.ask_with(thread_id, request, None, progress, policy)
-            .await
-    }
-
-    /// `ask` for writing the file at `path`, outside the tools' folders, with the change
-    /// as the user is to see it before saying yes.
-    pub async fn ask_write(
-        &self,
-        thread_id: &str,
-        path: PathBuf,
-        diff: Option<String>,
-        progress: Option<Progress>,
-        policy: ApprovalPolicy,
-    ) -> Result<()> {
-        let request = Request::Path { path, write: true };
-        self.ask_with(thread_id, request, diff, progress, policy)
-            .await
-    }
-
-    async fn ask_with(
-        &self,
-        thread_id: &str,
-        request: Request,
-        diff: Option<String>,
-        progress: Option<Progress>,
-        policy: ApprovalPolicy,
-    ) -> Result<()> {
-        // In sandbox mode a command needs no yes: the system confines it when it runs. Work
-        // on an agent's own branch is bounded the same way, by the core: what reaches a
-        // branch of the user's is asked with `ask_always`.
+        let diff = None;
         let confined = policy == ApprovalPolicy::Sandbox
             && matches!(request, Request::Command { .. } | Request::Git { .. });
         if policy == ApprovalPolicy::FullAccess || confined || self.grants.lock().covers(&request) {

@@ -102,6 +102,22 @@ fn list(
         let open = !screen && !ws.folded.contains(&module);
         let group = SharedString::from(format!("module-head-{}", module.key()));
         let line = summary(ws, module);
+        let compact = matches!(
+            module,
+            Right::Outputs | Right::Touched | Right::Todo | Right::Screenshots | Right::Arbiter
+        ) || (module == Right::Sources && line.as_ref().is_some_and(|t| t.len() < 6));
+        let hint = match module {
+            Right::Outputs if line.is_none() => "Files and pictures created in this chat".into(),
+            Right::Changes if line.is_none() => "Files, branches and pull requests".into(),
+            _ => line
+                .as_ref()
+                .map_or_else(|| title.to_owned(), |s| format!("{title} · {s}")),
+        };
+        let indicator = if module == Right::Todo {
+            ws.shown_chat().map(todo_progress)
+        } else {
+            None
+        };
         let header = div()
             // Named by the module, not its place, so the focus follows it when it moves.
             .id(group.clone())
@@ -109,10 +125,14 @@ fn list(
             .flex()
             .flex_row()
             .items_center()
-            .gap_3()
-            .mx_2()
+            .gap_2()
+            .mx_1()
             .px_2()
-            .py(px(10.))
+            .py(px(8.))
+            .min_h(px(40.))
+            .tooltip(move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(hint.clone()).build(window, cx)
+            })
             .rounded(px(crate::ui::radius::M))
             .cursor_pointer()
             .hover(|header| header.bg(cx.theme().list_hover))
@@ -130,15 +150,31 @@ fn list(
                     .flex_col()
                     .child(
                         div()
-                            .body()
+                            .small()
                             .font_weight(FontWeight::SEMIBOLD)
                             .truncate()
                             .child(title),
                     )
-                    .children(
-                        line.map(|line| div().meta().text_color(muted).truncate().child(line)),
-                    ),
+                    .children(line.as_ref().filter(|_| !compact).map(|line| {
+                        div()
+                            .meta()
+                            .text_color(muted)
+                            .truncate()
+                            .child(line.clone())
+                    })),
             )
+            .children(line.filter(|_| compact).map(|count| {
+                div()
+                    .flex_none()
+                    .rounded_full()
+                    .px_2()
+                    .py(px(2.))
+                    .meta()
+                    .font_features(crate::pages::chat::working::tabular())
+                    .text_color(muted)
+                    .bg(cx.theme().foreground.opacity(0.06))
+                    .child(count)
+            }))
             .child(order::grip(module, title, group, cx))
             .child(widgets::icon(
                 if open {
@@ -189,7 +225,22 @@ fn list(
             .flex()
             .flex_col()
             .children(rule)
-            .child(header);
+            .child(header)
+            .children(indicator.filter(|(_, all)| *all > 0).map(|(done, all)| {
+                div()
+                    .mx_3()
+                    .mb_1()
+                    .h(px(3.))
+                    .rounded_full()
+                    .bg(cx.theme().foreground.opacity(0.08))
+                    .child(
+                        div()
+                            .h_full()
+                            .rounded_full()
+                            .w(relative(done as f32 / all as f32))
+                            .bg(cx.theme().success),
+                    )
+            }));
         if open {
             let body = match module {
                 Right::Arbiter => arbiter_summary(ws, cx),
@@ -393,6 +444,21 @@ fn module_icon(module: Right) -> Icon {
     }
 }
 
+fn todo_progress(chat: &crate::pages::chat::transcript::Transcript) -> (usize, usize) {
+    let mut all = 0;
+    let mut done = 0;
+    for task in &chat.tasks {
+        if task.items.is_empty() {
+            all += 1;
+            done += usize::from(task.done);
+        } else {
+            all += task.items.len();
+            done += task.items.iter().filter(|i| i.done).count();
+        }
+    }
+    (done, all)
+}
+
 /// One line under a module's name in the list: its count or how it stands.
 fn summary(ws: &Workspace, module: Right) -> Option<String> {
     let chat = ws.shown_chat();
@@ -416,28 +482,14 @@ fn summary(ws: &Workspace, module: Right) -> Option<String> {
             .and_then(|text| text.lines().map(str::trim).find(|line| !line.is_empty()))
             .map(|line| line.trim_start_matches('#').trim().to_owned()),
         Right::Team => crate::pages::team::module::summary(ws),
-        Right::Touched => Some(dusk_protocol::thread::plural(
-            ws.touched.len() as u32,
-            "file",
-        )),
+        Right::Touched => Some(ws.touched.len().to_string()),
         Right::Todo => chat.map(|chat| {
-            let items = chat.tasks.iter().flat_map(|task| &task.items);
-            let (done, all) = items.fold((0, 0), |(done, all), item| {
-                (done + usize::from(item.done), all + 1)
-            });
-            // A plan of tasks without steps counts its tasks.
-            let (done, all) = match all {
-                0 => (
-                    chat.tasks.iter().filter(|task| task.done).count(),
-                    chat.tasks.len(),
-                ),
-                _ => (done, all),
-            };
-            format!("{done} of {all} done")
+            let (done, all) = todo_progress(chat);
+            format!("{done} / {all}")
         }),
         Right::Outputs => {
             let count = outputs::outputs(ws).len();
-            (count > 0).then(|| dusk_protocol::thread::plural(count as u32, "file"))
+            (count > 0).then(|| count.to_string())
         }
         Right::Changes => ws.chat_changes.as_ref().and_then(changes::summary),
         Right::Jobs => {
@@ -519,8 +571,32 @@ impl Workspace {
             Right::Touched => !self.touched.is_empty(),
             Right::Plan => plan::has_content(self) && !plan::hidden_by_mode(self),
             Right::Todo => chat.is_some_and(|chat| !chat.tasks.is_empty()),
-            // Its empty line says nothing runs, which is worth seeing in any chat.
-            Right::Outputs | Right::Changes | Right::Jobs => chat.is_some(),
+            Right::Outputs => chat.is_some_and(|chat| {
+                !self.chat_outputs.is_empty()
+                    || chat.items.iter().any(|item| {
+                        matches!(
+                            item,
+                            dusk_protocol::thread::transcript::Item::Image {
+                                call_id: Some(_),
+                                aside: false,
+                                ..
+                            }
+                        )
+                    })
+            }),
+            Right::Changes => {
+                chat.is_some()
+                    && (!self.chat_files.is_empty()
+                        || self.chat_changes.as_ref().is_some_and(|changes| {
+                            !changes.pulls.is_empty()
+                                || changes.branches.iter().any(|b| {
+                                    b.stat.files > 0 || self.project_dir().as_ref() != Some(&b.dir)
+                                })
+                        }))
+            }
+            Right::Jobs => {
+                chat.is_some_and(|chat| !self.jobs.is_empty() || !chat.agents.is_empty())
+            }
             Right::Sources => !self.sources.is_empty(),
         }
     }

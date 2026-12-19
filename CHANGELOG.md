@@ -6,6 +6,30 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 ## Unreleased
 
+## 0.82.0 - 2026-12-19
+
+### Added
+
+- Desktop: richer Markdown, tables with copy actions, cards, charts, galleries and interactive checklists. The inspector shows progress and output counts. Files and pictures are copied into chat storage when attached.
+
+### Changed
+
+- Desktop: type @ for attachments and skill actions or / to select a skill inside a message. Tab accepts the suggested follow-up. Agents see the current Git branch and use the shell for file operations. Skill creation supports reviewing public Markdown and GitHub links.
+
+- Desktop: select a passage to quote it in this chat or a side chat. Scroll while selecting, compare two chart series, reset checklists and preview file changes in the inspector. Agents can run independent shell reads together, review verified workflows for reusable skills and preserve corrections across context summaries.
+
+- Desktop: hover over the model button, a model in the picker or the name above the effort slider to read the full provider and model ID.
+
+- Desktop: drag either side of a side panel or terminal border to resize it immediately. Chat titles have more room and show their full text sooner. Open folders and unread chats are distinguished without arrows or dots. Copy and Run stay in view when scrolling through a long code block.
+
+### Fixed
+
+- Desktop: when a provider cannot be saved during setup or in Settings, the form keeps the API key for another try and shows the reason beside Connect. A late model check no longer hides a save error.
+
+### Removed
+
+- Removed the read_file, search_files, edit_file, write_file, changes and branch tools from every mode and agent. Removed the planning shortcut from the desktop @ menu. Plan remains available in the mode selector.
+
 ## 0.81.0 - 2026-12-18
 
 ### Added

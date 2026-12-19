@@ -2,7 +2,6 @@
 //! head that it is "from the agent": it is a snapshot the model wrote, not what a forge or
 //! a test run reports. It has no button.
 
-use crate::ui::elevation::{Elevation, Level};
 use dusk_protocol::thread::{Check, CheckState, Checks};
 use gpui_kit::{component::ActiveTheme, *};
 
@@ -23,11 +22,14 @@ pub fn render(checks: &Checks, cx: &App) -> AnyElement {
         .flex()
         .flex_col()
         .rounded(px(crate::ui::radius::L))
-        .elevation(Level::Raised, cx)
+        .border_1()
+        .border_color(hairline)
+        .py_2()
         .overflow_hidden()
         .child(
             div()
-                .h(px(36.))
+                .min_h(px(38.))
+                .pb_2()
                 .px_4()
                 .flex()
                 .flex_row()
@@ -38,13 +40,12 @@ pub fn render(checks: &Checks, cx: &App) -> AnyElement {
                 .child(
                     div()
                         .small()
-                        .font_weight(FontWeight::MEDIUM)
+                        .font_weight(FontWeight::SEMIBOLD)
                         .child("Checks"),
                 )
                 .child(
                     div()
                         .min_w_0()
-                        .truncate()
                         .meta()
                         .text_color(muted)
                         .child(checks.summary()),
@@ -64,7 +65,7 @@ pub fn render(checks: &Checks, cx: &App) -> AnyElement {
 
 fn row(check: &Check, tones: Tones) -> Div {
     div()
-        .min_h(px(if check.detail.is_some() { 48. } else { 32. }))
+        .min_h(px(if check.detail.is_some() { 54. } else { 38. }))
         .px_4()
         .py_1()
         .flex()
@@ -78,17 +79,10 @@ fn row(check: &Check, tones: Tones) -> Div {
                 .min_w_0()
                 .flex()
                 .flex_col()
-                .child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .small()
-                        .child(check.name.to_string()),
-                )
+                .child(div().min_w_0().small().child(check.name.to_string()))
                 .children(check.detail.as_ref().map(|detail| {
                     div()
                         .min_w_0()
-                        .truncate()
                         .meta()
                         .text_color(tones.muted)
                         .child(detail.to_string())

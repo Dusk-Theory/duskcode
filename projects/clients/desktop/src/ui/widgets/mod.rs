@@ -40,7 +40,7 @@ pub fn chat_title(id: impl Into<ElementId>, title: String) -> Stateful<Div> {
         .tooltip(move |window, cx| {
             gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(window, cx)
         })
-        .tooltip_show_delay(std::time::Duration::from_secs(2))
+        .tooltip_show_delay(std::time::Duration::from_millis(350))
 }
 
 /// A row that highlights under the pointer and when `active`; both fills fade (`hover`).

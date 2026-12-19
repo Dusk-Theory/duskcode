@@ -49,6 +49,14 @@ impl Runtime {
         (&launcher.state, &launcher.paths)
     }
 
+    pub(crate) fn draft_root(&self, temporary: bool) -> &Path {
+        if temporary {
+            self.temporary.paths.workspace_root()
+        } else {
+            self.paths().workspace_root()
+        }
+    }
+
     /// The stored threads, and before them the temporary chats of this run.
     pub async fn list_threads(&self) -> Result<Vec<Thread>> {
         let mut threads = self.temporary.state.list_threads().await?;
