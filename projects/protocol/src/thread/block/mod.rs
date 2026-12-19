@@ -9,6 +9,8 @@ mod choices;
 pub mod diagram;
 mod flow;
 mod line;
+mod panel;
+pub use panel::{Layout, Panel, Record};
 
 pub use checks::{
     CHECK_DETAIL_CHARS, CHECK_NAME_CHARS, Check, CheckState, Checks, Counts, MAX_CHECKS,
@@ -39,6 +41,7 @@ pub const DIAGRAM_TOOL: &str = "draw_diagram";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", try_from = "Show")]
 pub enum Block {
+    Panel(Panel),
     Flow(Flow),
     Checks(Checks),
     Choices(Choices),
@@ -50,6 +53,7 @@ pub enum Block {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Show {
+    pub panel: Option<Panel>,
     pub flow: Option<Flow>,
     pub checks: Option<Checks>,
     pub choices: Option<Choices>,
@@ -59,11 +63,12 @@ impl TryFrom<Show> for Block {
     type Error = anyhow::Error;
 
     fn try_from(show: Show) -> anyhow::Result<Self> {
-        Ok(match (show.flow, show.checks, show.choices) {
-            (Some(flow), None, None) => Self::Flow(flow),
-            (None, Some(checks), None) => Self::Checks(checks),
-            (None, None, Some(choices)) => Self::Choices(choices),
-            _ => bail!("give exactly one of flow, checks and choices"),
+        Ok(match (show.flow, show.checks, show.choices, show.panel) {
+            (None, None, None, Some(panel)) => Self::Panel(panel),
+            (Some(flow), None, None, None) => Self::Flow(flow),
+            (None, Some(checks), None, None) => Self::Checks(checks),
+            (None, None, Some(choices), None) => Self::Choices(choices),
+            _ => bail!("give exactly one of flow, checks, choices or panel"),
         })
     }
 }
@@ -72,6 +77,7 @@ impl Block {
     /// The first line of `text`, by which a stored result is known to be a shown block.
     fn heading(&self) -> &'static str {
         match self {
+            Self::Panel(_) => "Panel:",
             Self::Flow(_) => "Flow:",
             Self::Checks(_) => "Checks:",
             Self::Choices(_) => "Choices:",
@@ -84,6 +90,7 @@ impl Block {
     pub fn text(&self) -> String {
         let mut text = format!("{}\n", self.heading());
         match self {
+            Self::Panel(panel) => panel.write(&mut text),
             Self::Flow(flow) => flow.write(&mut text),
             Self::Checks(checks) => checks.write(&mut text),
             Self::Choices(choices) => choices.write(&mut text),

@@ -545,6 +545,6 @@ async fn a_task_without_files_that_writes_one_is_held_and_a_scout_cannot_run_com
     );
     let scout = rig.task(&ids[0]).await.owner_thread_id.unwrap();
     let offered = rig.offered(&scout);
-    assert!(offered.contains(&"read_file".to_owned()), "{offered:?}");
+    assert!(offered.contains(&"project_graph".to_owned()), "{offered:?}");
     assert!(!offered.contains(&"run_command".to_owned()), "{offered:?}");
 }

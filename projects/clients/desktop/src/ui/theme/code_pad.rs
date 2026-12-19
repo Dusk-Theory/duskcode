@@ -26,10 +26,17 @@ fn style(theme: &Theme) -> TextViewStyle {
     table.corner_radii.top_right = Some(radius.into());
     table.corner_radii.bottom_left = Some(radius.into());
     table.corner_radii.bottom_right = Some(radius.into());
-    let mut code_block = StyleRefinement::default().pr(RIGHT);
-    code_block.corner_radii = table.corner_radii.clone();
+    let mut code_block = StyleRefinement::default()
+        .pr(RIGHT)
+        .pl_4()
+        .py_4()
+        .line_height(relative(1.55));
+    // Expose the intersection of this block and the chat viewport to sticky::code_actions.
+    code_block.overflow.y = Some(Overflow::Hidden);
+    code_block = code_block.rounded(px(crate::ui::radius::L));
     let table_head = StyleRefinement::default()
-        .bg(theme.table_head)
+        .bg(theme.foreground.opacity(0.035))
+        .font_weight(FontWeight::SEMIBOLD)
         .text_color(theme.table_head_foreground);
 
     TextViewStyle::default()
@@ -43,6 +50,31 @@ fn style(theme: &Theme) -> TextViewStyle {
             theme.muted
         })
         .with_border(theme.border)
+        .with_heading(|level| {
+            StyleRefinement::default()
+                .text_size(rems(match level {
+                    1 => 1.35,
+                    2 => 1.21,
+                    3 => 1.1,
+                    _ => 1.,
+                }))
+                .font_weight(FontWeight::SEMIBOLD)
+        })
+        .with_paragraph_gap(rems(0.95))
+        .with_blockquote_style(
+            StyleRefinement::default()
+                .pl_3()
+                .border_l(px(3.))
+                .border_color(theme.primary.opacity(0.5))
+                .text_color(theme.foreground.opacity(0.85)),
+        )
+        .with_table_cell(
+            StyleRefinement::default()
+                .px_3()
+                .py_2()
+                .text_size(rems(0.9)),
+        )
+        .with_table_row_hover(theme.foreground.opacity(0.045))
         .with_code_block(code_block)
         .with_table(table)
         .with_table_head(table_head)

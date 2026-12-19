@@ -21,12 +21,12 @@ use crate::{
     workspace::{Center, Workspace},
 };
 
-/// The box the working ring and the resting dot stand in.
+/// Diameter of the working indicator.
 const MARK: f32 = 12.;
 
 /// A project's chats, indented under it.
 pub fn render(ws: &Workspace, threads: &[&Thread], cx: &mut Context<Workspace>) -> Div {
-    let mut list = div().flex().flex_col().gap_0p5().pl_5().pt_1();
+    let mut list = div().flex().flex_col().gap_0p5().pl_2().pt_0p5();
     if threads.is_empty() {
         return list.child(widgets::muted("No chats yet.", cx));
     }
@@ -127,37 +127,25 @@ pub fn chat_row(
         );
     let prefix = "chat";
     let fading = ws.fading.contains(&thread.id);
-    // A ring for work, a bar for the current chat, a dot otherwise.
-    // Keep their space fixed so the titles line up.
-    let mark = div()
-        .size(px(MARK))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center();
-    let dot = if working {
-        mark.child(
-            Icon::new(IconName::LoaderCircle)
-                .size(px(MARK))
-                .text_color(crate::ui::theme::identity(cx))
-                .looping(std::time::Duration::from_millis(900), |icon, delta| {
-                    icon.rotate(percentage(delta))
-                }),
-        )
-    } else if shown {
-        mark.child(div().w_1().h_3().rounded_full().bg(accent))
-    } else if thread.unread {
-        mark.child(div().size_1p5().rounded_full().bg(accent))
-    } else {
-        mark.child(div().size_1p5().rounded_full().bg(muted.opacity(0.4)))
-    };
-    let group = SharedString::from(format!("{prefix}-row-{id}"));
+    let hovered = ws.hovered_chat.as_deref() == Some(id.as_str());
     let row = widgets::row(SharedString::from(format!("{prefix}-{id}")), shown, cx)
-        .group(group.clone())
+        .on_hover({
+            let id = id.clone();
+            cx.listener(move |ws, over: &bool, _, cx| {
+                if *over {
+                    ws.hovered_chat = Some(id.clone());
+                } else if ws.hovered_chat.as_ref() == Some(&id) {
+                    ws.hovered_chat = None;
+                } else {
+                    return;
+                }
+                cx.notify();
+            })
+        })
         // Off the main chat's edge as far as a project's row, so a lit row and a long
         // title do not run into the page beside the sidebar.
         .mr_2()
-        .child(dot)
+        .gap_1p5()
         .when(thread.temporary, |row| {
             row.child(
                 Icon::default()
@@ -170,23 +158,34 @@ pub fn chat_row(
             widgets::chat_title(SharedString::from(format!("{prefix}-title-{id}")), title)
                 .flex_1()
                 .body()
-                .when(thread.unread, |title| title.font_weight(FontWeight::MEDIUM)),
+                .when(thread.unread, |title| {
+                    title.font_weight(FontWeight::SEMIBOLD).text_color(accent)
+                }),
         )
-        .children(super::pulls::badge(thread, prefix, cx))
-        // A temporary chat is never archived: it goes when the core stops.
-        .when(!thread.temporary, |row| {
-            row.child(archive_button(&group, &id, cx))
+        .when(working, |row| {
+            row.child(
+                Icon::new(IconName::LoaderCircle)
+                    .size(px(MARK))
+                    .text_color(crate::ui::theme::identity(cx))
+                    .looping(std::time::Duration::from_millis(900), |icon, delta| {
+                        icon.rotate(percentage(delta))
+                    }),
+            )
         })
+        .children(super::pulls::badge(thread, prefix, cx))
         .when_some(place, |row, place| {
             row.child(
                 div()
                     .flex_none()
-                    .max_w(px(96.))
+                    .max_w(relative(0.30))
                     .truncate()
                     .meta()
                     .text_color(muted.opacity(0.8))
                     .child(place),
             )
+        })
+        .when(hovered && !thread.temporary, |row| {
+            row.child(archive_button(&id, cx))
         })
         .on_press("sidebar.open_chat", {
             let id = id.clone();
@@ -219,26 +218,22 @@ pub fn chat_row(
 }
 
 /// Archive, at the row's end while the pointer is over it.
-fn archive_button(group: &SharedString, id: &str, cx: &mut Context<Workspace>) -> Div {
+fn archive_button(id: &str, cx: &mut Context<Workspace>) -> Div {
     let id = id.to_owned();
-    div()
-        .flex_none()
-        .opacity(0.)
-        .group_hover(group.clone(), |button| button.opacity(1.))
-        .child(
-            Button::new(SharedString::from(format!("archive-{id}")))
-                .ghost()
-                .xsmall()
-                .icon(Icon::default().path(crate::ui::icons::ARCHIVE))
-                .tooltip("Archive")
-                .on_press(
-                    "sidebar.archive_chat",
-                    cx.listener(move |ws, _, _, cx| {
-                        cx.stop_propagation();
-                        ws.archive_chat(&id, cx);
-                    }),
-                ),
-        )
+    div().flex_none().child(
+        Button::new(SharedString::from(format!("archive-{id}")))
+            .ghost()
+            .xsmall()
+            .icon(Icon::default().path(crate::ui::icons::ARCHIVE))
+            .tooltip("Archive")
+            .on_press(
+                "sidebar.archive_chat",
+                cx.listener(move |ws, _, _, cx| {
+                    cx.stop_propagation();
+                    ws.archive_chat(&id, cx);
+                }),
+            ),
+    )
 }
 
 impl Workspace {

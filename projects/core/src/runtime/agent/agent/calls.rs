@@ -534,7 +534,16 @@ impl Agent {
     fn reads_at_start(&self, calls: &[ToolCall]) -> usize {
         let reads = calls
             .iter()
-            .take_while(|call| self.tools.read_only(&call.name, &call.arguments))
+            .take(TOGETHER)
+            .take_while(|call| {
+                self.tools.read_only(&call.name, &call.arguments)
+                    || (self.hooks.is_empty()
+                        && call.name == "run_command"
+                        && call.arguments.get("background").is_none_or(|v| v == false)
+                        && call.arguments["command"]
+                            .as_str()
+                            .is_some_and(crate::tools::console::known_safe::parallel_read))
+            })
             .count();
         reads.max(1)
     }
@@ -768,7 +777,7 @@ impl Agent {
         // ran and did not fail.
         if finished.is_some() && outcome != "failed" {
             if let Some(skill) = self.tools.loaded_skill(&call.name, &call.arguments) {
-                self.skill_loaded(&skill);
+                self.skill_loaded(&turn.turn_id, &skill).await;
                 if let Err(error) = self
                     .state
                     .record_item_use(Some(&self.thread_id), KIND_SKILL, &skill)
@@ -784,6 +793,21 @@ impl Agent {
             {
                 warn!("cannot count the MCP tool use: {error:#}");
             }
+        }
+        if self.depth == 0
+            && config.limits().skill_nudges
+            && config.mode() == crate::catalog::modes::MAIN
+            && call.name == "run_command"
+            && let Some(code) = finished.as_ref().and_then(|r| r.exit_code)
+            && let Some(command) = call.arguments["command"].as_str()
+            && self.tools.kind_of("load_skill").is_some()
+            && config.mode_tool_enabled(config.mode(), "load_skill", ToolKind::Harness)
+        {
+            self.skill_nudge
+                .lock()
+                .checked(&turn.turn_id, command, code == 0, || {
+                    config.skill_enabled("skill-evolve")
+                });
         }
         let notice = match &finished {
             Some(result) => {

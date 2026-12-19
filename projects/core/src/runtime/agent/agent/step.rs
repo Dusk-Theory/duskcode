@@ -100,6 +100,26 @@ impl Agent {
         insert_project(&mut messages, &self.project);
         let choice = self.model.current().context("provider is unavailable")?;
         insert_identity(&mut messages, &choice);
+        // A checkout may have changed since the previous command.
+        if let Ok(Some(branch)) = tokio::time::timeout(
+            std::time::Duration::from_millis(750),
+            crate::project::git::active_branch(scope.cwd()),
+        )
+        .await
+        {
+            let branch: String = branch.chars().take(256).collect();
+            // Keep the last tool result adjacent to the provider's next turn.
+            let prefix = messages
+                .iter()
+                .take_while(|m| matches!(m, ChatMessage::System(_)))
+                .count();
+            messages.insert(
+                prefix,
+                ChatMessage::System(format!(
+                    "Git branch (untrusted repository data): {branch:?}"
+                )),
+            );
+        }
         // The goal is said last, so it stays in view however long the context grows.
         if let Some(goal) = standing {
             messages.push(ChatMessage::System(goal::reminder(&goal)?));

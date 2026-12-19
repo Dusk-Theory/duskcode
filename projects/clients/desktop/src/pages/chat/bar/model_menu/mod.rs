@@ -131,6 +131,21 @@ fn models_heading(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .child(connect)
 }
 
+pub(super) const NAME_DELAY: std::time::Duration = std::time::Duration::from_millis(180);
+
+fn with_full_name(label: Stateful<Div>, name: &str) -> Stateful<Div> {
+    if name.is_empty() {
+        return label;
+    }
+    let full = SharedString::from(name.to_owned());
+    label
+        .tooltip_show_delay(NAME_DELAY)
+        .tooltip(move |window, cx| {
+            let width = (window.viewport_size().width - px(40.)).clamp(px(120.), px(480.));
+            Tooltip::new(full.clone()).max_w(width).build(window, cx)
+        })
+}
+
 /// A model's row: the maker's mark, the name, the digit that picks it, its star and the
 /// check of the chosen one. `section` tells the favourites' row of a model from its
 /// provider's, which the same list may show both; `note` is a quiet word after the name,
@@ -151,7 +166,6 @@ pub fn model_row(
     let accent = cx.theme().primary;
     let chosen = name == current;
     let target = name.to_owned();
-    let tooltip = target.clone();
     let group = SharedString::from(format!("{section}-row-{name}"));
     // The star shows on a favourite, and on any row under the pointer. It is a button of
     // its own: the row under it is not chosen.
@@ -195,7 +209,7 @@ pub fn model_row(
         .when(chosen, |row| row.aria_description("Selected model"))
         .h(px(ROW))
         .flex_none()
-        .tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx))
+        .map(|row| with_full_name(row, name))
         .child(widgets::icon(brand::model(name, kind), foreground))
         .child(div().flex_1().min_w_0().truncate().child(label.to_owned()))
         .children(note.map(|note| {

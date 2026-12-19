@@ -2,7 +2,9 @@
 //! with their results.
 
 use super::Conversation;
-use crate::state::{Message, MessageRole};
+#[cfg(test)]
+use crate::state::Message;
+use crate::state::MessageRole;
 
 /// A message a summary may end on, and the tokens sent up to it, itself included.
 struct Cut {
@@ -52,18 +54,18 @@ impl Conversation {
     /// the model sees keeps its result.
     fn cuts(&self) -> Option<(Vec<Cut>, u64)> {
         let through = self.compactable_through()?;
-        let summarized: Vec<&Message> = self
+        let mut summarized = self
             .messages
             .iter()
             .filter(|message| message.role != MessageRole::System && message.sequence <= through)
             .filter(|message| super::is_sent(message))
-            .collect();
+            .peekable();
         let mut tokens = 0;
         let mut cuts = Vec::new();
-        for (index, message) in summarized.iter().enumerate() {
+        while let Some(message) = summarized.next() {
             tokens += self.sent_tokens(message);
             let calls = !message.tool_calls.is_empty();
-            let next = summarized.get(index + 1);
+            let next = summarized.peek();
             if !calls && next.is_none_or(|next| next.role != MessageRole::Tool) {
                 cuts.push(Cut {
                     sequence: message.sequence,

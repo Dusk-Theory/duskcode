@@ -4,7 +4,7 @@ use std::path::Path;
 
 use super::{
     console::RunCommand,
-    files::{Changes, EditFile, ProjectGraph, ReadFile, SearchFiles, WriteFile},
+    files::ProjectGraph,
     harness::{LoadSkill, RecallTool},
     tool::Tool,
 };
@@ -12,11 +12,6 @@ use super::{
 /// `skills` is the directory the skill graph is read from.
 pub fn all(skills: &Path) -> Vec<Box<dyn Tool>> {
     vec![
-        Box::new(ReadFile),
-        Box::new(EditFile),
-        Box::new(WriteFile),
-        Box::new(SearchFiles),
-        Box::new(Changes),
         Box::new(ProjectGraph),
         Box::new(RecallTool),
         Box::new(RunCommand::default()),

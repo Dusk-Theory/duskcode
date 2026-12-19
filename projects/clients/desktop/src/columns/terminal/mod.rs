@@ -94,6 +94,10 @@ impl Panel {
         }
     }
 
+    pub fn resizing(&self) -> bool {
+        self.drag.is_some()
+    }
+
     /// The edge or a selection is being dragged, so the whole window follows the pointer.
     pub fn dragging(&self) -> bool {
         self.drag.is_some() || self.selecting
@@ -223,33 +227,18 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
     Some(
         div()
             .flex_none()
+            .relative()
             .h(px(ws.terminal.height))
             .flex()
             .flex_col()
             .bg(surface)
-            // The edge is the handle: drag it to give the terminal more room or less.
-            .child({
-                let watch = divider::watch("terminal-edge", ws.terminal.drag.is_some(), window, cx);
-                let edge = div()
-                    .id("terminal-edge")
-                    .relative()
-                    .h(px(5.))
+            .child(
+                div()
                     .flex_none()
+                    .h(px(divider::REACH))
                     .border_t_1()
-                    .border_color(if focused { accent.opacity(0.5) } else { border })
-                    .child(watch.row_line(accent));
-                let pressable = watch.clone();
-                watch.bind(edge, false).on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |ws, event: &MouseDownEvent, _, cx| {
-                        if !pressable.pressable(cx) {
-                            return;
-                        }
-                        ws.terminal.drag = Some((event.position.y, ws.terminal.height));
-                        cx.notify();
-                    }),
-                )
-            })
+                    .border_color(if focused { accent.opacity(0.5) } else { border }),
+            )
             .child(bar)
             .child(
                 div()
@@ -265,7 +254,27 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                     .on_key_down(cx.listener(Workspace::terminal_key))
                     .on_scroll(cx.listener(Workspace::terminal_wheel))
                     .child(body),
-            ),
+            )
+            .child({
+                let watch = divider::watch("terminal-edge", ws.terminal.drag.is_some(), window, cx);
+                let edge = div()
+                    .id("terminal-edge")
+                    .absolute()
+                    .top(-px(divider::REACH))
+                    .left_0()
+                    .right_0()
+                    .h(px(divider::REACH * 2.))
+                    .occlude()
+                    .child(watch.row_line(accent).top(px(divider::REACH - 1.)));
+                watch.bind(edge, false).cursor_row_resize().on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |ws, event: &MouseDownEvent, _, cx| {
+                        cx.stop_propagation();
+                        ws.terminal.drag = Some((event.position.y, ws.terminal.height));
+                        cx.notify();
+                    }),
+                )
+            }),
     )
 }
 

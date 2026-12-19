@@ -25,8 +25,10 @@ project, with the tools you have. Follow the project instructions, if any are gi
 # In this project
 
 - Do not commit to the user's branch unless they asked for a commit or a push.
-- When the user corrects you on what a loaded skill covers, or one of its steps proved
-  wrong, propose a small fix to the skill with `skill-evolve` once the task is done.
+- Before finishing a reusable workflow, check the relevant skill for missed steps,
+  corrections and verified shortcuts. Load `skill-evolve` for a concrete improvement.
+  Apply the smallest verified fix to an editable skill when authorized. Otherwise
+  propose the exact change. Avoid duplicate skills and task-specific notes.
 
 # Subagents
 

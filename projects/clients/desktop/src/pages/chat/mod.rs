@@ -12,6 +12,7 @@ mod fireflies;
 mod markdown;
 pub mod messages;
 mod navigation;
+pub mod quote;
 pub mod timing;
 pub mod transcript;
 mod waiting;
@@ -22,7 +23,6 @@ use crate::ui::{Reported, file_drop::TakesFiles};
 pub use bar::access_menu;
 pub use bar::{mode_menu, model_menu};
 use bar::{model_bar, parts, ring};
-use composer::commands;
 use markdown::media;
 pub use markdown::{code, keys, links, pull_link};
 pub use navigation::pins;
@@ -138,11 +138,14 @@ pub fn render(
             cx,
             move |paths, _, cx| {
                 workspace.update(cx, |ws, cx| {
-                    ws.attachments.extend(paths);
+                    ws.attach_paths(paths, cx);
                     cx.notify();
                 });
             },
         )
+        .child(quote::track(cx))
+        .children(quote::render(ws, window, cx))
+        .children(quote::back(ws, cx))
         .children(notice)
         .children(crate::pages::schedules::report::render(ws, cx))
         .children(pins::handle(ws, cx))

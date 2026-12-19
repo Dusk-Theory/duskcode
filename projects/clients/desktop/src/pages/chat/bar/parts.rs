@@ -3,7 +3,7 @@
 
 use gpui_kit::{
     component::{
-        IconName, Sizable,
+        Disableable, IconName, Sizable,
         button::{Button, ButtonRounded, ButtonVariants},
     },
     *,
@@ -72,7 +72,12 @@ fn send(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
         .primary()
         .rounded(ButtonRounded::Size(px(999.)))
         .icon(IconName::ArrowUp)
-        .tooltip("Send")
+        .disabled(ws.copying_files())
+        .tooltip(if ws.copying_files() {
+            "Saving attachments…"
+        } else {
+            "Send"
+        })
         .on_press(
             "composer.send",
             cx.listener(|ws, _, window, cx| ws.send(window, cx)),

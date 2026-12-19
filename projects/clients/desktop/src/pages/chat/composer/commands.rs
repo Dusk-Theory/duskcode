@@ -2,15 +2,12 @@
 //! running one. The core says what a command is and does the work; a command that only
 //! shows something opens the window's own place for it.
 
-use crate::ui::Reported;
-use crate::ui::elevation::{Elevation, Level};
 use dusk_protocol::client::{Answer, COMMANDS, Command, parse};
-use gpui_kit::{component::ActiveTheme, *};
+use gpui_kit::*;
 
 use crate::{
     modal::Modal,
     pages::settings::SettingsPage,
-    ui::Type,
     workspace::{Center, Right, Workspace},
 };
 
@@ -30,46 +27,6 @@ const OFFERED: &[&str] = &[
     "/migrate",
 ];
 
-/// The commands the `/word` being typed may go on to; a click puts one in.
-pub(in crate::pages::chat) fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
-    let matches = ws.command_matches(cx);
-    if matches.is_empty() {
-        return None;
-    }
-    let theme = cx.theme();
-    let muted = theme.muted_foreground;
-    let mut menu = div()
-        .absolute()
-        .bottom(relative(1.))
-        .left(px(48.))
-        .w(px(420.))
-        .p_1()
-        .flex()
-        .flex_col()
-        .rounded(px(crate::ui::radius::L))
-        .elevation(Level::Floating, cx);
-    for (index, (name, help)) in matches.into_iter().enumerate() {
-        menu = menu.child(
-            crate::ui::widgets::row(("command", index), index == 0, cx)
-                .small()
-                .child(div().flex_none().w(px(84.)).child(name))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_color(muted)
-                        .child(help),
-                )
-                .on_press(
-                    "composer.pick_command",
-                    cx.listener(move |ws, _, window, cx| ws.complete_command(name, window, cx)),
-                ),
-        );
-    }
-    Some(menu)
-}
-
 impl Workspace {
     /// What the box's text may go on to while it is one `/word`.
     pub(in crate::pages::chat) fn command_matches(
@@ -87,17 +44,6 @@ impl Workspace {
             .filter_map(|name| COMMANDS.iter().find(|(known, _)| known == name))
             .copied()
             .collect()
-    }
-
-    pub(in crate::pages::chat) fn complete_command(
-        &mut self,
-        name: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let text = format!("{name} ");
-        self.write_composer(&text, window, cx);
-        cx.notify();
     }
 
     /// Runs the text when it is a command that does not go to the thread as a message.

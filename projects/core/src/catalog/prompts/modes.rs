@@ -26,9 +26,7 @@ pub const TEAM: &str = "TEAM";
 const BUILTIN: [&str; 4] = [MAIN, PLAN, ORCHESTRATOR, TEAM];
 
 /// What PLAN can do: read, look things up, and write the plan down.
-const PLAN_TOOLS: [&str; 12] = [
-    "read_file",
-    "search_files",
+const PLAN_TOOLS: [&str; 10] = [
     "project_graph",
     "recall",
     "read_history",
@@ -57,10 +55,8 @@ const ORCHESTRATOR_TOOLS: [&str; 9] = [
 /// What TEAM's lead can do: read the project to plan, and hand work out only through the
 /// plan. No `ask_agent`, no command and no write: whatever changes a file is a task, and
 /// a large search is a task of the `scout` role.
-const TEAM_TOOLS: [&str; 12] = [
+const TEAM_TOOLS: [&str; 10] = [
     "tasks",
-    "read_file",
-    "search_files",
     "project_graph",
     "recall",
     "read_history",
@@ -221,7 +217,7 @@ mod tests {
             Some(false)
         );
         assert_eq!(
-            Modes::default_tool(PLAN, "read_file", ToolKind::Files),
+            Modes::default_tool(PLAN, "project_graph", ToolKind::Files),
             Some(true)
         );
         assert_eq!(
@@ -250,7 +246,7 @@ mod tests {
         );
         // The lead reads to plan; work goes through the plan alone.
         for (name, kind, on) in [
-            ("read_file", ToolKind::Files, true),
+            ("project_graph", ToolKind::Files, true),
             ("tasks", ToolKind::Harness, true),
             ("ask_agent", ToolKind::Agents, false),
             ("run_command", ToolKind::Console, false),

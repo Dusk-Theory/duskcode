@@ -25,9 +25,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         return div().child(widgets::muted("Nothing is attached to this chat.", cx));
     }
     let theme = cx.theme();
-    let (accent, muted, surface) = (theme.primary, theme.muted_foreground, theme.muted);
+    let (accent, muted, surface) = (
+        theme.primary,
+        theme.muted_foreground,
+        theme.foreground.opacity(0.035),
+    );
     let mut column = div().flex().flex_col().gap_1().p_2();
-    for source in &ws.sources {
+    for source in ws.sources.iter().rev() {
         let (id, pinned) = (source.source_id.clone(), source.pinned);
         let remove = id.clone();
         let opened = source.clone();
@@ -56,7 +60,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .flex_col()
                         .cursor_pointer()
                         .hover(|name| name.opacity(0.8))
-                        .tooltip(|window, cx| Tooltip::new("Read it").build(window, cx))
+                        .tooltip({
+                            let name = source.name.clone();
+                            move |window, cx| Tooltip::new(name.clone()).build(window, cx)
+                        })
                         .on_press(
                             "inspector.read_source",
                             cx.listener(move |ws, _, _, cx| ws.view_source(opened.clone(), cx)),

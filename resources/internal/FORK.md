@@ -1,6 +1,7 @@
 The conversation above moves to a new thread that starts from what you write now and
 nothing else. Describe the session in full detail, so the work goes on there without
-asking anything again. Keep every fact, decision and its reason, exact names, paths,
+asking anything again. Carry forward user corrections and scope boundaries. Exclude secrets, raw logs and
+obsolete instructions. Keep each relevant fact, decision and its reason, exact names, paths,
 commands, errors, numbers and the user's preferences. Write in the language of the
 conversation. Do not call tools. This request is not part of the conversation.
 

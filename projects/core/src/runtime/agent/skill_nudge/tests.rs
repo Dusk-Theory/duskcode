@@ -129,3 +129,55 @@ fn skills_in_use_are_newest_first() {
     nudges.use_skill("b");
     assert_eq!(nudges.in_use(), ["b", "a"]);
 }
+
+#[test]
+fn first_load_can_hear_a_named_correction_only_in_this_turn() {
+    let mut nudges = Nudges::default();
+    let text = "Обнови скилл [skill: pack/build]";
+    nudges.remember_cue(correction(text).unwrap(), text);
+    assert_eq!(nudges.take_cue("build"), None);
+    assert_eq!(nudges.take_cue("pack/build"), Some(Signal::Remember));
+    assert_eq!(nudges.take_cue("pack/build"), None);
+    nudges.remember_cue(Signal::Corrected, text);
+    nudges.begin("new", vec![]);
+    assert_eq!(nudges.take_cue("pack/build"), None);
+}
+
+#[test]
+fn verified_workflows_and_recovered_checks_offer_one_review() {
+    let mut n = Nudges::default();
+    n.begin("a", vec![]);
+    n.checked("a", "cargo test", false, || true);
+    n.checked("a", "rg foo", true, || true);
+    assert!(n.note("a").is_none());
+    n.checked("a", "cargo test", true, || true);
+    assert!(n.note("a").unwrap().contains("previously failing"));
+    n.settle();
+    n.checked("a", "pytest", true, || true);
+    assert!(n.note("a").is_none());
+    n.begin("b", vec![]);
+    for cmd in ["ls", "cat x", "pytest || true"] {
+        n.checked("b", cmd, true, || true);
+    }
+    assert!(n.note("b").is_none());
+    n.checked("b", "pytest", true, || true);
+    assert!(n.note("b").unwrap().contains("multi-step"));
+}
+
+#[test]
+fn check_switch_only_after_real_evidence() {
+    let mut n = Nudges::default();
+    n.begin("c", vec![]);
+    for cmd in [
+        "ls",
+        "rg sample",
+        "cargo test --no-run",
+        "pytest --collect-only",
+    ] {
+        n.checked("c", cmd, true, || panic!("unnecessary lookup"));
+    }
+    n.checked("c", "npm run build", true, || false);
+    assert!(n.note("c").is_none());
+    n.checked("c", "cargo +stable test", true, || true);
+    assert!(n.note("c").is_some());
+}

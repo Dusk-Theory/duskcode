@@ -32,7 +32,7 @@ use std::{
 
 use anyhow::{Context, Result};
 
-pub use branch::{fold, owner};
+pub use branch::owner;
 pub use commit::stamp;
 pub use walk::{MAX_READ_BYTES, measure};
 

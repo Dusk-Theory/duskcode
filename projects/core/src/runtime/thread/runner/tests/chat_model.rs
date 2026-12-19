@@ -140,8 +140,11 @@ impl ModelProvider for Gated {
             let steps = if held {
                 self.held.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 self.gate.acquire().await?.forget();
-                let read = json!({ "path": "notes.txt" });
-                vec![Step::Named("read_file", "read_1".into(), read), Step::Done]
+                let read = json!({ "action": "map" });
+                vec![
+                    Step::Named("project_graph", "read_1".into(), read),
+                    Step::Done,
+                ]
             } else {
                 vec![Step::Text("ok"), Step::Done]
             };

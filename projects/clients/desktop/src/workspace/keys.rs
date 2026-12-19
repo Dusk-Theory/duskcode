@@ -72,6 +72,9 @@ pub fn bind(cx: &mut App) {
             "ctrl-q",
         )
     };
+    use crate::pages::chat::composer::{
+        CompleteDown, CompleteHide, CompletePick, CompleteUp, ComposerBackTab, ComposerTab,
+    };
     cx.bind_keys([
         KeyBinding::new(new, NewChat, None),
         KeyBinding::new(find, FindChat, None),
@@ -90,6 +93,13 @@ pub fn bind(cx: &mut App) {
         KeyBinding::new("shift-tab", FocusPrevRow, Some("Row")),
         KeyBinding::new("tab", FocusNextRow, Some("Workspace")),
         KeyBinding::new("shift-tab", FocusPrevRow, Some("Workspace")),
+        KeyBinding::new("tab", ComposerTab, Some("Composer > Input")),
+        KeyBinding::new("shift-tab", ComposerBackTab, Some("Composer > Input")),
+        KeyBinding::new("up", CompleteUp, Some("Completion > Input")),
+        KeyBinding::new("down", CompleteDown, Some("Completion > Input")),
+        KeyBinding::new("escape", CompleteHide, Some("Completion > Input")),
+        KeyBinding::new("tab", CompletePick, Some("Completion > Input")),
+        KeyBinding::new("enter", CompletePick, Some("Completion > Input")),
     ]);
     // A binding is matched before any key listener, so while a shell has the keyboard
     // the keys it needs are unbound there: Tab completes instead of moving the focus,
@@ -127,6 +137,21 @@ pub fn bind(cx: &mut App) {
 
 impl Workspace {
     pub fn on_focus_next(&mut self, _: &FocusNextRow, window: &mut Window, cx: &mut Context<Self>) {
+        if self.center == Center::Chat
+            && self.modal.is_none()
+            && self.picker.is_none()
+            && !self.terminal_focused(window)
+        {
+            if self.composer.read(cx).focus_handle(cx).is_focused(window) {
+                self.composer_tab(window, cx);
+                return;
+            }
+            if self.focus.is_focused(window) && self.accept_suggestion(window, cx) {
+                self.composer
+                    .update(cx, |state, cx| state.focus(window, cx));
+                return;
+            }
+        }
         window.focus_next(cx);
     }
 

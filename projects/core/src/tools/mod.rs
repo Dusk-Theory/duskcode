@@ -33,7 +33,6 @@ pub use computer::{
     Click, ComputerActions, PhysicalInput, PressKeys, Screen, Screenshot, TypeText,
 };
 pub use console::{Jobs, RunCommand, Shaped};
-pub use git::Branch;
 pub(crate) use git::{scope_for as worktree_scope, start as start_branch};
 pub(crate) use harness::propose_session;
 pub use harness::{

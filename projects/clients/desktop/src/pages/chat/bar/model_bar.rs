@@ -101,7 +101,8 @@ pub fn models(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 .small()
                 .icon(mark)
                 .label(short_model(&model))
-                .tooltip(format!("{} \u{00B7} {effort}", short_model(&model)))
+                .tooltip_show_delay(super::model_menu::NAME_DELAY)
+                .tooltip(format!("{model} \u{00B7} {effort}"))
                 .on_press(
                     "composer.model",
                     cx.listener(|ws, _, window, cx| ws.toggle_models(window, cx)),

@@ -21,10 +21,10 @@ impl TextStyle {
     /// The font size in pixels.
     pub fn size(self) -> f32 {
         match self {
-            Self::Label => 13.,
-            Self::Note => 11.5,
-            Self::Edge | Self::Axis => 11.,
-            Self::Group => 10.5,
+            Self::Label => 14.,
+            Self::Note => 12.5,
+            Self::Edge | Self::Axis => 12.,
+            Self::Group => 11.5,
         }
     }
 

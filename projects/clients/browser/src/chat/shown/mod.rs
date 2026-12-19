@@ -24,6 +24,7 @@ pub fn ShownBlock(
     read_only: bool,
 ) -> impl IntoView {
     match block {
+        Block::Panel(_) => view! { <div class="shown-block"><small>"From the agent"</small><div style="white-space:pre-wrap;overflow-wrap:anywhere">{block.text().lines().skip(1).collect::<Vec<_>>().join("\n")}</div></div> }.into_any(),
         Block::Flow(flow) => view! { <flow::FlowView flow /> }.into_any(),
         Block::Checks(checks) => view! { <checks::ChecksView checks /> }.into_any(),
         Block::Choices(choices) => {

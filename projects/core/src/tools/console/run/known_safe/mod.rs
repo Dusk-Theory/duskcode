@@ -138,6 +138,42 @@ fn dot_glob(text: &str) -> bool {
     })
 }
 
+/// Scheduling hint only. Never grants approval, suppresses monitoring or changes
+/// whether a call interrupted by a restart can be repeated.
+pub(crate) fn parallel_read(command: &str) -> bool {
+    let Some(parts) = parse::parse(command) else {
+        return false;
+    };
+    !parts.is_empty()
+        && parts.iter().all(|(joint, part)| {
+            let Some((program, args)) = part.words.split_first() else {
+                return false;
+            };
+            matches!(joint, Joint::Start | Joint::Pipe)
+                && part.redirects.is_empty()
+                && !program.glob
+                && matches!(
+                    program.text.as_str(),
+                    "ls" | "cat"
+                        | "head"
+                        | "tail"
+                        | "wc"
+                        | "pwd"
+                        | "rg"
+                        | "grep"
+                        | "cut"
+                        | "nl"
+                        | "realpath"
+                        | "readlink"
+                        | "diff"
+                        | "cmp"
+                        | "sed"
+                )
+                && uses(&program.text, args)
+                    .is_some_and(|files| files.iter().all(|file| !file.write))
+        })
+}
+
 /// Whether Ask mode may run `command`, started in `dir`, without asking: every command
 /// of it reads, or edits only inside the tools' folders.
 pub(crate) fn needs_no_approval(command: &str, dir: &Path, scope: &ToolScope) -> bool {

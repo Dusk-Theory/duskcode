@@ -72,8 +72,7 @@ struct AskAgentArguments {
     tier: Option<Tier>,
     /// For parallel or risky changes: a new agent works on a git branch of its own, made
     /// from your current branch in a worktree beside the repository, so its changes stay
-    /// apart from yours until you check them and merge them with `branch` (action merge,
-    /// agent <its name>).
+    /// apart from yours. Review the worktree and integrate changes with Git when authorized.
     isolated: Option<bool>,
 }
 
@@ -161,14 +160,11 @@ impl AskAgent {
             };
             task = format!(
                 "You work on your own git branch {}, made from {}, in the worktree {}: your \
-                 files and commands are there. Commit your work with the `branch` tool \
-                 (action commit) before your final answer; the agent that asked you merges \
-                 it.\n\n{task}",
+                 files and commands are there. Report your changes and branch to the requesting agent. Use Git through run_command only as authorized.\n\n{task}",
                 made.branch, made.base, made.dir
             );
             branched = format!(
-                " It works on branch {} in {}; when its work is checked, merge it with \
-                 `branch` (action merge, agent {name}).",
+                " It works on branch {} in {}; review changes there and use Git via run_command for authorized integration.",
                 made.branch, made.dir
             );
         }

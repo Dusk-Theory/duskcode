@@ -99,7 +99,10 @@ pub fn actions(block: &CodeBlock, _: &mut Window, cx: &mut App) -> Div {
                 .into_any_element(),
         }
     });
-    div().flex().flex_row().gap_1().child(copy).children(run)
+    let buttons = div().flex().flex_row().gap_1().child(copy).children(run);
+    div()
+        .size(px(0.))
+        .child(crate::ui::sticky::code_actions(buttons))
 }
 
 /// The turning ring of a run under way, and under the pointer the X that stops it.
@@ -219,4 +222,23 @@ mod tests {
             "cargo build\ncargo test"
         );
     }
+}
+
+/// Copy the complete table, preserving Markdown alignment and inline formatting.
+pub fn table_actions(markdown: &str, cx: &App) -> Div {
+    let mut hash = DefaultHasher::new();
+    markdown.hash(&mut hash);
+    let id = SharedString::from(format!("table-{:x}", hash.finish()));
+    let source = markdown.to_owned();
+    div().flex().justify_end().child(
+        Button::new(id.clone())
+            .ghost()
+            .small()
+            .icon(clipboard::icon(&id, cx))
+            .label("Copy table")
+            .tooltip("Copy as Markdown")
+            .on_press("chat.copy_table", move |_, _, cx| {
+                clipboard::copy(&id, source.clone(), cx)
+            }),
+    )
 }

@@ -169,7 +169,7 @@ impl Attached {
 }
 
 pub struct Server {
-    runtime: Arc<Runtime>,
+    pub(super) runtime: Arc<Runtime>,
     clients: HashMap<ClientId, Attached>,
     /// The client whose request is being answered.
     caller: ClientId,

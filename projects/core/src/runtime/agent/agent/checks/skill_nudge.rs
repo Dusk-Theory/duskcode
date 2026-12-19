@@ -38,6 +38,9 @@ impl Agent {
         let Some(signal) = correction(&newest.content) else {
             return;
         };
+        self.skill_nudge
+            .lock()
+            .remember_cue(signal, &newest.content);
         let mut skills = named_skills(&conversation.messages, &newest.content);
         skills.extend(recent);
         self.raise_nudge(turn_id, skills, signal).await;
@@ -52,12 +55,20 @@ impl Agent {
 
     /// A skill the model loaded is in use from now on; loading skill-evolve takes the
     /// note up.
-    pub(in crate::runtime::agent::agent) fn skill_loaded(&self, skill: &str) {
-        let mut nudges = self.skill_nudge.lock();
-        if skill == EVOLVE {
-            nudges.settle();
-        } else {
-            nudges.use_skill(skill);
+    pub(in crate::runtime::agent::agent) async fn skill_loaded(&self, turn_id: &str, skill: &str) {
+        let cue = {
+            let mut nudges = self.skill_nudge.lock();
+            if skill == EVOLVE {
+                nudges.settle();
+                return;
+            } else {
+                nudges.use_skill(skill);
+                nudges.take_cue(skill)
+            }
+        };
+        if let Some(signal) = cue {
+            self.raise_nudge(turn_id, vec![skill.to_owned()], signal)
+                .await;
         }
     }
 

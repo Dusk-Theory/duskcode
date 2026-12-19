@@ -294,6 +294,7 @@ impl Workspace {
                                 text,
                                 growing,
                                 &mut self.texts,
+                                self.reading_width,
                                 cx,
                             ));
                             // What a tool showed on the way is the answer's too, under its
@@ -301,10 +302,14 @@ impl Workspace {
                             let shown_by_tools = super::completed_answer(chat, at)
                                 .map(super::shown_pictures)
                                 .unwrap_or_default();
-                            answer =
-                                answer.children(shown_by_tools.into_iter().map(|card| {
-                                    picture(&self.status.artifacts_dir, &card.into(), cx)
-                                }));
+                            answer = answer.children(shown_by_tools.into_iter().map(|card| {
+                                picture(
+                                    &self.status.artifacts_dir,
+                                    &card.into(),
+                                    self.reading_width,
+                                    cx,
+                                )
+                            }));
                             // Copies the real answer, its keys whole, as the user's own.
                             let (copied, spoken) = (text.clone(), text.clone());
                             let listening = self.audio.listening.as_deref() == Some(key.as_str());
@@ -378,9 +383,12 @@ impl Workspace {
                         answer.into_any_element()
                     }
                     Item::Block(shown_block) => block::render(self, &shown, at, shown_block, cx),
-                    Item::Image { card, .. } => {
-                        picture(&self.status.artifacts_dir, &card.into(), cx)
-                    }
+                    Item::Image { card, .. } => picture(
+                        &self.status.artifacts_dir,
+                        &card.into(),
+                        self.reading_width,
+                        cx,
+                    ),
                     Item::Audio(card) => {
                         crate::pages::chat::audio::card(self, &key, &card.into(), cx)
                     }

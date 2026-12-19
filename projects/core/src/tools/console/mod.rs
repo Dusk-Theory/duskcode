@@ -10,6 +10,6 @@ pub(crate) use run::{command_line, known_safe};
 pub use run::{process, wrapper};
 
 pub use jobs::Jobs;
-pub use run::{RunCommand, run_check_under, run_for_user, skipped_folders, unwatched};
+pub use run::{RunCommand, run_check_under, run_for_user, skipped_folders};
 pub use shape::Shaped;
 pub use terminal::Terminal;

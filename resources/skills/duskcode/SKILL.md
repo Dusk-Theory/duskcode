@@ -44,7 +44,7 @@ An expert with its own thread. The text after the front matter is its system pro
 ```markdown
 ---
 description: Its expertise, one line; the chat reads it to decide whom to ask. Required.
-tools: [read_file, run_command, load_skill]   # optional; every tool when left out
+tools: [run_command, load_skill]   # optional; every tool when left out
 links: [tester]   # optional; agents it may ask
 skills: [token-thrift]            # optional; skills its prompt points it to
 entry: false      # optional; then only agents that link to it can ask it
@@ -55,12 +55,11 @@ You are ... How you work: ...
 Dusk adds the common rules to every agent's prompt: how to treat what it reads, the format
 of its final report, and how to delegate. Write only what is particular to this agent.
 
-Tools: `read_file`, `edit_file`, `write_file`, `search_files`, `changes`, `project_graph`,
-`recall`, `run_command`, `jobs`, `read_history`, `tasks`, `load_skill`, `ask_agent`, and
-MCP tools as `<server>__<tool>`. Give an agent only the tools its work needs. A list
-leaves out MCP tools it does not name. Files change through `edit_file`, `write_file`
-and `run_command`: an agent without them can read but not write. A file tool the list
-names is on even though the file tools are off by default, unless the user switched it off.
+Give agents only the tools they need. Use `run_command` for file operations,
+`jobs` for background commands, and `project_graph`, `recall`, `read_history`,
+`tasks`, `load_skill` or `ask_agent` for Dusk features. Name MCP tools as
+`<server>__<tool>`. For read-only roles omit the shell and use the project
+graph, history and supplied material. Dusk includes the current Git branch.
 
 ## MCP server
 
