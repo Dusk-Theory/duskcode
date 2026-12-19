@@ -210,20 +210,6 @@ impl Workspace {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::shell_lines;
-
-    #[test]
-    fn a_console_transcript_keeps_only_its_commands() {
-        assert_eq!(shell_lines("$ ls\nfile\n$ pwd\n/home"), "ls\npwd");
-        assert_eq!(
-            shell_lines("cargo build\ncargo test\n"),
-            "cargo build\ncargo test"
-        );
-    }
-}
-
 /// Copy the complete table, preserving Markdown alignment and inline formatting.
 pub fn table_actions(markdown: &str, cx: &App) -> Div {
     let mut hash = DefaultHasher::new();
@@ -241,4 +227,18 @@ pub fn table_actions(markdown: &str, cx: &App) -> Div {
                 clipboard::copy(&id, source.clone(), cx)
             }),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shell_lines;
+
+    #[test]
+    fn a_console_transcript_keeps_only_its_commands() {
+        assert_eq!(shell_lines("$ ls\nfile\n$ pwd\n/home"), "ls\npwd");
+        assert_eq!(
+            shell_lines("cargo build\ncargo test\n"),
+            "cargo build\ncargo test"
+        );
+    }
 }

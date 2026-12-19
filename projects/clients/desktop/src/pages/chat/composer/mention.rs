@@ -286,9 +286,8 @@ impl Workspace {
             input.replace(replacement, window, cx);
             input.focus(window, cx);
         });
-        match action {
-            Action::Attach(folders) => self.attach(folders, window, cx),
-            _ => {}
+        if let Action::Attach(folders) = action {
+            self.attach(folders, window, cx);
         }
         cx.notify();
     }
