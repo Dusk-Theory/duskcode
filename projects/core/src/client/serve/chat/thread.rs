@@ -100,12 +100,13 @@ impl Server {
                         .map(|text| ThreadEvent::NextSuggested { text });
                     // The requests asked before it came, the agents' among them, wait
                     // for an answer it can give.
-                    for event in [Some(mode), model, cleared]
+                    for event in [model, cleared]
                         .into_iter()
                         .chain(events)
                         .chain([tokens, goal, agents, suggestion])
                         .flatten()
                         .chain(approvals)
+                        .chain([mode])
                     {
                         send_to(
                             &self.subscribers,

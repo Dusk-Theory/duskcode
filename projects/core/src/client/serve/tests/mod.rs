@@ -99,6 +99,10 @@ async fn a_client_that_joins_a_waiting_turn_gets_the_wait_and_the_question() {
         ThreadEvent::Question(asked)
     );
 
+    assert!(std::iter::from_fn(|| heard_second.try_recv().ok()).any(
+        |ev| matches!(ev,Event::Thread {event,..} if matches!(*event,ThreadEvent::ModeSelected(_)))
+    ));
+
     // The open chat with a turn waiting counts as running; neither client is the owner.
     server.refresh_busy();
     assert_eq!(
