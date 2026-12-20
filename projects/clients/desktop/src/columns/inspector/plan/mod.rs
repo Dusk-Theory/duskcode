@@ -468,7 +468,7 @@ pub fn has_content(ws: &Workspace) -> bool {
 /// Main mode works without a plan, so the plan steps aside there, this module and the
 /// plan card over the composer both, until the chat's menu asks it back.
 pub fn hidden_by_mode(ws: &Workspace) -> bool {
-    ws.status.mode.eq_ignore_ascii_case("main") && !ws.plan.reopened
+    ws.chat_mode().eq_ignore_ascii_case("main") && !ws.plan.reopened
 }
 
 impl Workspace {

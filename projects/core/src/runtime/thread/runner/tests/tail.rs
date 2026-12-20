@@ -671,3 +671,27 @@ async fn a_restart_after_a_kept_tail_sends_the_same_request() {
     assert_eq!(first[..last.len()], last[..]);
     assert_eq!(compactions(&state).await.len(), 1);
 }
+
+#[tokio::test]
+async fn compact_indexes_user_corrections_without_copying_their_text() {
+    let state = thread_state("tail_corrections").await;
+    state
+        .add_user_message("thread", "correction", "No, use the smaller layout")
+        .await
+        .unwrap();
+    add_turn(&state, vec![], "ok").await;
+    let config = Arc::new(temp_live_config_with("tail_corrections_config", STUBS));
+    let provider = provider(vec![answered("summary")]);
+    let history = Box::new(crate::tools::ReadHistory::new(
+        Arc::clone(&state),
+        "thread".into(),
+    ));
+    let (runner, input, mut output) = runner_with(&state, &provider, &config, model(None), history);
+    input.send("/compact").await.unwrap();
+    drop(input);
+    runner.run().await;
+    drain(&mut output).await;
+    let (_, summary) = compactions(&state).await.remove(0);
+    assert!(summary.contains("superseded): 2."), "{summary}");
+    assert!(!summary.contains("smaller layout"));
+}

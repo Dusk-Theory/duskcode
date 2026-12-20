@@ -924,3 +924,35 @@ async fn a_message_to_an_ended_thread_starts_it_again() {
     };
     assert_eq!(kept.len(), 1);
 }
+
+#[tokio::test]
+async fn web_settings_can_be_locked_and_undone_by_owner() {
+    use dusk_protocol::client::SettingsRequest as S;
+    let (calls, _events) = core_with_clients("web-settings").await;
+    let edit = |n| Request::Settings(S::IdleScreenMinutes(n));
+    let control = |writable, undo| Request::Settings(S::WebControl { writable, undo });
+    assert_eq!(ask(&calls, 3, edit(8)).await, Response::Number(8));
+    assert_eq!(ask(&calls, 2, edit(11)).await, Response::Number(11));
+    assert_eq!(
+        ask(&calls, 3, control(Some(false), false)).await,
+        Response::Number(0)
+    );
+    assert!(matches!(ask(&calls, 2, edit(12)).await, Response::Error(_)));
+    assert_eq!(
+        ask(&calls, 3, control(None, true)).await,
+        Response::Number(0)
+    );
+    let Response::Answer(answer) = ask(
+        &calls,
+        3,
+        Request::Command(dusk_protocol::client::Command::Settings),
+    )
+    .await
+    else {
+        panic!()
+    };
+    let dusk_protocol::client::Answer::Settings(settings) = *answer else {
+        panic!()
+    };
+    assert_eq!(settings.idle_screen_minutes, 8);
+}

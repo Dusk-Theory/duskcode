@@ -36,6 +36,7 @@ fn bridge_refused(request: &Request) -> bool {
                     | StoreRequest::AddSource { .. }
                     | StoreRequest::RemoveSource { .. }
             )
+            | Request::Settings(SettingsRequest::WebControl { .. })
             | Request::Settings(SettingsRequest::PluginEnabled { enabled: true, .. })
             | Request::Project(ProjectRequest::WriteFile { .. })
     )
@@ -90,6 +91,7 @@ fn every_area() -> &'static [Area] {
         Area::ThreadApprove,
         Area::ThreadApprovals,
         Area::Settings,
+        Area::WebControl,
         Area::PluginEnable,
         Area::Catalog,
         Area::McpConfig,
@@ -116,6 +118,7 @@ fn every_area() -> &'static [Area] {
             | Area::ThreadApprove
             | Area::ThreadApprovals
             | Area::Settings
+            | Area::WebControl
             | Area::PluginEnable
             | Area::Catalog
             | Area::McpConfig
@@ -306,6 +309,7 @@ fn a_browser_is_refused_this_list_and_no_more() {
         "plugin.press",
         "plugin.redetect",
         "project.write_file",
+        "settings.web_control",
         "settings.plugin_enabled.on",
         "shutdown",
         "store.add_source",
@@ -359,6 +363,7 @@ fn an_interface_takes_the_web_areas_and_each_need_its_own() {
             area,
             Area::Shutdown
                 | Area::Clients
+                | Area::WebControl
                 | Area::PluginEnable
                 | Area::PluginParts
                 | Area::StoreInstall

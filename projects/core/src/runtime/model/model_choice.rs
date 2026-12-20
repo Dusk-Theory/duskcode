@@ -475,7 +475,11 @@ impl ModelChoice {
         for own in self.owned() {
             own.refresh_own(expected, &model);
         }
-        self.refresh_own(expected, &model)
+        let learned = self.refresh_own(expected, &model)?;
+        self.shared
+            .sizes
+            .remember(&expected.provider_name, std::slice::from_ref(&model));
+        Some(learned)
     }
 
     fn refresh_own(&self, expected: &Choice, model: &Model) -> Option<Choice> {
@@ -487,7 +491,11 @@ impl ModelChoice {
         {
             return None;
         }
-        choice.model = model.clone();
+        choice.model.context_window = model.context_window.or(choice.model.context_window);
+        choice.model.max_output = model.max_output.or(choice.model.max_output);
+        if let Some(window) = self.shared.refused_windows.read().get(&choice.name()) {
+            choice.model.context_window = Some(*window);
+        }
         Some(choice.clone())
     }
 

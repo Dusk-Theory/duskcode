@@ -119,208 +119,217 @@ pub fn ModelPage() -> impl IntoView {
         }
     };
     view! {
-        <MissingPlugins />
-        <p class="muted">{scope}</p>
-        <Section title="Model">
-            // The search heads the card whose models and providers it filters.
-            <div class="row search-row">
-                <div class="search-field">
-                    <Icon name=IconName::Search />
-                    <input type="search" class="search" placeholder="Find a model or provider" aria-label="Find a model"
-                        prop:value=move || query.get() on:input=move |ev| query.set(event_target_value(&ev)) />
-                </div>
-            </div>
-            <Setting row=SettingRow::Model>
-                <select aria-label="Model" on:change=move |ev| choose(event_target_value(&ev))>
-                    {move || model_options(providers.get(), current.get(), query.get())}
-                </select>
-            </Setting>
-            <Setting row=SettingRow::Effort>
-                <select aria-label="Effort" prop:value=move || effort().map(|e| e.name()).unwrap_or("default") on:change=move |ev| {
-                    let level = Some(event_target_value(&ev));
-                    let thread_id = chat_id.get_value();
-                    run(api::command(Command::Effort { level, thread_id }), |_| ());
-                }>
-                    <option value="default">"default"</option>
-                    {Effort::ALL.map(|e| view! { <option value=e.name()>{e.name()}</option> })}
-                </select>
-            </Setting>
-            <ContextPicker />
-            <Setting row=SettingRow::ModelByName>
-                <input class="wide" placeholder="provider/model" aria-label="Model by name"
-                    prop:value=move || typed.get() on:input=move |ev| typed.set(event_target_value(&ev))
-                    on:keydown=move |ev| if ev.key() == "Enter" { use_typed() } />
-                <button class="ghost" disabled=move || typed_reserved(&typed.get()) data-ui="settings.use_model" on:click=move |_| use_typed()>"Use"</button>
-            </Setting>
-            <Show when=move || typed_reserved(&typed.get())><p class="error">{RESERVED_NAME_WARNING}</p></Show>
-        </Section>
-        <Section title="Providers">
-            <Show when=move || busy.get()><p class="muted">"Checking the providers…"</p></Show>
-            {move || {
-                let wanted = query.get().trim().to_lowercase();
-                providers.get().into_iter().filter_map(|mut provider| {
-                    // A provider's name matching keeps all its models; otherwise the matching ones.
-                    if !wanted.is_empty() && !provider.name.to_lowercase().contains(&wanted) {
-                        let models = provider.models.as_mut().ok()?;
-                        models.retain(|model| model.id.to_lowercase().contains(&wanted));
-                        if models.is_empty() {
-                            return None;
-                        }
-                    }
-                    Some(provider)
-                }).collect::<Vec<_>>()
-            }.into_iter().map(|provider| {
-                let name = provider.name.clone();
-                let removing = name.clone();
-                let switched = name.clone();
-                let enabled = provider.enabled;
-                let named = name.clone();
-                let (checked, asked) = (name.clone(), name.clone());
-                let running = Signal::derive(move || checking.with(|names| names.contains(&asked)));
-                let health = move || app.status.with(|status| {
-                    let found = status.as_ref()?.provider_health.iter().find(|h| h.name == named)?;
-                    Some(found.calls.text(now_ms()))
-                });
-                view! {
-                    <div class="provider" style:opacity=if enabled { "1" } else { "0.5" }>
-                        <div class="provider-head">
-                            <b>{name.clone()}</b>
-                            {provider.balance.as_ref().and_then(|b| b.as_ref().ok()).map(|b| view! { <span class="muted">{b.text()}</span> })}
-                            {move || health().map(|text| view! { <span class="muted">{text}</span> })}
-                            <span class="grow"></span>
-                            <span class="provider-actions">
-                            <Show when=move || enabled>
-                                <button class="ghost" data-ui="settings.check_provider" title="Check the connection now and reload its models"
-                                    disabled=running on:click={
-                                        let checked = checked.clone();
-                                        move |_| check(checked.clone())
-                                    }>
-                                    {move || if running.get() { "Checking\u{2026}" } else { "Check" }}
-                                </button>
-                            </Show>
-                            <button class="ghost" data-ui="settings.toggle_provider" on:click=move |_| {
-                                let name = switched.clone();
-                                if !enabled {
-                                    return run(api::set(SettingsRequest::ProviderEnabled { name, enabled: true }), move |()| load());
-                                }
-                                // The chats on it move to the last chosen model: asked first.
-                                run(api::provider_chats(name.clone()), move |chats| {
-                                    let asked = chats_moved_note(&name, &chats)
-                                        .map(|note| format!("{note} Turn {name} off?"));
-                                    if asked.is_none_or(|text| confirm(&text)) {
-                                        run(api::set(SettingsRequest::ProviderEnabled { name, enabled: false }), move |()| load());
-                                    }
-                                });
-                            }>{if enabled { "Turn off" } else { "Turn on" }}</button>
-                            <button class="ghost danger" data-ui="settings.remove_provider" on:click=move |_| {
-                                let name = removing.clone();
-                                run(api::provider_chats(name.clone()), move |chats| {
-                                    let text = match chats_moved_note(&name, &chats) {
-                                        Some(note) => format!("Remove this provider and its key? {note}"),
-                                        None => "Remove this provider and its key?".to_owned(),
-                                    };
-                                    if confirm(&text) {
-                                        run(api::set(SettingsRequest::RemoveProvider { name }), move |()| load());
-                                    }
-                                });
-                            }>"Remove"</button>
-                            </span>
-                        </div>
-                        {provider.limits.as_ref().filter(|_| enabled).map(|limits| {
-                            // The usage windows as bars; the limits per minute as words.
-                            let per_minute = RateLimits { plan: Vec::new(), ..limits.clone() };
-                            let words = (per_minute.requests.is_some() || per_minute.tokens.is_some())
-                                .then(|| view! { <p class="muted">{format!("Limits: {}", per_minute.text())}</p> });
-                            view! { {words} <UsageStrip limits=limits.clone() /> }
-                        })}
-                        {match &provider.models {
-                            _ if !enabled => view! { <p class="muted">"Off: not asked, its key is kept"</p> }.into_any(),
-                            Err(error) => view! { <p class="bad">{error.clone()}</p> }.into_any(),
-                            Ok(models) => {
-                            // Shows or hides every model the search left in one go.
-                            let ids: Vec<String> = models.iter().map(|model| model.id.clone()).collect();
-                            let what = if query.with_untracked(|q| q.trim().is_empty()) { "all" } else { "these" };
-                            let set_all = {
-                                let owner = provider.name.clone();
-                                move |hidden: bool| {
-                                    let (owner, ids) = (owner.clone(), ids.clone());
-                                    let request = SettingsRequest::ModelsHidden {
-                                        provider: owner.clone(),
-                                        models: ids.clone(),
-                                        hidden,
-                                    };
-                                    run(api::set(request), move |()| providers.update(|list| {
-                                        if let Some(status) = list.iter_mut().find(|p| p.name == owner) {
-                                            status.hidden.retain(|id| !ids.contains(id));
-                                            if hidden {
-                                                status.hidden.extend(ids);
-                                            }
-                                        }
-                                    }));
-                                }
-                            };
-                            let hide_all = set_all.clone();
-                            let bulk = (!models.is_empty()).then(|| view! {
-                                <div class="model-bulk">
-                                    <span class="muted">"Offered in the model menus"</span>
-                                    <span class="grow"></span>
-                                    <button class="ghost" data-ui="settings.show_models" on:click=move |_| set_all(false)>{format!("Show {what}")}</button>
-                                    <button class="ghost" data-ui="settings.hide_models" on:click=move |_| hide_all(true)>{format!("Hide {what}")}</button>
-                                </div>
-                            });
-                            let rows = models.iter().map(|model| {
-                                let full = format!("{}/{}", provider.name, model.id);
-                                let active = current.get_untracked().as_deref() == Some(full.as_str());
-                                let pick = full.clone();
-                                let shown = !provider.is_hidden(&model.id);
-                                let (owner, id) = (provider.name.clone(), model.id.clone());
-                                view! {
-                                    <div class="model-row" class:hidden=!shown>
-                                        <button class="model" class:active=active data-ui="settings.pick_model" on:click=move |_| {
-                                            let pick = pick.clone();
-                                            let thread_id = chat_id.get_value();
-                                            run(api::command(Command::Model { name: Some(pick), thread_id }), move |_| load());
-                                        }>
-                                            <span>{model.id.clone()}</span>
-                                            <span class="muted">{model.context_window.map(crate::ui::compact).unwrap_or_default()}</span>
-                                        </button>
-                                        <span title=if shown { "Offered in the model menus" } else { "Hidden from the model menus" }>
-                                            <Switch on=shown change=move |on: bool| {
-                                                let (owner, id) = (owner.clone(), id.clone());
-                                                let request = SettingsRequest::ModelsHidden {
-                                                    provider: owner.clone(),
-                                                    models: vec![id.clone()],
-                                                    hidden: !on,
-                                                };
-                                                run(api::set(request), move |()| providers.update(|list| {
-                                                    if let Some(status) = list.iter_mut().find(|p| p.name == owner) {
-                                                        status.hidden.retain(|hidden| *hidden != id);
-                                                        if !on {
-                                                            status.hidden.push(id.clone());
-                                                        }
-                                                    }
-                                                }));
-                                            } />
-                                        </span>
-                                    </div>
-                                }
-                            }).collect_view();
-                            view! { {bulk} {rows} }.into_any()
-                            }
-                        }}
-                    </div>
-                }
-            }).collect_view()}
-        </Section>
-        <ModelTiers providers />
-        <Section title="Connect a provider">
-            <div class="form-card">
-                <p class="muted small">"Several can be connected at once; the model menu lists the models of each."</p>
-                <ConnectForm taken=Signal::derive(move || providers.with(|list| list.iter().map(|p: &ProviderStatus| p.name.clone()).collect()))
-                    connected=move |name: String| { load(); app.tell(format!("Connected {name}; its models are listed above")); } />
-            </div>
-        </Section>
-    }
+           <MissingPlugins />
+           <p class="muted">{scope}</p>
+           <Section title="Model">
+               // The search heads the card whose models and providers it filters.
+               <div class="row search-row">
+                   <div class="search-field">
+                       <Icon name=IconName::Search />
+                       <input type="search" class="search" placeholder="Find a model or provider" aria-label="Find a model"
+                           prop:value=move || query.get() on:input=move |ev| query.set(event_target_value(&ev)) />
+                   </div>
+               </div>
+               <Setting row=SettingRow::Model>
+                   <select aria-label="Model" on:change=move |ev| choose(event_target_value(&ev))>
+                       {move || model_options(providers.get(), current.get(), query.get())}
+                   </select>
+               </Setting>
+               <Setting row=SettingRow::Effort>
+                   <select aria-label="Effort" prop:value=move || effort().map(|e| e.name()).unwrap_or("default") on:change=move |ev| {
+                       let level = Some(event_target_value(&ev));
+                       let thread_id = chat_id.get_value();
+                       run(api::command(Command::Effort { level, thread_id }), |_| ());
+                   }>
+                       <option value="default">"default"</option>
+                       {Effort::ALL.map(|e| view! { <option value=e.name()>{e.name()}</option> })}
+                   </select>
+               </Setting>
+               <ContextPicker />
+               <Setting row=SettingRow::ModelByName>
+                   <input class="wide" placeholder="provider/model" aria-label="Model by name"
+                       prop:value=move || typed.get() on:input=move |ev| typed.set(event_target_value(&ev))
+                       on:keydown=move |ev| if ev.key() == "Enter" { use_typed() } />
+                   <button class="ghost" disabled=move || typed_reserved(&typed.get()) data-ui="settings.use_model" on:click=move |_| use_typed()>"Use"</button>
+               </Setting>
+               <Show when=move || typed_reserved(&typed.get())><p class="error">{RESERVED_NAME_WARNING}</p></Show>
+           </Section>
+           <Section title="Providers">
+               <Show when=move || busy.get()><p class="muted">"Checking the providers…"</p></Show>
+               {move || {
+                   let wanted = query.get().trim().to_lowercase();
+                   providers.get().into_iter().filter_map(|mut provider| {
+                       // A provider's name matching keeps all its models; otherwise the matching ones.
+                       if !wanted.is_empty() && !provider.name.to_lowercase().contains(&wanted) {
+                           let models = provider.models.as_mut().ok()?;
+                           models.retain(|model| model.id.to_lowercase().contains(&wanted));
+                           if models.is_empty() {
+                               return None;
+                           }
+                       }
+                       Some(provider)
+                   }).collect::<Vec<_>>()
+               }.into_iter().map(|provider| {
+                   let name = provider.name.clone();
+                   let proxy=name.clone();let saving=name.clone();let lines=RwSignal::new(None::<String>);
+                   let removing = name.clone();
+                   let switched = name.clone();
+                   let enabled = provider.enabled;
+                   let named = name.clone();
+                   let (checked, asked) = (name.clone(), name.clone());
+                   let running = Signal::derive(move || checking.with(|names| names.contains(&asked)));
+                   let health = move || app.status.with(|status| {
+                       let found = status.as_ref()?.provider_health.iter().find(|h| h.name == named)?;
+                       Some(found.calls.text(now_ms()))
+                   });
+                   view! {
+                       <div class="provider" style:opacity=if enabled { "1" } else { "0.5" }>
+                           <div class="provider-head">
+                               <b>{name.clone()}</b>
+                               {provider.balance.as_ref().and_then(|b| b.as_ref().ok()).map(|b| view! { <span class="muted">{b.text()}</span> })}
+                               {move || health().map(|text| view! { <span class="muted">{text}</span> })}
+                               <span class="grow"></span>
+                               <span class="provider-actions">
+                               <Show when=move || enabled>
+                                   <button class="ghost" data-ui="settings.check_provider" title="Check the connection now and reload its models"
+                                       disabled=running on:click={
+                                           let checked = checked.clone();
+                                           move |_| check(checked.clone())
+                                       }>
+                                       {move || if running.get() { "Checking\u{2026}" } else { "Check" }}
+                                   </button>
+                               </Show>
+                               <button class="ghost" on:click=move |_|run(api::proxy(proxy.clone(),None),move |s|lines.set(Some(s)))>"Proxy"</button>
+                               <button class="ghost" data-ui="settings.toggle_provider" on:click=move |_| {
+                                   let name = switched.clone();
+                                   if !enabled {
+                                       return run(api::set(SettingsRequest::ProviderEnabled { name, enabled: true }), move |()| load());
+                                   }
+                                   // The chats on it move to the last chosen model: asked first.
+                                   run(api::provider_chats(name.clone()), move |chats| {
+                                       let asked = chats_moved_note(&name, &chats)
+                                           .map(|note| format!("{note} Turn {name} off?"));
+                                       if asked.is_none_or(|text| confirm(&text)) {
+                                           run(api::set(SettingsRequest::ProviderEnabled { name, enabled: false }), move |()| load());
+                                       }
+                                   });
+                               }>{if enabled { "Turn off" } else { "Turn on" }}</button>
+                               <button class="ghost danger" data-ui="settings.remove_provider" on:click=move |_| {
+                                   let name = removing.clone();
+                                   run(api::provider_chats(name.clone()), move |chats| {
+                                       let text = match chats_moved_note(&name, &chats) {
+                                           Some(note) => format!("Remove this provider and its key? {note}"),
+                                           None => "Remove this provider and its key?".to_owned(),
+                                       };
+                                       if confirm(&text) {
+                                           run(api::set(SettingsRequest::RemoveProvider { name }), move |()| load());
+                                       }
+                                   });
+                               }>"Remove"</button>
+                               </span>
+                           </div>
+                           <Show when=move || lines.with(Option::is_some)>
+    <div class="proxy-editor">
+    <b>"Proxy pool"</b><p class="muted small">"One HTTP, HTTPS, SOCKS5 or SOCKS5H URL per line. Multiple addresses rotate. Clear to reset. Keep @ lines unchanged. Passwords are stored in the private config. Use a trusted connection."</p>
+    <textarea rows="5" spellcheck="false" autocomplete="off" aria-label="Proxy pool" placeholder="socks5h://user:pass@host:1080" prop:value=move ||lines.get_untracked().unwrap_or_default() on:input=move |ev|lines.set(Some(event_target_value(&ev)))></textarea>
+    <button class="primary" on:click={let name=saving.clone();move |_|run(api::proxy(name.clone(),lines.get_untracked()),move |_|{lines.set(None);load()})}>"Save proxies"</button>
+    <button class="ghost" on:click=move |_|lines.set(None)>"Cancel"</button>
+    </div></Show>
+                           {provider.limits.as_ref().filter(|_| enabled).map(|limits| {
+                               // The usage windows as bars; the limits per minute as words.
+                               let per_minute = RateLimits { plan: Vec::new(), ..limits.clone() };
+                               let words = (per_minute.requests.is_some() || per_minute.tokens.is_some())
+                                   .then(|| view! { <p class="muted">{format!("Limits: {}", per_minute.text())}</p> });
+                               view! { {words} <UsageStrip limits=limits.clone() /> }
+                           })}
+                           {match &provider.models {
+                               _ if !enabled => view! { <p class="muted">"Off: not asked, its key is kept"</p> }.into_any(),
+                               Err(error) => view! { <p class="bad">{error.clone()}</p> }.into_any(),
+                               Ok(models) => {
+                               // Shows or hides every model the search left in one go.
+                               let ids: Vec<String> = models.iter().map(|model| model.id.clone()).collect();
+                               let what = if query.with_untracked(|q| q.trim().is_empty()) { "all" } else { "these" };
+                               let set_all = {
+                                   let owner = provider.name.clone();
+                                   move |hidden: bool| {
+                                       let (owner, ids) = (owner.clone(), ids.clone());
+                                       let request = SettingsRequest::ModelsHidden {
+                                           provider: owner.clone(),
+                                           models: ids.clone(),
+                                           hidden,
+                                       };
+                                       run(api::set(request), move |()| providers.update(|list| {
+                                           if let Some(status) = list.iter_mut().find(|p| p.name == owner) {
+                                               status.hidden.retain(|id| !ids.contains(id));
+                                               if hidden {
+                                                   status.hidden.extend(ids);
+                                               }
+                                           }
+                                       }));
+                                   }
+                               };
+                               let hide_all = set_all.clone();
+                               let bulk = (!models.is_empty()).then(|| view! {
+                                   <div class="model-bulk">
+                                       <span class="muted">"Offered in the model menus"</span>
+                                       <span class="grow"></span>
+                                       <button class="ghost" data-ui="settings.show_models" on:click=move |_| set_all(false)>{format!("Show {what}")}</button>
+                                       <button class="ghost" data-ui="settings.hide_models" on:click=move |_| hide_all(true)>{format!("Hide {what}")}</button>
+                                   </div>
+                               });
+                               let rows = models.iter().map(|model| {
+                                   let full = format!("{}/{}", provider.name, model.id);
+                                   let active = current.get_untracked().as_deref() == Some(full.as_str());
+                                   let pick = full.clone();
+                                   let shown = !provider.is_hidden(&model.id);
+                                   let (owner, id) = (provider.name.clone(), model.id.clone());
+                                   view! {
+                                       <div class="model-row" class:hidden=!shown>
+                                           <button class="model" class:active=active data-ui="settings.pick_model" on:click=move |_| {
+                                               let pick = pick.clone();
+                                               let thread_id = chat_id.get_value();
+                                               run(api::command(Command::Model { name: Some(pick), thread_id }), move |_| load());
+                                           }>
+                                               <span>{model.id.clone()}</span>
+                                               <span class="muted">{model.context_window.map(crate::ui::compact).unwrap_or_default()}</span>
+                                           </button>
+                                           <span title=if shown { "Offered in the model menus" } else { "Hidden from the model menus" }>
+                                               <Switch on=shown change=move |on: bool| {
+                                                   let (owner, id) = (owner.clone(), id.clone());
+                                                   let request = SettingsRequest::ModelsHidden {
+                                                       provider: owner.clone(),
+                                                       models: vec![id.clone()],
+                                                       hidden: !on,
+                                                   };
+                                                   run(api::set(request), move |()| providers.update(|list| {
+                                                       if let Some(status) = list.iter_mut().find(|p| p.name == owner) {
+                                                           status.hidden.retain(|hidden| *hidden != id);
+                                                           if !on {
+                                                               status.hidden.push(id.clone());
+                                                           }
+                                                       }
+                                                   }));
+                                               } />
+                                           </span>
+                                       </div>
+                                   }
+                               }).collect_view();
+                               view! { {bulk} {rows} }.into_any()
+                               }
+                           }}
+                       </div>
+                   }
+               }).collect_view()}
+           </Section>
+           <ModelTiers providers />
+           <Section title="Connect a provider">
+               <div class="form-card">
+                   <p class="muted small">"Several can be connected at once; the model menu lists the models of each."</p>
+                   <ConnectForm taken=Signal::derive(move || providers.with(|list| list.iter().map(|p: &ProviderStatus| p.name.clone()).collect()))
+                       connected=move |name: String| { load(); app.tell(format!("Connected {name}; its models are listed above")); } />
+               </div>
+           </Section>
+       }
 }
 
 /// The options of the model choice: each enabled provider's models but the hidden ones,

@@ -303,6 +303,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
 
 impl Workspace {
     pub fn open_settings(&mut self, cx: &mut Context<Self>) {
+        self.web_control(None, false, cx);
         self.center = crate::workspace::Center::Settings;
         self.load_settings(cx);
         if matches!(

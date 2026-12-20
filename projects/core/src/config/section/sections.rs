@@ -638,6 +638,8 @@ pub struct Appearance {
     /// messages was sent.
     #[serde(default = "yes")]
     pub message_time: bool,
+    #[serde(default)]
+    pub sky: dusk_protocol::theme::SkyMode,
     /// Whether the graphical clients light the message box up while it is written in.
     #[serde(default = "yes")]
     pub composer_glow: bool,
@@ -658,6 +660,7 @@ impl Default for Appearance {
             edit_diffs: false,
             answer_time: true,
             message_time: true,
+            sky: Default::default(),
             composer_glow: true,
             link_previews: true,
             time_format: Default::default(),

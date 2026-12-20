@@ -33,6 +33,7 @@ fn provider(kind: &plugged::Kind, credential: String) -> ProviderConfig {
         kind: ProviderType::Plugin(kind.id.clone()),
         base_url: kind.spec.base_url.clone(),
         api_key: ApiKey(credential),
+        proxy_pool: vec![],
         inline_tags: false,
         allow_http: false,
         prices: Default::default(),

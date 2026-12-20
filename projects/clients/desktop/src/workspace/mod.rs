@@ -227,6 +227,7 @@ pub struct Workspace {
     pub temporary_next: bool,
     /// The access mode picked for the chat about to start; none keeps the default. It is
     /// given to the core with the first message and dropped for each new chat.
+    pub mode_next: Option<String>,
     pub access_next: Option<dusk_protocol::config::ApprovalPolicy>,
     pub composer: Entity<TextareaState>,
     /// Text for the composer, put there on the next frame, which has the window.
@@ -297,6 +298,7 @@ pub struct Workspace {
     /// The server is starting or stopping.
     pub web_busy: bool,
     /// The next start listens on every address, for other devices on the network.
+    pub web_writable: bool,
     pub web_global: bool,
     pub voice_form: crate::pages::settings::ai::voice::VoiceForm,
     /// The plugin store on the plugins shelf.
@@ -387,6 +389,7 @@ pub struct Workspace {
     pub checklist: HashSet<(String, usize, usize, String)>,
     /// Long pasted texts, sent as the core's paste tags so it keeps them as files.
     pub pastes: Vec<String>,
+    pub quotes: Vec<String>,
     /// Messages written while the agent works: each sits above the composer,
     /// editable, and goes in queue order when the turn ends.
     pub pending: Vec<chat::queue::Pending>,

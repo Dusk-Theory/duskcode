@@ -20,10 +20,11 @@ use crate::{
     workspace::Workspace,
 };
 
-pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
-    if ws.sources.is_empty() {
-        return div().child(widgets::muted("Nothing is attached to this chat.", cx));
-    }
+pub fn render(ws: &Workspace, full: bool, cx: &mut Context<Workspace>) -> Div {
+    let links = ws
+        .shown_chat()
+        .map(|chat| chat.web_links())
+        .unwrap_or_default();
     let theme = cx.theme();
     let (accent, muted, surface) = (
         theme.primary,
@@ -31,7 +32,63 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         theme.foreground.opacity(0.035),
     );
     let mut column = div().flex().flex_col().gap_1().p_2();
-    for source in ws.sources.iter().rev() {
+    let limit = if full { usize::MAX } else { 3 };
+    let reserved = if ws.sources.is_empty() { 0 } else { 1 };
+    let shown = links.len().min(limit - reserved);
+    for (n, url) in links.iter().take(shown).enumerate() {
+        let label = url
+            .split_once("://")
+            .map_or(url.as_str(), |(_, s)| s)
+            .trim_end_matches('/')
+            .to_owned();
+        let target = url.clone();
+        let tip = target.clone();
+        let domain = url::Url::parse(url)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_owned))
+            .unwrap_or_default();
+        column = column.child(
+            div()
+                .id(("chat-reference", n))
+                .role(Role::Button)
+                .aria_label(label.clone())
+                .flex()
+                .items_center()
+                .gap_2()
+                .px_2()
+                .py_2()
+                .rounded(px(crate::ui::radius::S))
+                .cursor_pointer()
+                .hover(move |d| d.bg(surface))
+                .tooltip(move |w, c| Tooltip::new(tip.clone()).build(w, c))
+                .on_press("inspector.open_reference", move |_, _, cx| {
+                    cx.open_url(&target)
+                })
+                .child(widgets::icon(IconName::Globe, muted))
+                .child(
+                    div()
+                        .min_w_0()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(div().small().truncate().child(label))
+                        .when(full, |d| {
+                            d.child(
+                                div()
+                                    .meta()
+                                    .truncate()
+                                    .text_color(muted)
+                                    .child(format!("{domain} · Shared by agent")),
+                            )
+                        }),
+                )
+                .when(full, |d| {
+                    d.child(widgets::icon(IconName::ExternalLink, muted))
+                }),
+        );
+    }
+    for source in ws.sources.iter().rev().take(limit - shown) {
         let (id, pinned) = (source.source_id.clone(), source.pinned);
         let remove = id.clone();
         let opened = source.clone();
@@ -111,6 +168,19 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                             "inspector.remove_source",
                             cx.listener(move |ws, _, _, cx| ws.remove_source(&remove, cx)),
                         ),
+                ),
+        );
+    }
+    if !full {
+        column = column.child(
+            Button::new("all-sources")
+                .ghost()
+                .small()
+                .label(format!("Show all ({})", ws.sources.len() + links.len()))
+                .icon(IconName::ChevronRight)
+                .on_press(
+                    "inspector.all_sources",
+                    cx.listener(|ws, _, _, cx| ws.open_right(crate::workspace::Right::Sources, cx)),
                 ),
         );
     }

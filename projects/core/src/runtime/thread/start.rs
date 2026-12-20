@@ -99,6 +99,7 @@ pub async fn start_thread(
     let thread_id = Uuid::now_v7().to_string();
     let (folder, workspace) = new_chat_folder(paths)?;
     state.create_thread(&thread_id, source).await?;
+    state.set_chat_mode(&thread_id, mode).await?;
     state.set_thread_folder(&thread_id, &folder).await?;
     state
         .set_thread_project(&thread_id, &project_dir(cwd))

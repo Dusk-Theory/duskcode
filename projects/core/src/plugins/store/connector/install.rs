@@ -7,7 +7,6 @@
 use std::{
     fs::{self, OpenOptions},
     io,
-    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
 };
 
@@ -146,10 +145,14 @@ fn take_program(archive: &[u8], binary: &str, to: &Path) -> Result<()> {
         };
         ensure!(!found, "the archive holds {binary} twice");
         found = true;
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o700)
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o700);
+        }
+        let mut file = options
             .open(to)
             .with_context(|| format!("cannot write {}", to.display()))?;
         let copied = io::copy(body, &mut file)?;

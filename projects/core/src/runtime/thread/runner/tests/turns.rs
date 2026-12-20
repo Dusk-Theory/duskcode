@@ -580,9 +580,7 @@ async fn the_next_turn_takes_up_a_new_mode() {
         tokio::task::yield_now().await;
     }
     std::fs::write(modes.join("PLAN.md"), "Plan only.").unwrap();
-    config
-        .update(|config| config.set_mode("PLAN".into()))
-        .unwrap();
+    state.set_chat_mode("thread", "PLAN").await.unwrap();
     input.send("second").await.unwrap();
     drop(input);
     running.await.unwrap();
@@ -655,7 +653,7 @@ async fn the_context_report_agrees_with_the_tokens_event() {
                 Some("thread"),
                 "main",
                 None,
-                &source.specs(),
+                &source.specs(None),
                 source.limit(),
                 &commands::ContextDetail::default(),
             )

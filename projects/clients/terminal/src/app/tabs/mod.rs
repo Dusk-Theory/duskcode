@@ -440,6 +440,7 @@ pub(crate) mod tests {
             edit_diffs: false,
             answer_time: true,
             message_time: true,
+            sky: Default::default(),
             composer_glow: true,
             link_previews: true,
             ui_events: false,

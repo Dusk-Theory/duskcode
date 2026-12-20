@@ -73,6 +73,7 @@ pub(super) async fn run(
             // Its own session, so its own group, killed with whatever it starts, and no
             // controlling terminal of the core's to push keystrokes into.
             // SAFETY: one async-signal-safe system call in the forked child.
+            #[cfg(unix)]
             unsafe {
                 command.pre_exec(|| match libc::setsid() {
                     -1 => Err(std::io::Error::last_os_error()),
@@ -153,6 +154,11 @@ async fn talk(
 }
 
 /// Resolves once the process has exited, without reaping it.
+#[cfg(not(unix))]
+async fn exited(_: Option<u32>) {
+    std::future::pending().await
+}
+#[cfg(unix)]
 async fn exited(pid: Option<u32>) {
     let Some(pid) = pid else {
         return std::future::pending().await;
@@ -167,6 +173,7 @@ async fn exited(pid: Option<u32>) {
 }
 
 /// `waitid` with `WNOWAIT`: tells of an exit and leaves the zombie to be reaped later.
+#[cfg(unix)]
 fn has_exited(pid: u32) -> bool {
     // SAFETY: `info` is plain data the call fills in; the pid is our own child's.
     unsafe {

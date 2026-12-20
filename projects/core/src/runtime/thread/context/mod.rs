@@ -373,8 +373,14 @@ pub struct ContextSource {
 }
 
 impl ContextSource {
-    pub fn specs(&self) -> Vec<ToolSpec> {
-        self.tools.specs(&self.scope, &self.config.current())
+    pub fn specs(&self, mode: Option<&str>) -> Vec<ToolSpec> {
+        let mut config = self.config.current();
+        if let Some(mode) = mode
+            && mode != config.mode()
+        {
+            Arc::make_mut(&mut config).set_mode(mode.into());
+        }
+        self.tools.specs(&self.scope, &config)
     }
 
     /// The largest request under the selected model policy and its known window.
@@ -399,7 +405,7 @@ impl ContextSource {
         thread_id: &str,
         conversation: &Conversation,
     ) -> Result<(ThreadTokens, u64)> {
-        let specs = self.specs();
+        let specs = self.specs(state.chat_mode(thread_id).await?.as_deref());
         let mut tokens = state.thread_tokens(thread_id).await?;
         tokens.current.tool_specs = spec_tokens(&specs);
         tokens.context = conversation.tokens(&specs);

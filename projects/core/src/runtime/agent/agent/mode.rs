@@ -1,6 +1,4 @@
-//! The mode a chat's step runs in. The setting is global; a chat takes it up when its
-//! user writes to it, and keeps it for the turns the core starts there, such as for a
-//! line from its team. An agent's thread has no mode of its own.
+//! Each chat keeps its selected mode across turns and restarts.
 
 use std::sync::Arc;
 
@@ -9,11 +7,7 @@ use tracing::warn;
 use super::Agent;
 use anyhow::Result;
 
-use crate::{
-    catalog::modes::Modes,
-    config::Config,
-    runtime::thread::{Conversation, start::NO_PROMPT},
-};
+use crate::{catalog::modes::Modes, config::Config, runtime::thread::start::NO_PROMPT};
 
 impl Agent {
     /// The settings for this thread's next step, with the chat's own mode laid over the
@@ -45,21 +39,5 @@ impl Agent {
         let prompt = Modes::new(&self.modes_dir).prompt(&mode)?;
         let prompt = prompt.unwrap_or_else(|| NO_PROMPT.to_owned());
         Ok((mode, prompt))
-    }
-
-    /// A turn about to start in a chat: when the user wrote to it, the chat takes up the
-    /// mode they wrote in. A setting that names no mode is not kept; a failed write keeps
-    /// the chat's mode as it was, which never stops the turn.
-    pub(super) async fn take_up_mode(&self, conversation: &Conversation) {
-        if self.depth != 0 || !conversation.user_wrote() {
-            return;
-        }
-        let mode = self.config.current().mode().to_owned();
-        if !Modes::new(&self.modes_dir).list().contains(&mode) {
-            return;
-        }
-        if let Err(error) = self.state.set_chat_mode(&self.thread_id, &mode).await {
-            warn!("thread {}: {error:#}", self.thread_id);
-        }
     }
 }

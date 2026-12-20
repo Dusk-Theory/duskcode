@@ -31,7 +31,7 @@ pub use crate::{
         desktop_entry,
         mismatch::{Mismatch, find as find_mismatch},
         notes::{Notes, notes_since},
-        resources::install_snapshot,
+        resources::{install_snapshot, root as resource_root},
         update::{
             VERSION, check_update, configured_channel, install as install_update,
             install_with_progress as install_update_with_progress,

@@ -12,6 +12,8 @@ pub mod notify;
 pub mod permissions;
 mod sandbox;
 pub mod usage;
+#[cfg(windows)]
+pub mod windows;
 
 pub use detect::{Needs, Platform};
 #[cfg(target_os = "linux")]

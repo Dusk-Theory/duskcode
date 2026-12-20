@@ -4,7 +4,13 @@
 use crate::ui::elevation::{Level, shadows};
 use std::io::Cursor;
 
-use gpui_kit::*;
+use crate::{
+    pages::chat::messages::SentPicture,
+    ui::{Reported, Type, widgets},
+};
+use gpui_kit::{component::IconName, *};
+use std::sync::Arc;
+type Album = Arc<[(String, String)]>;
 
 use super::super::Modal;
 use crate::workspace::Workspace;
@@ -18,6 +24,7 @@ const MARGIN: f32 = 32.;
 
 /// How the picture is zoomed and moved, from fitted and centred.
 pub struct PictureView {
+    album: Option<(Album, usize)>,
     pub zoom: f32,
     pub pan: Point<Pixels>,
     /// Where the pointer was at the last move of a drag.
@@ -27,6 +34,7 @@ pub struct PictureView {
 impl Default for PictureView {
     fn default() -> Self {
         Self {
+            album: None,
             zoom: 1.,
             pan: Point::default(),
             drag: None,
@@ -95,6 +103,59 @@ pub fn render(
                 }
             }),
         );
+    let controls = view
+        .album
+        .as_ref()
+        .filter(|(album, _)| album.len() > 1)
+        .map(|(album, index)| {
+            let arrow = |next: bool| {
+                let (id, icon, label) = if next {
+                    ("photo-next", IconName::ChevronRight, "Next photo")
+                } else {
+                    ("photo-back", IconName::ChevronLeft, "Previous photo")
+                };
+                div()
+                    .id(id)
+                    .role(Role::Button)
+                    .aria_label(label)
+                    .size(px(32.))
+                    .rounded_full()
+                    .cursor_pointer()
+                    .hover(|d| d.bg(white().opacity(0.18)))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(widgets::icon(icon, white()))
+                    .on_press(
+                        "chat.browse_photo",
+                        cx.listener(move |ws, _, _, cx| ws.step_photo(next, cx)),
+                    )
+            };
+            div()
+                .absolute()
+                .bottom(px(14.))
+                .left_0()
+                .right_0()
+                .flex()
+                .justify_center()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .rounded_full()
+                        .p_1()
+                        .bg(black().opacity(0.78))
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(arrow(false))
+                        .child(div().small().text_color(white()).child(format!(
+                            "{} / {}",
+                            index + 1,
+                            album.len()
+                        )))
+                        .child(arrow(true)),
+                )
+        });
     div()
         .absolute()
         .inset_0()
@@ -105,11 +166,18 @@ pub fn render(
         .track_focus(&ws.modal_focus)
         .on_key_down(cx.listener(|ws, event: &KeyDownEvent, _, cx| {
             match event.keystroke.key.as_str() {
+                "left" | "right" if ws.picture_view().is_some_and(|view| view.album.is_some()) => {
+                    cx.stop_propagation();
+                    ws.step_photo(event.keystroke.key == "right", cx);
+                }
                 "+" | "=" => ws.zoom_picture(KEY_STEP, cx),
                 "-" => ws.zoom_picture(1. / KEY_STEP, cx),
                 "0" => {
                     if let Some(view) = ws.picture_view() {
-                        *view = PictureView::default();
+                        *view = PictureView {
+                            album: view.album.take(),
+                            ..Default::default()
+                        };
                     }
                     cx.notify();
                 }
@@ -150,6 +218,7 @@ pub fn render(
             cx.listener(|ws, _, window, cx| ws.close_modal_from_window(window, cx)),
         )
         .child(picture)
+        .children(controls)
 }
 
 impl Workspace {
@@ -169,6 +238,44 @@ impl Workspace {
         });
         self.modal_focus.focus(window, cx);
         cx.notify();
+    }
+
+    pub fn open_album(
+        &mut self,
+        album: Album,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(SentPicture::Ready(image)) = self.sent_pictures.get(&album[index]) else {
+            return;
+        };
+        self.open_picture(image.clone().into(), window, cx);
+        if let Some(view) = self.picture_view() {
+            view.album = Some((album, index));
+        }
+    }
+
+    fn step_photo(&mut self, next: bool, cx: &mut Context<Self>) {
+        let Some(Modal::Picture { image, size, view }) = &mut self.modal else {
+            return;
+        };
+        let Some((album, current)) = &view.album else {
+            return;
+        };
+        for offset in 1..album.len() {
+            let index = (current + if next { offset } else { album.len() - offset }) % album.len();
+            if let Some(SentPicture::Ready(photo)) = self.sent_pictures.get(&album[index]) {
+                *image = photo.clone().into();
+                *size = natural_size(image);
+                *view = PictureView {
+                    album: Some((album.clone(), index)),
+                    ..Default::default()
+                };
+                cx.notify();
+                break;
+            }
+        }
     }
 
     fn picture_view(&mut self) -> Option<&mut PictureView> {

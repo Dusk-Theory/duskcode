@@ -1,6 +1,4 @@
-//! The mode menu over the bar, like the model's: each mode with the first sentence of
-//! its prompt, a check on the one in use. Tab still walks them in order.
-
+//! The composer and settings share a grouped mode picker. Keep the core cycle order.
 use crate::ui::Reported;
 use gpui_kit::{
     component::{ActiveTheme, IconName},
@@ -8,7 +6,7 @@ use gpui_kit::{
     *,
 };
 
-use super::model_bar::{picker_heading, picker_hint, picker_panel};
+use super::model_bar::{picker_heading, picker_panel};
 use crate::{
     ui::{Type, widgets},
     workspace::Workspace,
@@ -18,18 +16,14 @@ use crate::{
 /// row when `down`.
 pub fn render(ws: &Workspace, down: bool, cx: &mut Context<Workspace>) -> Stateful<Div> {
     let theme = cx.theme();
-    let (muted, accent) = (picker_hint(cx), theme.primary);
+    let (muted, accent) = (theme.muted_foreground, theme.primary);
     let list = picker_panel(cx).id("mode-menu").absolute().occlude();
     let list = if down {
         list.top(px(40.)).right_0()
     } else {
         list.bottom(px(36.)).left_0()
     };
-    let mut list = list
-        .w(px(336.))
-        .max_h(px(400.))
-        .overflow_y_scroll()
-        .child(picker_heading("Mode", cx));
+    let mut list = list.w(px(336.)).max_h(px(400.)).overflow_y_scroll();
     let modes = ws
         .settings
         .as_ref()
@@ -38,8 +32,37 @@ pub fn render(ws: &Workspace, down: bool, cx: &mut Context<Workspace>) -> Statef
     if modes.is_empty() {
         list = list.child(widgets::muted("Loading the modes...", cx));
     }
+    let mut previous = "";
     for mode in modes {
-        let current = mode.name == ws.status.mode;
+        let (group, icon, summary) = match mode.name.as_str() {
+            "MAIN" => ("Direct", IconName::Bot, "Work directly on the task"),
+            "PLAN" => (
+                "Direct",
+                IconName::FileText,
+                "Explore and plan without editing",
+            ),
+            "ORCHESTRATOR" => (
+                "Delegation",
+                IconName::Network,
+                "Delegate one step at a time",
+            ),
+            "TEAM" => (
+                "Delegation",
+                IconName::LayoutDashboard,
+                "Run a shared plan in parallel",
+            ),
+            _ => ("Custom", IconName::Frame, mode.summary.trim()),
+        };
+        if group != previous {
+            list = list.child(picker_heading(group, cx).flex_none());
+            previous = group;
+        }
+        let current = mode.name
+            == if down {
+                &ws.status.mode
+            } else {
+                ws.chat_mode()
+            };
         let name = mode.name.clone();
         list = list.child(
             widgets::row(
@@ -48,10 +71,12 @@ pub fn render(ws: &Workspace, down: bool, cx: &mut Context<Workspace>) -> Statef
                 cx,
             )
             .h_auto()
+            .flex_none()
             .items_center()
             .min_h(px(crate::ui::ROW))
             .px_3()
-            .py_2()
+            .py_1p5()
+            .child(widgets::icon(icon, if current { accent } else { muted }).flex_none())
             .child(
                 div()
                     .flex()
@@ -68,14 +93,14 @@ pub fn render(ws: &Workspace, down: bool, cx: &mut Context<Workspace>) -> Statef
                     )
                     // A mode that says nothing of itself is a name alone, not a name
                     // over an empty line.
-                    .when(!mode.summary.trim().is_empty(), |text| {
+                    .when(!summary.is_empty(), |text| {
                         text.child(
                             div()
                                 .small()
                                 .text_color(muted)
                                 .line_clamp(2)
                                 .text_ellipsis()
-                                .child(mode.summary.clone()),
+                                .child(summary.to_owned()),
                         )
                     }),
             )
@@ -84,7 +109,7 @@ pub fn render(ws: &Workspace, down: bool, cx: &mut Context<Workspace>) -> Statef
             })
             .on_press(
                 "composer.pick_mode",
-                cx.listener(move |ws, _, _, cx| ws.choose_mode(&name, cx)),
+                cx.listener(move |ws, _, _, cx| ws.choose_mode(&name, down, cx)),
             ),
         );
     }
@@ -96,7 +121,10 @@ pub fn render(ws: &Workspace, down: bool, cx: &mut Context<Workspace>) -> Statef
 }
 
 /// `PLAN` as `Plan`.
-fn title(name: &str) -> String {
+pub(crate) fn title(name: &str) -> String {
+    if !matches!(name, "MAIN" | "PLAN" | "ORCHESTRATOR" | "TEAM") {
+        return name.to_owned();
+    }
     let lower = name.to_lowercase();
     let mut chars = lower.chars();
     chars
@@ -106,9 +134,33 @@ fn title(name: &str) -> String {
 }
 
 impl Workspace {
-    fn choose_mode(&mut self, name: &str, cx: &mut Context<Self>) {
+    pub fn chat_mode(&self) -> &str {
+        match &self.shown {
+            Some(_) => self.shown_chat().and_then(|chat| chat.log.mode.as_deref()),
+            None => self.mode_next.as_deref(),
+        }
+        .unwrap_or(&self.status.mode)
+    }
+    fn choose_mode(&mut self, name: &str, default: bool, cx: &mut Context<Self>) {
         self.picker = None;
         let name = name.to_owned();
+        if !default {
+            if let Some(id) = self.shown.clone() {
+                self.core.call(
+                    cx,
+                    move |client| async move { client.threads().set_mode(&id, Some(name)).await },
+                    |ws, result, cx| {
+                        if let Err(error) = result {
+                            ws.fail(error, cx);
+                        }
+                    },
+                );
+            } else {
+                self.mode_next = Some(name);
+            }
+            cx.notify();
+            return;
+        }
         self.core.call(
             cx,
             move |client| async move { client.settings().mode(&name).await },

@@ -78,7 +78,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             IconName::Bot.into(),
             format!(
                 "{} mode · {} approvals",
-                ws.status.mode,
+                ws.chat_mode(),
                 ws.status.approvals.name()
             )
             .to_lowercase(),

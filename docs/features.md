@@ -31,7 +31,10 @@ every mode until `tools:` names it. Defaults are in `projects/core/src/config/se
 - **Result stubs.** `limits.stub_results` (on): old results of `run_command` and `read_history` are sent as a one-line stub that names the
   `read_history {"result": N}` call returning them, when that pays for the cache it breaks.
   Results of the newest `limits.stub_keep_steps` (8) steps and results under
-  `limits.stub_min_tokens` (200) stay whole. The full text stays stored.
+  `limits.stub_min_tokens` (200) stay whole under this policy. Results of at least
+  4,000 tokens qualify after two newer steps. Before automatic compaction the core
+  checks whether archiving eligible results already frees enough space to skip
+  summarization. The full text stays stored.
 - **Dropped outputs.** `limits.drop_old_outputs` (off): when the user sends a message,
   the outputs of commands, reads, searches and MCP tools from turns before the newest
   `limits.drop_keep_turns` (1) go as the same stubs at once. Plans, questions, skills and
@@ -39,6 +42,9 @@ every mode until `tools:` names it. Defaults are in `projects/core/src/config/se
 - **Tail compaction.** `limits.compact_tail` (on): a summary covers the older part; the
   newest messages, up to `limits.compact_tail_tokens` (16,000), stay word for word.
   `limits.compact_early` (on) also compacts between turns past 60% of the input limit.
+  With result stubs and history available, summaries can include message numbers
+  for up to five recent user corrections and skill requests. The model can check
+  the original wording with `read_history {"from": N, "limit": 1}`.
 - **Stable prefix.** `limits.stable_prefix` (on): each tool description stays as the
   thread first showed it until the next compaction, so memory or skill changes do not
   break the provider's cache.
@@ -47,8 +53,11 @@ every mode until `tools:` names it. Defaults are in `projects/core/src/config/se
 - **Shaped command output.** `limits.shape_output` (on): the output of `cargo`,
   `pytest`, `npm`/`pnpm`/`yarn`, `tsc` and git transfers is sent without progress and
   passing tests, repeated lines folded, with a line saying how many were left out. Errors,
-  warnings and `file:line` lines stay; piped or unknown commands are not shaped. The whole
-  output stays stored and `read_history {"result": N}` returns it.
+  warnings and `file:line` lines stay. Piped or unknown commands skip line filtering.
+  When history is available, a successful command returning at least 512 estimated
+  tokens can refer to an identical full result from the last 32 messages in the same
+  turn. Both calls must have identical arguments and output. The original result of
+  each call stays stored and `read_history {"result": N}` returns it.
 - **Narrow re-run.** `limits.rerun_hint` (on): a failed `cargo test`, `pytest` or
   `npm test` running jest gets one line naming the command that re-runs only what failed
   (`cargo test -- --exact <names>`, the pytest node ids, `--runTestsByPath <files>`). The

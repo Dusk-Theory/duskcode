@@ -31,3 +31,5 @@ pub use request::{
 pub use response::Response;
 pub use secret::Secret;
 pub use status::{MissingPlugin, PluginKind, SignIn, Status};
+
+pub mod completion;

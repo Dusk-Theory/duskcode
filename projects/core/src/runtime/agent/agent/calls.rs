@@ -870,6 +870,15 @@ impl Agent {
         let stored = stored.await.context("cannot store the tool result")?;
         if let Some((shaped, notes)) = shaped {
             self.send_shaped(&stored, shaped, &notes).await;
+        } else if call.name == "run_command"
+            && exit_code == Some(0)
+            && config.limits().shape_output
+            && self.tools.history_enabled(config)
+            && finished
+                .as_ref()
+                .is_some_and(|r| !r.is_error && r.content == stored.content)
+        {
+            self.fold_repeat(&stored).await;
         }
         if call.name == "ask_user"
             && let Some(result) = &finished

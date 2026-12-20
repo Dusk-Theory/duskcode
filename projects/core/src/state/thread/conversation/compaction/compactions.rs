@@ -20,18 +20,39 @@ impl State {
         through_sequence: u64,
         summary: &str,
     ) -> Result<Compaction> {
+        let rev = self.history_revision(thread_id).await?;
+        self.commit_compaction(thread_id, through_sequence, summary, rev)
+            .await
+    }
+    pub(crate) async fn history_revision(&self, thread: &str) -> Result<i64> {
+        Ok(
+            sqlx::query_scalar("SELECT history_revision FROM threads WHERE id=?")
+                .bind(thread)
+                .fetch_one(&self.pool)
+                .await?,
+        )
+    }
+    pub(crate) async fn commit_compaction(
+        &self,
+        thread_id: &str,
+        through_sequence: u64,
+        summary: &str,
+        revision: i64,
+    ) -> Result<Compaction> {
         ensure!(!summary.trim().is_empty(), "summary is empty");
         let row = sqlx::query(
             "INSERT INTO compactions (thread_id, through_sequence, summary, summary_tokens)
-             VALUES (?, ?, ?, ?) RETURNING *",
+             SELECT ?, ?, ?, ? FROM threads WHERE id=? AND history_revision=? RETURNING *",
         )
         .bind(thread_id)
         .bind(i64::try_from(through_sequence).context("sequence is too large")?)
         .bind(summary)
         .bind(i64::try_from(estimate_tokens(summary)).context("summary is too large")?)
-        .fetch_one(&self.pool)
-        .await
-        .context("store compaction")?;
+        .bind(thread_id)
+        .bind(revision)
+        .fetch_optional(&self.pool)
+        .await?
+        .context("History changed while summarizing. Retry compaction.")?;
         decode_compaction(row)
     }
 

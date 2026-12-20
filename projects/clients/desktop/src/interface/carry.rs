@@ -1,16 +1,24 @@
 //! One running interface, from its hello to its end: its host lines are answered, and
 //! how it left is told to whoever started it.
 
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
+#[cfg(unix)]
+use std::time::Duration;
 
 use dusk_core::client::{Client, Hub};
-use dusk_protocol::{client::OwnerKind, plugin::PressContext};
+#[cfg(unix)]
+use dusk_protocol::client::OwnerKind;
+use dusk_protocol::plugin::PressContext;
+#[cfg(unix)]
 use dusk_server::interface::{Ended, Happened, HostOp, Running};
 
-use super::{Choice, handoff};
+use super::Choice;
+#[cfg(unix)]
+use super::handoff;
 
 /// How long a program has to exit by itself after `use` was answered, before it is
 /// stopped: as long as it has after its stdin ends.
+#[cfg(unix)]
 const LEAVE: Duration = Duration::from_secs(3);
 
 /// How an interface left.
@@ -25,6 +33,7 @@ pub enum Left {
 }
 
 /// Starts `plugin`'s interface and carries it until it ends.
+#[cfg(unix)]
 pub async fn run(hub: Arc<Hub>, owner: Arc<Client>, plugin: String) -> Left {
     let mut running = match dusk_server::interface::start(&hub, &plugin, OwnerKind::Gui).await {
         Ok(running) => running,
@@ -55,6 +64,7 @@ pub async fn run(hub: Arc<Hub>, owner: Arc<Client>, plugin: String) -> Left {
 
 /// Starts the window the button `button` of `plugin` opens and carries it until it ends.
 /// It runs beside the app's window, so it never leaves with `Left::Use`.
+#[cfg(unix)]
 pub async fn run_window(
     hub: Arc<Hub>,
     owner: Arc<Client>,
@@ -87,6 +97,7 @@ pub async fn run_window(
 
 /// The interface a program asks for, when it is one that can be started now; the saved
 /// choice never moves to something that is not there.
+#[cfg(unix)]
 fn another(hub: &Hub, interface: &str) -> Result<Choice, String> {
     let choice = Choice::parse(interface).ok_or("no interface has that name")?;
     if let Choice::Plugin(name) = &choice {
@@ -97,6 +108,7 @@ fn another(hub: &Hub, interface: &str) -> Result<Choice, String> {
 }
 
 /// Lets a program that was told yes read the answer and exit, then sees it gone.
+#[cfg(unix)]
 async fn leave(mut running: Running) {
     let gone = async {
         // A host line sent meanwhile is dropped, so answered "unsupported".
@@ -105,4 +117,19 @@ async fn leave(mut running: Running) {
     if tokio::time::timeout(LEAVE, gone).await.is_err() {
         running.stop().await;
     }
+}
+
+#[cfg(windows)]
+pub async fn run(_: Arc<Hub>, _: Arc<Client>, _: String) -> Left {
+    Left::Failed("Isolated plugin windows are unavailable on Windows.".into())
+}
+#[cfg(windows)]
+pub async fn run_window(
+    hub: Arc<Hub>,
+    owner: Arc<Client>,
+    plugin: String,
+    _: String,
+    _: PressContext,
+) -> Left {
+    run(hub, owner, plugin).await
 }

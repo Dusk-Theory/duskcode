@@ -53,6 +53,7 @@ pub enum Modal {
         content: ViewerContent,
     },
     Detail(detail::Detail),
+    Quote(SharedString),
     /// A source of the shown chat, opened from the side panel to read.
     Source(source::SourceView),
     DeleteFile {
@@ -145,6 +146,10 @@ pub enum Modal {
     /// How many members of the shown chat's running team work at once, being changed.
     TeamAtOnce(team::AtOnceForm),
     /// Going back to a message of the chat erases it and all after it; asks first.
+    DeleteMessage {
+        thread_id: String,
+        message_id: String,
+    },
     Rollback {
         thread_id: String,
         sequence: u64,
@@ -349,6 +354,7 @@ fn layer(
                 ),
             )
         }
+        Modal::DeleteMessage { .. } => ("Delete message".to_owned(), 460., delete_message(cx)),
         Modal::Rollback { .. } => ("Go back".to_owned(), 480., rollback(cx)),
         Modal::Arbiter { thread_id } => {
             let thread_id = thread_id.clone();
@@ -394,6 +400,16 @@ fn layer(
                 div().p_5().child(crate::plugins::view(ws, &key, room, cx)),
             )
         }
+        Modal::Quote(text) => (
+            "Quote".to_owned(),
+            (window.viewport_size().width.as_f32() - 32.).clamp(0., 680.),
+            div()
+                .p_5()
+                .min_w_0()
+                .body()
+                .line_height(relative(1.6))
+                .child(crate::ui::plain_text("quoted-passage", text.clone())),
+        ),
         Modal::Detail(item) => {
             let item = item.clone();
             (item.title().to_owned(), 720., detail::render(ws, &item, cx))
@@ -421,7 +437,12 @@ fn layer(
         });
     let agent_focus = matches!(
         ws.modal,
-        Some(Modal::Agents { .. } | Modal::AgentChat { .. } | Modal::Listing { .. })
+        Some(
+            Modal::Agents { .. }
+                | Modal::AgentChat { .. }
+                | Modal::Listing { .. }
+                | Modal::Quote(_)
+        )
     )
     .then(|| ws.modal_focus.clone());
     // A listing's gallery steps with Left and Right.
@@ -541,6 +562,10 @@ fn layer(
 
 impl Workspace {
     pub fn close_modal_from_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(self.modal, Some(Modal::Quote(_))) {
+            self.composer
+                .update(cx, |input, cx| input.focus(window, cx));
+        }
         if matches!(
             self.modal,
             Some(Modal::Agents { .. } | Modal::AgentChat { .. })
@@ -621,6 +646,57 @@ fn rollback(cx: &mut Context<Workspace>) -> Div {
                         .on_press(
                             "chat.rollback_confirm",
                             cx.listener(|ws, _, _, cx| ws.rollback(cx)),
+                        ),
+                ),
+        )
+}
+
+fn delete_message(cx: &mut Context<Workspace>) -> Div {
+    let muted = cx.theme().muted_foreground;
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .p_5()
+        .child("Delete only this message?")
+        .child(div().small().text_color(muted).child(
+            "This permanently removes the message from future context. Later messages, copies in other replies and files stay.",
+        ))
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .justify_end()
+                .gap_2()
+                .child(
+                    Button::new("delete_message-cancel")
+                        .fit(Height::Form)
+                        .ghost()
+                        .label("Cancel")
+                        .on_press(
+                            "chat.delete_message_cancel",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
+                )
+                .child(
+                    Button::new("delete_message-go")
+                        .fit(Height::Form)
+                        .danger()
+                        .label("Delete")
+                        .on_press(
+                            "chat.delete_message_confirm",
+                            cx.listener(|ws, _, _, cx| {
+                                let Some(Modal::DeleteMessage { thread_id, message_id }) = ws.modal.as_ref() else { return };
+                                let (thread,id) = (thread_id.clone(),message_id.clone());
+                                ws.close_modal(cx);
+                                ws.core.call(
+                                    cx,
+                                    move |client| async move { client.threads().delete_message(&thread, &id).await },
+                                    |ws, result, cx| {
+                                        if let Err(error) = result { ws.fail(error, cx); }
+                                    },
+                                );
+                             }),
                         ),
                 ),
         )

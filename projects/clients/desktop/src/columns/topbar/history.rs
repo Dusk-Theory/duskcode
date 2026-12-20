@@ -133,6 +133,7 @@ impl Workspace {
                 None => {
                     self.drafts.new_chat();
                     self.shown = None;
+                    self.mode_next = None;
                     self.access_next = None;
                 }
             }

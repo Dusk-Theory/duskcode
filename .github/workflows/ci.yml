@@ -155,6 +155,11 @@ jobs:
   # not actions: an upstream release that changes under the same tag fails the check.
 
   # Advisories, licenses, banned crates and sources, as deny.toml sets them.
+  windows:
+    needs: scope
+    if: needs.scope.outputs.none != 'true'
+    uses: ./.github/workflows/windows.yml
+
   deny:
     runs-on: ubuntu-24.04
     steps:
@@ -228,7 +233,7 @@ jobs:
   # when scope fails they are skipped too, but scope's own failure fails this job.
   ci-ok:
     if: always()
-    needs: [fmt, changes, scope, check, web, deny, osv, secrets]
+    needs: [fmt, changes, scope, check, web, windows, deny, osv, secrets]
     runs-on: ubuntu-24.04
     steps:
       - name: All jobs passed

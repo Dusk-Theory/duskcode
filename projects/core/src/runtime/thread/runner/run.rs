@@ -164,6 +164,11 @@ impl ThreadRunner {
 
     async fn serve(&mut self) -> Result<()> {
         let recovered = self.agent.recover().await?;
+        if self.agent.depth == 0 {
+            self.agent.emit(ThreadEvent::ModeSelected(
+                self.agent.config_now().await.mode().to_owned(),
+            ));
+        }
         // The client shows the chat's own model, not the one new chats start with.
         if self.agent.depth == 0
             && let Some(choice) = self.agent.model.current()

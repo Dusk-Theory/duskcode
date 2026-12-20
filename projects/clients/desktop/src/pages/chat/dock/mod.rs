@@ -41,8 +41,6 @@ pub struct Dock {
     pub panel_focus: FocusHandle,
     /// The pointer is over the composer's box or its tab: the tab is in sight.
     pub box_hovered: bool,
-    /// The tab was in sight at least once, so it has something to fade from.
-    pub tab_seen: bool,
 }
 
 impl Dock {
@@ -58,7 +56,6 @@ impl Dock {
             panel_open: false,
             panel_focus: cx.focus_handle().tab_index(0).tab_stop(true),
             box_hovered: false,
-            tab_seen: false,
         }
     }
 

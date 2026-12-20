@@ -78,7 +78,7 @@ mod jobs;
 mod outputs;
 mod overview;
 mod plan;
-mod sources;
+pub(crate) mod sources;
 mod tasks;
 
 use agents::AgentsTab;

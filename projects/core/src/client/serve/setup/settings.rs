@@ -9,11 +9,161 @@ use dusk_protocol::{
     release::Channel,
 };
 
+use dusk_protocol::{client::Command, model::Effort};
+use serde_json::Value;
+
+pub(in crate::client::serve) struct WebEdit {
+    before: Value,
+    after: Value,
+    chat: Option<ChatEdit>,
+}
+enum ChatEdit {
+    Model(String, Option<String>, Option<String>),
+    Effort(String, Option<Effort>, Option<Effort>),
+}
 impl Server {
+    fn browser(&self) -> bool {
+        self.clients
+            .get(&self.caller)
+            .is_some_and(|c| c.scope.name() == "web")
+    }
+
+    pub(in crate::client::serve) async fn select_model(
+        &mut self,
+        cmd: Command,
+    ) -> Result<Response> {
+        let web = self.browser();
+        ensure!(!web || !self.web_locked, "Web settings are read-only");
+        let previous = web.then(|| self.runtime.config().current());
+        let chat = match &cmd {
+            Command::Model {
+                thread_id: Some(t), ..
+            }
+            | Command::Effort {
+                thread_id: Some(t), ..
+            } if web => Some((
+                t.clone(),
+                matches!(&cmd, Command::Model { .. }),
+                self.runtime.model_of(Some(t)).await?,
+                self.runtime.effort(Some(t)).await?,
+            )),
+            _ => None,
+        };
+        let answer = crate::message::commands::answer(cmd, &self.runtime).await?;
+        let edit = match chat {
+            Some((id, true, old, _)) => {
+                let new = self.runtime.model_of(Some(&id)).await?;
+                (new != old).then_some(ChatEdit::Model(id, old, new))
+            }
+            Some((id, false, _, old)) => {
+                let new = self.runtime.effort(Some(&id)).await?;
+                (new != old).then_some(ChatEdit::Effort(id, old, new))
+            }
+            None => None,
+        };
+        self.record_edit(previous, edit);
+        Ok(Response::Answer(Box::new(answer)))
+    }
+
+    fn record_edit(&mut self, previous: Option<std::sync::Arc<Config>>, chat: Option<ChatEdit>) {
+        if let Some(previous) = previous
+            && let (Ok(mut before), Ok(mut after)) = (
+                serde_json::to_value(&*previous),
+                serde_json::to_value(&*self.runtime.config().current()),
+            )
+            && (before != after || chat.is_some())
+        {
+            // Do not keep unrelated secrets in the undo stack.
+            if let (Some(b), Some(a)) = (before.as_object_mut(), after.as_object_mut()) {
+                let same = b
+                    .iter()
+                    .filter(|(k, v)| a.get(*k) == Some(*v))
+                    .map(|(k, _)| k.clone())
+                    .collect::<Vec<_>>();
+                for k in same {
+                    a.remove(&k);
+                    b.remove(&k);
+                }
+            }
+            if self.web_edits.len() >= 32 {
+                self.web_edits.pop_front();
+            }
+            self.web_edits.push_back(WebEdit {
+                before,
+                after,
+                chat,
+            });
+            self.broadcast_settings();
+        }
+    }
+
     pub(in crate::client::serve) async fn settings(
-        &self,
+        &mut self,
         request: SettingsRequest,
     ) -> Result<Response> {
+        let web = self.browser();
+        if let SettingsRequest::WebControl { writable, undo } = request {
+            if let Some(enabled) = writable {
+                self.web_locked = !enabled;
+            }
+            if undo {
+                let WebEdit {
+                    before,
+                    after,
+                    chat,
+                } = self.web_edits.back().ok_or_else(|| {
+                    anyhow::anyhow!("No more web settings to undo in this session")
+                })?;
+                let restored = self.runtime.config().try_update(|current| {
+                    let mut value = serde_json::to_value(current)?;
+                    restore(&mut value, before, after);
+                    let cfg: Config = serde_json::from_value(value)
+                        .map_err(|_| anyhow::anyhow!("Cannot restore these settings"))?;
+                    cfg.to_yaml()?;
+                    Ok(cfg)
+                })?;
+                let providers = before["providers"] != after["providers"];
+                crate::init::logs::set_enabled(restored.logging().enabled);
+                if before["model"] != after["model"] || providers {
+                    self.runtime.restore_selected_model()?;
+                }
+                match chat {
+                    Some(ChatEdit::Model(id, old, new))
+                        if &self.runtime.model_of(Some(id)).await? == new =>
+                    {
+                        self.runtime
+                            .restore_chat_choice(id, old.as_deref(), None)
+                            .await?
+                    }
+                    Some(ChatEdit::Effort(id, old, new))
+                        if &self.runtime.effort(Some(id)).await? == new =>
+                    {
+                        self.runtime
+                            .restore_chat_choice(id, None, Some(*old))
+                            .await?
+                    }
+                    _ => {}
+                }
+                self.web_edits.pop_back();
+                if providers {
+                    for name in restored.providers().keys() {
+                        self.runtime.reconnect_provider(name, None)?;
+                    }
+                }
+                self.broadcast_settings();
+            }
+            return Ok(Response::Number(u64::from(!self.web_locked)));
+        }
+        let read = matches!(
+            &request,
+            SettingsRequest::ProviderProxy { lines: None, .. }
+                | SettingsRequest::ProviderChats { .. }
+        );
+        ensure!(
+            !web || !self.web_locked || read,
+            "Web settings are read-only. Enable editing in the desktop app."
+        );
+        let previous = (web && !read).then(|| self.runtime.config().current());
         // What changed, by its config key or the request's name; never the value.
         let changed = match &request {
             SettingsRequest::Config { key, .. } => key.clone(),
@@ -25,6 +175,7 @@ impl Server {
             }
         };
         let answer = self.change_settings(request).await;
+        self.record_edit(previous, None);
         if answer.is_ok() {
             self.runtime
                 .hooks()
@@ -33,9 +184,24 @@ impl Server {
         answer
     }
 
+    fn broadcast_settings(&self) {
+        self.subscribers.lock().retain(|s| {
+            !s.scope.reads_status()
+                || s.queue
+                    .send(dusk_protocol::client::Event::SettingsChanged)
+                    .is_ok()
+        });
+    }
+
     async fn change_settings(&self, request: SettingsRequest) -> Result<Response> {
         let runtime = &self.runtime;
         match request {
+            SettingsRequest::WebControl { .. } => unreachable!(),
+            SettingsRequest::ProviderProxy { name, lines } => {
+                return Ok(Response::Text(
+                    runtime.provider_proxy(&name, lines.map(|s| s.0))?,
+                ));
+            }
             SettingsRequest::ContextPolicy(policy) => {
                 return Ok(Response::Number(runtime.set_context_policy(policy)?));
             }
@@ -210,4 +376,44 @@ impl Server {
         self.runtime.config().update(change)?;
         Ok(())
     }
+}
+
+/// Reverse only the fields that still hold the value written by the browser.
+fn restore(now: &mut serde_json::Value, before: &serde_json::Value, after: &serde_json::Value) {
+    if before == after {
+        return;
+    }
+    if now == after {
+        *now = before.clone();
+        return;
+    }
+    if let (Some(n), Some(b), Some(a)) =
+        (now.as_object_mut(), before.as_object(), after.as_object())
+    {
+        for (key, value) in a {
+            if let Some(old) = b.get(key) {
+                if let Some(current) = n.get_mut(key) {
+                    restore(current, old, value)
+                }
+            } else if n.get(key) == Some(value) {
+                n.remove(key);
+            }
+        }
+        for (key, value) in b {
+            if !a.contains_key(key) && !n.contains_key(key) {
+                n.insert(key.clone(), value.clone());
+            }
+        }
+    }
+}
+#[test]
+fn web_undo_keeps_desktop_edits() {
+    use serde_json::json;
+    let mut now = json!({"limits":{"a":4,"b":7},"c":true});
+    restore(
+        &mut now,
+        &json!({"limits":{"a":1,"b":2}}),
+        &json!({"limits":{"a":4,"b":5},"c":true}),
+    );
+    assert_eq!(now, json!({"limits":{"a":1,"b":7}}));
 }

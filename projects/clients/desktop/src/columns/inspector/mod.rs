@@ -250,7 +250,7 @@ fn list(
                 Right::Outputs => outputs::render(ws, cx),
                 Right::Changes => changes::render(ws, cx),
                 Right::Jobs => jobs::render(ws, cx),
-                Right::Sources => sources::render(ws, cx),
+                Right::Sources => sources::render(ws, false, cx),
                 Right::Files => tall(module, files::render(ws, cx)),
                 // Heavy modules open as screens, never here.
                 Right::Overview | Right::Team | Right::Plan => div(),
@@ -384,6 +384,7 @@ fn screen_view(
         Right::Team => crate::pages::team::module::render(ws, cx),
         Right::Plan => plan::render(ws, window, cx),
         Right::Todo => todo::render(ws, cx),
+        Right::Sources => sources::render(ws, true, cx),
         _ => div(),
     };
     div()
@@ -500,10 +501,11 @@ fn summary(ws: &Workspace, module: Right) -> Option<String> {
             (!parts.is_empty()).then(|| parts.join(" \u{00B7} "))
         }
         Right::Sources => {
+            let count = ws.sources.len() + chat.map_or(0, |c| c.web_links().len());
             let pinned = ws.sources.iter().filter(|source| source.pinned).count();
             Some(match pinned {
-                0 => ws.sources.len().to_string(),
-                pinned => format!("{} \u{00B7} {pinned} every time", ws.sources.len()),
+                0 => count.to_string(),
+                pinned => format!("{} \u{00B7} {pinned} every time", count),
             })
         }
     }
@@ -597,7 +599,9 @@ impl Workspace {
             Right::Jobs => {
                 chat.is_some_and(|chat| !self.jobs.is_empty() || !chat.agents.is_empty())
             }
-            Right::Sources => !self.sources.is_empty(),
+            Right::Sources => {
+                !self.sources.is_empty() || chat.is_some_and(|c| !c.web_links().is_empty())
+            }
         }
     }
 
@@ -613,8 +617,9 @@ impl Workspace {
     /// turned light (a Todo down to a short board), gives way to the list, and is kept
     /// to come back when it is a screen again.
     pub fn right_screen_shown(&self) -> Option<Right> {
-        self.right_screen
-            .filter(|module| self.has_content(*module) && heavy(self, *module))
+        self.right_screen.filter(|module| {
+            self.has_content(*module) && (*module == Right::Sources || heavy(self, *module))
+        })
     }
 
     /// Opens a heavy module as the column's screen, over the list.

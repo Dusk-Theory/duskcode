@@ -148,3 +148,37 @@ async fn off_a_full_context_fails_the_turn_with_a_hint() {
     .await;
     assert!(compactions(&on) >= 1);
 }
+
+#[tokio::test]
+async fn aging_output_can_save_a_summary_call() {
+    let settings = "limits:\n  compact_early: false\n  auto_compact_percent: 80\n  stub_results: true\n  stub_keep_steps: 2\n";
+    let next = |id: &str, lines: usize| {
+        vec![
+            Step::Named(
+                "run_command",
+                id.into(),
+                json!({"command":id,"lines":lines}),
+            ),
+            Step::Done,
+        ]
+    };
+    // The third step crosses 80% exactly when the first becomes eligible.
+    let scripts = vec![
+        big_call(),
+        next("two", 10),
+        next("three", 95),
+        answered("done"),
+    ];
+    let events = run("stub_before_summary", settings, 10000, scripts).await;
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, ThreadEvent::ResultsStubbed { results: 1, .. }))
+    );
+    assert_eq!(compactions(&events), 0);
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, ThreadEvent::TurnFailed(_)))
+    );
+}

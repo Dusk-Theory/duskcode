@@ -6,11 +6,19 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 ## Unreleased
 
-## 0.82.0 - 2026-12-19
+## 0.82.0 - 2026-12-21
 
 ### Added
 
 - Desktop: richer Markdown, tables with copy actions, cards, charts, galleries and interactive checklists. The inspector shows progress and output counts. Files and pictures are copied into chat storage when attached.
+
+- Desktop on macOS opens the PentaCore memory dashboard from the local connector and plugin details.
+
+- Desktop: selected quotes appear as removable composer attachments. Click a quote to read the entire passage before sending it.
+
+- Desktop and web can remove individual chat messages and configure a proxy or rotating proxy pool per provider. Web Access controls browser edits and lets you undo saved changes during the current session.
+
+- Windows AMD64 desktop beta with a portable ZIP, PowerShell terminal and agent shell via Git for Windows. CI builds the app with MSVC and checks the extracted package.
 
 ### Changed
 
@@ -22,9 +30,19 @@ branches after end-to-end testing. Entries of unreleased changes live in `change
 
 - Desktop: drag either side of a side panel or terminal border to resize it immediately. Chat titles have more room and show their full text sooner. Open folders and unread chats are distinguished without arrows or dots. Copy and Run stay in view when scrolling through a long code block.
 
+- Sent photos and files appear in separate scrollable strips above the message. Browse photos with the arrow keys and read highlighted commands in expanded steps. On desktop, Sources collects links shared by agents, message history stays open until dismissed, and the composer handle moves smoothly in both directions.
+
+- Large identical successful command results in one turn can use history references. Automatic compaction checks savings from older results first and records links to recent user corrections. The desktop mode picker groups direct work, delegation and custom modes.
+
+- Web now shares the desktop mode picker groups, skill shortcuts, quote previews, working sky settings and smoother Thinking animation. New messages and deletions update the transcript without reopening the chat.
+
+- Desktop: choose Minimalist stars or the Enchanted sky with a crescent that rises on the left and sets on the right in Settings → Appearance. Shooting stars vary in speed and angle, with fading trails in dark and light themes. The sky fades when work pauses or ends.
+
 ### Fixed
 
 - Desktop: when a provider cannot be saved during setup or in Settings, the form keeps the API key for another try and shows the reason beside Connect. A late model check no longer hides a save error.
+
+- Chat mode stays with its conversation across messages and restarts. The default applies to new chats. Automatic context sizing reads additional provider formats, preserves cached limits and falls back to 256,000 tokens for unknown models.
 
 ### Removed
 

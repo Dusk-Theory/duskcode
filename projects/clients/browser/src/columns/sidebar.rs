@@ -208,7 +208,7 @@ fn project_group(
             <div class="project-head">
                 <button class="icon fold" aria-label=label aria-expanded=move || expanded().to_string()
                     title=move || if open() { "Collapse" } else { "Expand" } data-ui="sidebar.fold_project" on:click=toggle>
-                    <Icon name=IconName::ChevronDown />
+                    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 5Q2 3 4 3H8L10 6H16Q18 6 18 8V15Q18 17 16 17H4Q2 17 2 15Z"/></svg>
                 </button>
                 <button class="project-name" title=project.description.clone()
                     data-ui="sidebar.open_project" on:click=move |_| { app.project.set(Some(id.clone())); crate::pages::project::open(id.clone()); }>
@@ -258,13 +258,13 @@ fn ChatRow(thread: Thread) -> impl IntoView {
     };
     view! {
         <div class="chat-row" class:active=active class:unread=unread>
-            <button class="chat-title" aria-current=move || current().then_some("page")
+            <button class="chat-title" title=title.clone() aria-current=move || current().then_some("page")
                 data-ui="sidebar.open_chat" on:click=move |_| app.open_chat(open_id.clone())>
-                {title}
+                {title.clone()}
             </button>
             <super::chat_pulls::ChatPulls id=thread.id.clone() />
             <Show when=working><span class="spinner" title="working"></span></Show>
-            <Show when=lit><span class="unread-dot" title="unread"></span></Show>
+            <Show when=lit><span class="sr-only">"Unread"</span></Show>
             // A temporary chat is never archived: it goes when the core stops.
             {(!temporary).then(|| view! {
                 <button class="icon hover" title="Archive chat" aria-label="Archive chat" data-ui="sidebar.archive_chat" on:click=move |_| {

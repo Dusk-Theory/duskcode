@@ -347,6 +347,41 @@ impl Runtime {
 mod tests {
     use crate::{init::paths::Paths, runtime::Runtime, testing::temp_dir};
 
+    #[tokio::test]
+    async fn chat_modes_survive_restart_independently() {
+        let root = temp_dir("chat_mode_restart");
+        let paths = || Paths::new(root.join("config"), root.join("work"));
+        let start = || Runtime::start(paths(), Some(root.join("state.db")));
+        let runtime = start().await.unwrap();
+        runtime.set_mode("MAIN").unwrap();
+        let cwd = runtime.paths().workspace_root().to_path_buf();
+        let a = runtime.new_thread("test", &cwd).await.unwrap();
+        let b = runtime.new_thread("test", &cwd).await.unwrap();
+        let temp = runtime.new_temporary_thread("test", &cwd).await.unwrap();
+        let (first, second) = (a.thread_id.clone(), b.thread_id.clone());
+        runtime
+            .select_chat_mode(&first, Some("PLAN".into()))
+            .await
+            .unwrap();
+        runtime
+            .select_chat_mode(&temp.thread_id, Some("TEAM".into()))
+            .await
+            .unwrap();
+        assert_eq!(runtime.config().current().mode(), "MAIN");
+        assert!(
+            runtime
+                .select_chat_mode(&second, Some("missing".into()))
+                .await
+                .is_err()
+        );
+        assert_eq!(runtime.chat_mode(&temp.thread_id).await.unwrap(), "TEAM");
+        drop((a, b, temp, runtime));
+        let reopened = start().await.unwrap();
+        reopened.set_mode("TEAM").unwrap();
+        assert_eq!(reopened.chat_mode(&first).await.unwrap(), "PLAN");
+        assert_eq!(reopened.chat_mode(&second).await.unwrap(), "MAIN");
+    }
+
     /// A chat outside every project works in the workspace root, as the clients start it:
     /// a kept one and a temporary one are both made and listed with that folder.
     #[tokio::test]

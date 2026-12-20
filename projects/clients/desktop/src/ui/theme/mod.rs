@@ -19,6 +19,15 @@ pub use dusk_protocol::theme::{THEMES, Theme as Palette};
 pub const FONT_SIZES: &[f32] = &[13., 14., 15., 16., 17., 18.];
 pub const MONO_SIZES: &[f32] = &[12., 13., 14., 15., 16.];
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkyStyle {
+    Minimalist,
+    #[default]
+    #[serde(other)]
+    Enchanted,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
@@ -53,6 +62,7 @@ pub struct Prefs {
     pub seen_version: String,
     /// The header's sky while a turn runs: the glow and the stars.
     pub sky: bool,
+    pub sky_style: SkyStyle,
     /// Mist at the window's foot after it was left alone for a while.
     pub fog: bool,
     /// Lights over the message box, one for each subagent at work.
@@ -90,6 +100,7 @@ impl Default for Prefs {
             runs_seen_until: 0,
             seen_version: String::new(),
             sky: true,
+            sky_style: SkyStyle::default(),
             fog: true,
             fireflies: true,
             reduce_motion: false,
@@ -460,6 +471,18 @@ fn config(p: &Palette, prefs: &Prefs) -> Value {
 mod tests {
     // Not `super::*`: the window's prelude brings a `test` of its own.
     use super::{Prefs, Rgba, SELECTED_TEXT, THEMES, ThemeConfig, config, themes};
+
+    #[test]
+    fn old_sky_switch_and_new_style_are_independent() {
+        use super::SkyStyle;
+        let mut prefs: Prefs = serde_json::from_str(r#"{"sky":false}"#).unwrap();
+        assert!(!prefs.sky);
+        assert_eq!(prefs.sky_style, SkyStyle::Enchanted);
+        prefs.sky_style = SkyStyle::Minimalist;
+        let saved: Prefs = serde_json::from_value(serde_json::to_value(prefs).unwrap()).unwrap();
+        assert_eq!(saved.sky_style, SkyStyle::Minimalist);
+        assert!(!saved.sky);
+    }
 
     /// WCAG relative luminance.
     fn luminance(color: Rgba) -> f32 {

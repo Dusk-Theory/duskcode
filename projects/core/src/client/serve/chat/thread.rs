@@ -60,6 +60,7 @@ impl Server {
                     let failure = runtime.last_failure(&thread_id).await?;
                     let agents = runtime.agents_at_work(&thread_id).await?;
                     let goal = runtime.goal(&thread_id).await?;
+                    let mode = ThreadEvent::ModeSelected(runtime.chat_mode(&thread_id).await?);
                     let model = runtime.chat_model_event(&thread_id).await?;
                     let tokens = runtime.tokens_event(&thread_id).await?;
                     let cleared = runtime.cleared_agents_event(&thread_id).await?;
@@ -99,7 +100,7 @@ impl Server {
                         .map(|text| ThreadEvent::NextSuggested { text });
                     // The requests asked before it came, the agents' among them, wait
                     // for an answer it can give.
-                    for event in [model, cleared]
+                    for event in [Some(mode), model, cleared]
                         .into_iter()
                         .chain(events)
                         .chain([tokens, goal, agents, suggestion])
@@ -144,6 +145,33 @@ impl Server {
             }
             ThreadRequest::Tasks { thread_id } => {
                 Response::Tasks(runtime.thread_tasks(&thread_id).await?)
+            }
+            ThreadRequest::DeleteMessage {
+                thread_id,
+                message_id,
+            } => {
+                let state = runtime.state_of(&thread_id).await;
+                state.delete_message(&thread_id, &message_id).await?;
+                if let Some(open) = self.threads.get(&thread_id) {
+                    open.suggested.lock().take();
+                }
+                if let Ok(Some(tokens)) = runtime.tokens_event(&thread_id).await {
+                    publish(
+                        &self.subscribers,
+                        Event::Thread {
+                            thread_id: thread_id.clone(),
+                            event: Box::new(tokens),
+                        },
+                    );
+                }
+                publish(
+                    &self.subscribers,
+                    Event::MessageDeleted {
+                        thread_id,
+                        message_id,
+                    },
+                );
+                Response::Done
             }
             ThreadRequest::DeleteTask { thread_id, task_id } => {
                 let state = runtime.state_of(&thread_id).await;
@@ -249,6 +277,17 @@ impl Server {
                 id,
                 decision,
             } => Response::Waiting(runtime.answer_approval(&thread_id, id, decision).await),
+            ThreadRequest::SetMode { thread_id, name } => {
+                let mode = runtime.select_chat_mode(&thread_id, name).await?;
+                publish(
+                    &self.subscribers,
+                    Event::Thread {
+                        thread_id,
+                        event: Box::new(ThreadEvent::ModeSelected(mode.clone())),
+                    },
+                );
+                Response::Text(mode)
+            }
             ThreadRequest::SetApprovals { thread_id, policy } => {
                 runtime
                     .state_of(&thread_id)

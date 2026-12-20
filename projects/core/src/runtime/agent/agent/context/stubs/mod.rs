@@ -86,7 +86,7 @@ impl Agent {
     /// Before a step: puts old results away when it pays, so this step's request already
     /// sends their stubs. A move that fails is logged, and the step goes on with the
     /// context as it was.
-    pub(in crate::runtime::agent::agent) async fn put_away_old_results(
+    pub(in crate::runtime::agent) async fn put_away_old_results(
         &self,
         conversation: &mut Conversation,
         config: &Config,

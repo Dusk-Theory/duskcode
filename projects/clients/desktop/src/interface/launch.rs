@@ -266,6 +266,7 @@ pub fn reopened(cx: &mut App) {
 /// Quits and starts the app again once this process is gone, so it opens with the saved
 /// interface. The core and its database are let go first: the new process waits for this
 /// one to end.
+#[cfg(unix)]
 pub fn relaunch(cx: &mut App) -> Result<()> {
     use std::{
         os::unix::process::CommandExt,
@@ -294,6 +295,11 @@ pub fn relaunch(cx: &mut App) -> Result<()> {
         .context("could not schedule the restart")?;
     cx.quit();
     Ok(())
+}
+
+#[cfg(windows)]
+pub fn relaunch(_: &mut App) -> Result<()> {
+    anyhow::bail!("Restart Duskcode to apply the selected interface.")
 }
 
 impl Workspace {

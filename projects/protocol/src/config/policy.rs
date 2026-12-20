@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 /// The window taken for a model whose provider reports none, whose family the core does
 /// not know, and that has no size set under `/settings` > models.
-pub const UNKNOWN_WINDOW: u64 = 128_000;
+pub const UNKNOWN_WINDOW: u64 = 256_000;
 
 /// Ask is the default: commands that only read, or edit inside the project, run unasked.
 /// Sandbox runs commands without asking, confined to the working

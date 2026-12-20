@@ -111,7 +111,12 @@ pub fn fake(ws: &mut Workspace, value: &str, cx: &mut Context<Workspace>) {
             name: name.into(),
             detail: detail.into(),
             description: description.map(str::to_owned),
-            arguments: format!("{{\"path\": \"{detail}\"}}"),
+            arguments: if name == "run_command" {
+                serde_json::json!({"command": detail})
+            } else {
+                serde_json::json!({"path": detail})
+            }
+            .to_string(),
             output: "running 14 tests\ntest ttl::expires_after_deadline ... ok\n\
                      test ttl::keeps_live_entries ... ok\ntest result: ok. 14 passed; 0 failed"
                 .into(),

@@ -169,7 +169,9 @@ pub async fn run(
             }
         }
         known_sign_ins = now_sign_ins;
-        app.mode = status.mode.clone();
+        if app.thread_id.is_none() {
+            app.mode = status.mode.clone();
+        }
         if let Some(Panel::Settings(view)) = &mut app.panel {
             view.selected_model = status.model.clone();
             view.context_policy = status.context_policy;

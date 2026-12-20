@@ -77,6 +77,11 @@ impl Sizes {
         self.catalogues
             .write()
             .insert(provider.to_owned(), models.to_vec());
+        self.remember(provider, models);
+    }
+
+    /// A one-model refresh must not replace the full picker catalogue.
+    pub(super) fn remember(&self, provider: &str, models: &[Model]) {
         let mut changed = false;
         {
             let mut known = self.known.write();
@@ -84,11 +89,12 @@ impl Sizes {
                 if model.context_window.is_none() && model.max_output.is_none() {
                     continue;
                 }
-                let sized = Sized {
-                    window: model.context_window,
-                    output: model.max_output,
-                };
                 let name = format!("{provider}/{}", model.id);
+                let old = known.get(&name);
+                let sized = Sized {
+                    window: model.context_window.or_else(|| old.and_then(|s| s.window)),
+                    output: model.max_output.or_else(|| old.and_then(|s| s.output)),
+                };
                 if known.get(&name) != Some(&sized) {
                     known.insert(name, sized);
                     changed = true;

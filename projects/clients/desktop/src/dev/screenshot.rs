@@ -71,7 +71,7 @@
 //! - `fake=approval|approval-long|question`: put a request for approval (a long heredoc
 //!   command for `approval-long`), or a question, in the shown chat;
 //! - `fake=models`: the chatgpt provider with seven models and one in use, for the model
-//!   menu; `fake=sentpicture`: a user's message with a picture thumbnail under it;
+//!   menu; `fake=sentpicture`: a sent thumbnail; `fake=album`: mixed attachments and links;
 //!   `viewer=picture`: the same picture large over the window;
 //! - `picker=model|custom|mode|access|new|schedule` (`custom` the models with their `custom` section unfolded, `new` the models list of Settings > LLM, `schedule` the scheduled task's, after `modal=schedule`), `attach`, `menu=chat|path|delete|rename|run`:
 //!   open a menu or window of the chat;
@@ -898,6 +898,7 @@ fn act(
                 "plan" => ws.dock.plan_open = true,
                 "goal" => ws.dock.goal_open = true,
                 "panel" => ws.toggle_panel(cx),
+                "history" => ws.navigator_open = true,
                 "done" => ws.todo_done_open = true,
                 "finished" => {
                     ws.unfolded_modules.insert(crate::workspace::Right::Jobs);
@@ -1128,31 +1129,8 @@ fn act(
             };
             cx.notify();
         }
-        // A user's message with a picture thumbnail under it. The bytes are decoded here
-        // in place of the core, so a window with no real chat can show the card.
-        "fake" if value == "sentpicture" => {
-            use crate::pages::chat::messages::SentPicture;
-            use crate::pages::chat::transcript::{Item, Transcript};
-            let name = "diagram.png";
-            let image = std::sync::Arc::new(Image::from_bytes(ImageFormat::Png, demo_png()));
-            let thread_id = "shot".to_owned();
-            let mut chat = Transcript::default();
-            chat.push(
-                Item::User {
-                    text: format!(
-                        "Here is the layout {}",
-                        dusk_protocol::thread::source_tag(name)
-                    ),
-                    sequence: Some(1),
-                    answered: Vec::new(),
-                },
-                0,
-            );
-            ws.sent_pictures
-                .insert((thread_id.clone(), name.into()), SentPicture::Ready(image));
-            ws.chats.insert(thread_id.clone(), chat);
-            ws.shown = Some(thread_id);
-            ws.center = Center::Chat;
+        "fake" if matches!(value, "sentpicture" | "album") => {
+            super::chat::sources::pictures(ws, value == "album", demo_png());
             cx.notify();
         }
         // The same picture large over the window, as a click on the thumbnail opens it.

@@ -15,6 +15,8 @@
 //! - `platform`: what the window takes from the machine: the icon and notifications;
 //! - `dev`: tools for working on the window, behind their cargo features.
 
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 mod columns;
 mod core;
 #[cfg(feature = "screenshot")]
@@ -43,10 +45,23 @@ fn main() -> Result<()> {
     if dusk_core::app::run_overlay_if_asked() {
         return Ok(());
     }
+    #[cfg(windows)]
+    if std::env::args().nth(1).as_deref() == Some("--check-install") {
+        app::resource_root()?;
+        return Ok(());
+    }
     // The installer checks what it put in place with this.
     if std::env::args().nth(1).as_deref() == Some("--version") {
         println!("duskcode-gui {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
+    }
+    // Explorer supplies USERPROFILE rather than the HOME used by the core
+    // and Git. Set it before constructing the runtime or starting any threads.
+    #[cfg(windows)]
+    if std::env::var_os("HOME").is_none_or(|v| v.is_empty()) {
+        let home = std::env::home_dir().context("Windows user profile not found")?;
+        // SAFETY: Windows supports changing the environment at startup.
+        unsafe { std::env::set_var("HOME", home) };
     }
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()

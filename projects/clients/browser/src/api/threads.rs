@@ -140,6 +140,9 @@ pub async fn approve(thread_id: String, id: u64, decision: Decision) -> Res<bool
     ask!(thread(ThreadRequest::Approve { thread_id, id, decision }), Response::Waiting(w) => w)
 }
 
+pub async fn set_chat_mode(id: &str, name: String) -> Res<()> {
+    ask!(thread(ThreadRequest::SetMode{thread_id:id.to_owned(),name:Some(name)}), Response::Text(_) => ())
+}
 pub async fn set_approvals(thread_id: &str, policy: Option<ApprovalPolicy>) -> Res<()> {
     done(thread(ThreadRequest::SetApprovals {
         thread_id: thread_id.to_owned(),
@@ -188,6 +191,14 @@ pub async fn clear_agents(thread_id: &str, agents: Vec<String>) -> Res<()> {
 pub async fn seen(thread_id: &str) -> Res<()> {
     done(thread(ThreadRequest::Seen {
         thread_id: thread_id.to_owned(),
+    }))
+    .await
+}
+
+pub async fn delete_message(thread_id: String, message_id: String) -> Res<()> {
+    done(thread(ThreadRequest::DeleteMessage {
+        thread_id,
+        message_id,
     }))
     .await
 }

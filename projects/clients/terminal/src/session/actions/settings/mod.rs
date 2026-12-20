@@ -501,7 +501,11 @@ pub async fn restart_mcp(
 }
 
 pub async fn next_mode(client: &Client, app: &mut App) {
-    match client.settings().next_mode().await {
+    let result = match &app.thread_id {
+        Some(id) => client.threads().set_mode(id, None).await,
+        None => client.settings().next_mode().await,
+    };
+    match result {
         Ok(mode) => app.mode = mode,
         Err(error) => app.error(format!("cannot switch the mode: {error:#}")),
     }

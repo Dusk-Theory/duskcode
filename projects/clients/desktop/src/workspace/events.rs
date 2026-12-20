@@ -190,6 +190,21 @@ impl Workspace {
             Event::PluginNotice { plugin, text } => self.plugin_notice(&plugin, &text, cx),
             // The app shows the stop when the core's side of the connection ends.
             Event::CoreStopping { .. } => {}
+            Event::SettingsChanged => {
+                self.load_settings(cx);
+                self.reload_models(cx);
+            }
+            Event::MessageDeleted {
+                thread_id,
+                message_id,
+            } => {
+                if let Some(chat) = self.chats.get_mut(&thread_id) {
+                    self.suggestions.remove(&thread_id);
+                    chat.log.delete_message(&message_id);
+                    chat.arrived.clear();
+                }
+                self.reload_threads(cx);
+            }
             Event::ArchiveChanged { .. } => self.archive_changed(cx),
             // The Project Graph plugin shows a describe run; the window has no place for it.
             Event::GraphRun(_) => {}

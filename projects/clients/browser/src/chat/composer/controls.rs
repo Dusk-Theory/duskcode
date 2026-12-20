@@ -54,20 +54,35 @@ pub fn Access(id: Option<String>, chat: ChatSignal) -> impl IntoView {
 
 /// The mode, under the box on the left.
 #[component]
-pub fn Mode() -> impl IntoView {
+pub fn Mode(
+    id: Option<String>,
+    chat: ChatSignal,
+    options: RwSignal<Vec<dusk_protocol::config::ModeInfo>>,
+) -> impl IntoView {
     let app = state();
+    let started = id.is_some();
     let mode = move || {
+        if let Some(name) = if started {
+            chat.with(|c| c.log.mode.clone())
+        } else {
+            app.mode_next.get()
+        } {
+            return name;
+        }
         app.status
-            .with(|s| {
-                s.as_ref()
-                    .map(|s| format!("{} mode", s.mode.to_lowercase()))
-            })
-            .unwrap_or_default()
+            .with(|s| s.as_ref().map(|s| s.mode.clone()).unwrap_or_default())
     };
     view! {
-        <button class="under" title="Next mode" data-ui="composer.mode" on:click=move |_| run(api::next_mode(), |_| ())>
-            {mode}<Icon name=IconName::ChevronDown />
-        </button>
+    <select class="under mode-picker" aria-label="Conversation mode" data-ui="composer.mode"
+    on:change=move |ev|{let name=event_target_value(&ev);if let Some(id)=id.clone(){run(async move{api::set_chat_mode(&id,name).await},|()|());}else{app.mode_next.set(Some(name));}}>
+    {move || ["Direct","Delegation","Custom"].into_iter().filter_map(|group|{
+    let entries=options.get().into_iter().filter(|m|match m.name.as_str(){"MAIN"|"PLAN"=>group=="Direct","ORCHESTRATOR"|"TEAM"=>group=="Delegation",_=>group=="Custom"}).map(|m|{
+    let name=m.name.clone();
+    view!{<option value=m.name.clone() title=m.summary selected=move ||mode()==name>{format!("{} mode",m.name.to_lowercase())}</option>}
+    }).collect::<Vec<_>>();
+    (!entries.is_empty()).then(||view!{<optgroup label=group>{entries}</optgroup>})
+    }).collect::<Vec<_>>()}
+    </select>
     }
 }
 

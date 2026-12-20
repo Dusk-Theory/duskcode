@@ -87,6 +87,9 @@ pub struct Status {
     /// (`appearance.composer_glow`).
     #[serde(default = "crate::config::yes")]
     pub composer_glow: bool,
+    #[serde(default)]
+    pub sky: crate::theme::SkyMode,
+
     /// Whether the graphical clients show a web link's page title and description under
     /// the pointer, which the core fetches (`appearance.link_previews`).
     #[serde(default = "crate::config::yes")]
