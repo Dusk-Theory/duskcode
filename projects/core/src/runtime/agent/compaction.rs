@@ -117,6 +117,29 @@ fn sources_note(attached: &[crate::state::Source]) -> String {
     )
 }
 
+/// Keep the source numbers of corrections, not copies of potentially private text.
+/// These are history references, never instructions to repeat superseded work.
+fn user_cues(conversation: &Conversation, through: u64) -> Vec<(usize, u64)> {
+    conversation
+        .messages
+        .iter()
+        .rev()
+        .filter(|m| {
+            m.sequence <= through
+                && m.role == crate::state::MessageRole::User
+                && m.from_thread_id.is_none()
+                && m.from_job_id.is_none()
+        })
+        .take(32)
+        .enumerate()
+        .filter(|(_, m)| {
+            super::skill_nudge::correction(&m.content).is_some() || m.content.contains("[skill: ")
+        })
+        .take(5)
+        .map(|(index, m)| (index + 1, m.sequence))
+        .collect()
+}
+
 /// Whether the provider said the request was too large for the model.
 fn is_too_long(error: &anyhow::Error) -> bool {
     provider_error(error).is_some_and(|failure| failure.kind == ProviderErrorKind::TooLong)
@@ -136,7 +159,7 @@ impl Agent {
         let limit = self.input_limit();
         let config = self.config_now().await;
         let stub_results = config.limits().sends_stubs();
-        let conversation =
+        let mut conversation =
             match Conversation::load(&self.state, &self.thread_id, stub_results).await {
                 Ok(conversation) => conversation,
                 Err(error) => {
@@ -152,7 +175,14 @@ impl Agent {
             _ => limits.auto_compact_percent,
         };
         // Off, only `/compact` writes a summary; a full context ends the turn instead.
-        let full = limits.auto_compact && conversation.tokens(&specs) >= limit / 100 * percent;
+        let threshold = limit / 100 * percent;
+        let mut full = limits.auto_compact && conversation.tokens(&specs) >= threshold;
+        // A step may just have made a large result old enough to archive. Apply
+        // the normal cache-aware policy before spending a model call on a summary.
+        if working && full && limits.stub_results {
+            self.put_away_old_results(&mut conversation, &config).await;
+            full = conversation.tokens(&specs) >= threshold;
+        }
         if !working || !full || conversation.compactable_through().is_none() {
             return Ok(Some(Loaded {
                 stub_results,
@@ -200,6 +230,7 @@ impl Agent {
         inbox: &mut Inbox,
     ) -> Result<Result<Compaction, Stop>> {
         let limits = self.config.current().limits();
+        let revision = self.state.history_revision(&self.thread_id).await?;
         let mut prompt =
             self.instructions(&self.compact_prompt, "internal/COMPACT.md", instructions)?;
         prompt.push_str(&extra_sections(&limits));
@@ -225,12 +256,24 @@ impl Agent {
         // The summary takes the place of the stubs it covers, so it says what they were.
         if limits.sends_stubs() {
             let conversation = Conversation::load(&self.state, &self.thread_id, true).await?;
+            if limits.compact_tail && self.tools.history_enabled(self.config_now().await.as_ref()) {
+                let refs: Vec<_> = user_cues(&conversation, through)
+                    .into_iter()
+                    .map(|(_, n)| n.to_string())
+                    .collect();
+                if !refs.is_empty() {
+                    summary.push_str(&format!(
+                        "\n\nUser corrections or skill requests, newest first (historical, may be superseded): {}. Check wording via read_history {{\"from\": N, \"limit\": 1}}.",
+                        refs.join(", ")
+                    ));
+                }
+            }
             let index = self.stored_results_index(&conversation, through, &limits);
             summary.push_str(&index.await?);
         }
         let compaction = self
             .state
-            .add_compaction(&self.thread_id, through, &summary);
+            .commit_compaction(&self.thread_id, through, &summary, revision);
         let compaction = compaction.await?;
         // A memory rewritten since the thread started is no longer in view as the call
         // that wrote it, so the tools show it from here on.
@@ -326,30 +369,10 @@ impl Agent {
         let mut messages = conversation.chat_messages_through(through);
         // Point the summarizer back to user corrections without repeating their
         // text or including queued messages, tool output or agent reports.
-        let mut cues = Vec::new();
-        let mut distance = 0;
-        for m in conversation
-            .messages
-            .iter()
-            .rev()
-            .filter(|m| {
-                m.sequence <= through
-                    && m.role == crate::state::MessageRole::User
-                    && m.from_thread_id.is_none()
-                    && m.from_job_id.is_none()
-            })
-            .take(32)
-        {
-            distance += 1;
-            if super::skill_nudge::correction(&m.content).is_some()
-                || m.content.contains("[skill: ")
-            {
-                cues.push(distance.to_string());
-                if cues.len() == 5 {
-                    break;
-                }
-            }
-        }
+        let cues: Vec<_> = user_cues(&conversation, through)
+            .into_iter()
+            .map(|(distance, _)| distance.to_string())
+            .collect();
         let focus = if cues.is_empty() || !self.config.current().limits().compact_tail {
             String::new()
         } else {

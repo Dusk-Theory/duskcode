@@ -85,6 +85,35 @@ fn decode(row: SqliteRow) -> Result<(String, ShapedResult)> {
     Ok((row.try_get("message_id")?, shaped))
 }
 
+impl State {
+    /// Compare only recent results that are still sent in full. Equality covers the
+    /// entire output, including any notes. Never chain a reference through another.
+    pub async fn repeated_command(&self, id: &str) -> Result<Option<i64>> {
+        sqlx::query_scalar(
+            "SELECT old.sequence FROM messages AS current
+             JOIN tool_executions AS c ON c.result_message_id = current.message_id
+             JOIN messages AS old ON old.thread_id = current.thread_id
+                 AND old.sequence BETWEEN current.sequence - 32 AND current.sequence - 1
+             JOIN tool_executions AS e ON e.result_message_id = old.message_id
+             WHERE current.message_id = ? AND c.tool_name = 'run_command'
+               AND c.outcome = 'succeeded' AND c.exit_code = 0
+               AND e.turn_id = c.turn_id AND e.tool_name = c.tool_name
+               AND e.arguments_json = c.arguments_json AND e.outcome = c.outcome
+               AND e.exit_code = c.exit_code AND old.content_tokens = current.content_tokens
+               AND old.sequence > COALESCE((SELECT through_sequence FROM compactions
+                   WHERE thread_id = current.thread_id ORDER BY compaction_id DESC LIMIT 1), 0)
+               AND NOT EXISTS (SELECT 1 FROM result_stubs WHERE message_id = old.message_id)
+               AND NOT EXISTS (SELECT 1 FROM shaped_results WHERE message_id = old.message_id)
+               AND old.content = current.content
+             ORDER BY old.sequence DESC LIMIT 1",
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .context("compare recent command output")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

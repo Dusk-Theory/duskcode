@@ -92,7 +92,7 @@ impl State {
     ) -> Result<Option<LastPrompt>> {
         let row = sqlx::query(
             "SELECT prompt_tokens, through_sequence FROM model_usage
-             WHERE thread_id = ? AND purpose = 'answer' AND compaction_id IS ?
+             WHERE thread_id = ? AND purpose = 'answer' AND context_valid = 1 AND compaction_id IS ?
              ORDER BY created_at DESC, rowid DESC LIMIT 1",
         )
         .bind(thread_id)

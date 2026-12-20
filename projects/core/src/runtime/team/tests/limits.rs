@@ -304,6 +304,7 @@ async fn a_mode_switch_for_another_chat_does_not_pause_the_team() {
 
     // The user writes to this chat in MAIN mode: its team gives out nothing new.
     free_a_slot().await;
+    rig.state().set_chat_mode(&rig.lead, "MAIN").await.unwrap();
     rig.input.send("plain work now").await.unwrap();
     until("the chat's second turn ended", || async {
         rig.turns(&rig.lead).await == (2, false)
@@ -313,9 +314,7 @@ async fn a_mode_switch_for_another_chat_does_not_pause_the_team() {
     assert!(rig.try_run().await.is_err());
     assert_eq!(rig.ended().await, None);
 
-    config
-        .update(|config| config.set_mode("TEAM".into()))
-        .unwrap();
+    rig.state().set_chat_mode(&rig.lead, "TEAM").await.unwrap();
     rig.input.send("lead again").await.unwrap();
     until("the chat's third turn ended", || async {
         rig.turns(&rig.lead).await == (3, false)

@@ -255,6 +255,7 @@ impl Workspace {
         self.shown = None;
         self.team_page.picked = None;
         self.temporary_next = false;
+        self.mode_next = None;
         self.access_next = None;
         self.center = Center::Chat;
         self.context = None;

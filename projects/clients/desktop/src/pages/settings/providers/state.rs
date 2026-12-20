@@ -38,6 +38,8 @@ pub struct State {
     /// What the last check of each saved provider found, by name.
     pub(super) checks: HashMap<String, Check>,
     /// The provider whose key is being entered anew.
+    pub(super) proxy: Option<(String, Entity<gpui_kit::component::input::TextareaState>)>,
+    pub(super) proxy_busy: bool,
     pub(super) reconnecting: Option<String>,
     pub(super) reconnect_key: Entity<InputState>,
     /// The sign-in page of the attempt under way, to copy into another browser.
@@ -89,6 +91,8 @@ impl State {
         )
         .detach();
         Self {
+            proxy: None,
+            proxy_busy: false,
             kind: None,
             name,
             url,
@@ -116,9 +120,12 @@ impl State {
 
     /// Whether a box of the connect form has the keyboard.
     pub fn typing(&self, window: &Window, cx: &App) -> bool {
-        [&self.name, &self.url, &self.key]
-            .iter()
-            .any(|field| field.focus_handle(cx).is_focused(window))
+        self.proxy
+            .as_ref()
+            .is_some_and(|(_, field)| field.focus_handle(cx).is_focused(window))
+            || [&self.name, &self.url, &self.key]
+                .iter()
+                .any(|field| field.focus_handle(cx).is_focused(window))
     }
 
     /// Leaves the provider the form connected, so the form shows the kinds again.

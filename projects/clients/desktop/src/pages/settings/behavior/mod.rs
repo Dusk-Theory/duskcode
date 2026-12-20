@@ -51,7 +51,7 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                             Button::new("settings-mode")
                                 .fit(Height::Form)
                                 .outline()
-                                .label(ws.status.mode.to_lowercase())
+                                .label(crate::pages::chat::mode_menu::title(&ws.status.mode))
                                 .dropdown_caret(true)
                                 .tooltip("Pick a mode")
                                 .on_press(
@@ -197,6 +197,38 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
         },
         SettingsPage::WebAccess => {
             let mut web = vec![web_line(ws, cx), web_global_line(ws, cx)];
+            web.push(
+                super::line(
+                    "Edit shared settings",
+                    "Allow the browser to change this core’s settings for this session",
+                    cx,
+                )
+                .child(
+                    Switch::new("web-writable")
+                        .checked(ws.web_writable)
+                        .on_click(
+                            cx.listener(|ws, on: &bool, _, cx| {
+                                ws.web_control(Some(*on), false, cx)
+                            }),
+                        ),
+                ),
+            );
+            web.push(
+                super::line(
+                    "Web changes",
+                    "Undo the last saved web edit in this session. Later desktop edits stay.",
+                    cx,
+                )
+                .child(
+                    Button::new("undo-web")
+                        .fit(Height::Form)
+                        .label("Undo web change")
+                        .on_press(
+                            "settings.undo_web",
+                            cx.listener(|ws, _, _, cx| ws.web_control(None, true, cx)),
+                        ),
+                ),
+            );
             web.extend(web_address(ws, cx));
             body.child(list(web, cx))
         }
@@ -743,9 +775,27 @@ impl Workspace {
     }
 
     pub fn next_mode(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.shown.clone() else {
+            if let Some(list) = self
+                .settings
+                .as_ref()
+                .map(|settings| &settings.modes)
+                .filter(|m| !m.is_empty())
+            {
+                let i = list
+                    .iter()
+                    .position(|m| m.name == self.chat_mode())
+                    .map_or(0, |i| (i + 1) % list.len());
+                self.mode_next = Some(list[i].name.clone());
+                cx.notify();
+            } else {
+                self.load_settings(cx);
+            }
+            return;
+        };
         self.core.call(
             cx,
-            |client| async move { client.settings().next_mode().await },
+            move |client| async move { client.threads().set_mode(&id, None).await },
             |ws, result, cx| {
                 if let Err(error) = result {
                     ws.fail(error, cx);
@@ -864,5 +914,26 @@ impl Workspace {
             return;
         }
         self.choose_model(name, cx);
+    }
+}
+
+impl Workspace {
+    pub fn web_control(&mut self, writable: Option<bool>, undo: bool, cx: &mut Context<Self>) {
+        self.core.call(
+            cx,
+            move |client| async move { client.settings().web_control(writable, undo).await },
+            move |ws, result, cx| {
+                match result {
+                    Ok(n) => {
+                        ws.web_writable = n != 0;
+                        if undo {
+                            ws.toast("Undid the last web change".to_owned(), cx);
+                        }
+                    }
+                    Err(e) => ws.fail(e, cx),
+                }
+                cx.notify()
+            },
+        );
     }
 }

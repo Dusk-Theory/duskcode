@@ -24,7 +24,8 @@ use crate::{
 use dusk_protocol::config::{SettingRow, TimeFormat, bounds::MAX_IDLE_SCREEN_MINUTES};
 
 pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -> Div {
-    let prefs = theme::prefs(cx).clone();
+    let mut prefs = theme::prefs(cx).clone();
+    (prefs.sky, prefs.sky_style) = crate::columns::topbar::sky::chosen(ws, cx);
     // A list in two columns: every theme's name beside a strip of its colors, the one
     // worn marked. A click wears it at once and keeps it in the core's config, which every
     // client follows.
@@ -125,14 +126,25 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                     div().child(
                         gpui_kit::component::switch::Switch::new("appearance-sky")
                             .checked(prefs.sky)
-                            .on_click(cx.listener(|_, on: &bool, _, cx| {
+                            .on_click(cx.listener(|ws, on: &bool, _, cx| {
                                 crate::ui::reported::report("settings.sky", cx);
-                                let on = *on;
-                                theme::change(cx, move |prefs| prefs.sky = on);
+                                let value = if !*on {
+                                    "off"
+                                } else if crate::columns::topbar::sky::chosen(ws, cx).1
+                                    == theme::SkyStyle::Minimalist
+                                {
+                                    "minimalist"
+                                } else {
+                                    "enchanted"
+                                };
+                                ws.set_config("appearance.sky", value.to_owned(), cx);
                             })),
                     ),
                     cx,
                 ))
+                .when(prefs.sky, |section| {
+                    section.child(sky_styles(prefs.sky_style, cx))
+                })
                 .child(type_size(
                     ws,
                     SettingRow::Mist,
@@ -338,6 +350,65 @@ fn interface_row(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 ),
         )
         .child(crate::interface::picker::button(ws, cx))
+}
+
+fn sky_styles(current: theme::SkyStyle, cx: &mut Context<Workspace>) -> Div {
+    use theme::SkyStyle;
+    let (accent, border, base) = (cx.theme().primary, cx.theme().border, cx.theme().background);
+    let mut row = div().grid().grid_cols(2).gap_2().pb_2();
+    for (style, name) in [
+        (SkyStyle::Minimalist, "Minimalist"),
+        (SkyStyle::Enchanted, "Enchanted"),
+    ] {
+        let selected = current == style;
+        row = row.child(
+            div()
+                .id(name)
+                .min_w_0()
+                .cursor_pointer()
+                .rounded(px(crate::ui::radius::M))
+                .border_1()
+                .border_color(if selected { accent } else { border })
+                .overflow_hidden()
+                .hover(move |d| d.border_color(accent))
+                .child(
+                    div()
+                        .relative()
+                        .bg(base)
+                        .h(px(46.))
+                        .overflow_hidden()
+                        .child(crate::columns::topbar::sky::preview(style, cx)),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .px_3()
+                        .py_2()
+                        .small()
+                        .child(div().min_w_0().truncate().child(name))
+                        .when(selected, |d| {
+                            d.child(widgets::icon(IconName::Check, accent))
+                        }),
+                )
+                .on_press(
+                    "settings.sky_style",
+                    cx.listener(move |ws, _, _, cx| {
+                        ws.set_config(
+                            "appearance.sky",
+                            if style == theme::SkyStyle::Minimalist {
+                                "minimalist".into()
+                            } else {
+                                "enchanted".into()
+                            },
+                            cx,
+                        );
+                    }),
+                ),
+        );
+    }
+    row
 }
 
 fn theme_row(

@@ -3,7 +3,7 @@
 use std::{collections::BTreeMap, time::Duration};
 
 use anyhow::{Result, bail, ensure};
-use reqwest::{Client, StatusCode, Url, header::ACCEPT};
+use reqwest::{StatusCode, Url, header::ACCEPT};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -28,7 +28,7 @@ use super::{
 const MAX_CATALOGUE_BYTES: usize = 4 * 1024 * 1024;
 const CATALOGUE_TIMEOUT: Duration = Duration::from_secs(30);
 pub struct OpenAiCompatible {
-    client: Client,
+    client: http::Pool,
     models_url: Url,
     completions_url: Url,
     auth: Auth,
@@ -55,8 +55,13 @@ struct ModelEntry {
 /// Where servers put a model's window, the input limit first: LiteLLM, OpenRouter,
 /// Together and Moonshot (`context_length`), Groq (`context_window`), Mistral and LM
 /// Studio's own API (`max_context_length`), vLLM (`max_model_len`). OpenAI omits it.
-const WINDOW_FIELDS: [&str; 5] = [
+const WINDOW_FIELDS: [&str; 10] = [
     "max_input_tokens",
+    "maxInputTokens",
+    "inputTokenLimit",
+    "contextLength",
+    "contextWindow",
+    "maxContextLength",
     "context_length",
     "context_window",
     "max_context_length",
@@ -73,9 +78,19 @@ impl ModelEntry {
     }
 
     fn tokens(&self, name: &str) -> Option<u64> {
-        let value = self.fields.get(name)?;
+        let value = self.fields.get(name).or_else(|| {
+            ["top_provider", "limits", "model_info", "architecture"]
+                .iter()
+                .find_map(|key| self.fields.get(*key)?.get(name))
+        })?;
         let tokens = match value {
-            Value::String(text) => text.trim().parse().ok(),
+            Value::String(text) => {
+                let text = text.trim();
+                match text.strip_suffix(['k', 'K']) {
+                    Some(k) => k.trim().parse::<u64>().ok()?.checked_mul(1000),
+                    None => text.parse().ok(),
+                }
+            }
             // Some send `131072.0`.
             value => value.as_u64().or_else(|| {
                 value
@@ -91,7 +106,7 @@ impl ModelEntry {
 impl OpenAiCompatible {
     pub fn new(config: &ProviderConfig, auth: Auth) -> Result<Self> {
         let base_url = http::base_url(&config.base_url, config.allow_http)?;
-        let client = http::client()?;
+        let client = http::Pool::new(config)?;
         Ok(Self {
             client,
             models_url: http::endpoint(&base_url, &["models"])?,
@@ -110,6 +125,7 @@ impl OpenAiCompatible {
             .send(
                 || {
                     self.client
+                        .next()
                         .get(self.models_url.clone())
                         .header(ACCEPT, "application/json")
                         .timeout(CATALOGUE_TIMEOUT)
@@ -153,6 +169,7 @@ impl OpenAiCompatible {
             .send(
                 || {
                     self.client
+                        .next()
                         .post(self.completions_url.clone())
                         .header(ACCEPT, http::EVENT_STREAM)
                         .json(&request)
@@ -270,7 +287,7 @@ mod tests {
             {"id":"both","max_input_tokens":272000,"context_length":400000},
             {"id":"text","context_length":"200000"},
             {"id":"float","context_length":131072.0},
-            {"id":"nothing","context_length":null}
+            {"id":"nested","top_provider":{"context_length":8192}},{"id":"camel","contextLength":"256K"},{"id":"nothing","context_length":null}
         ]}"#,
         )
         .unwrap();
@@ -290,6 +307,8 @@ mod tests {
                 ("both", Some(272_000)),
                 ("text", Some(200_000)),
                 ("float", Some(131_072)),
+                ("nested", Some(8192)),
+                ("camel", Some(256_000)),
                 ("nothing", None),
             ]
         );

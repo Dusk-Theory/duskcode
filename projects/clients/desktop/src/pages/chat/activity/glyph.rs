@@ -132,24 +132,28 @@ const SHAPES: [[f32; 3]; 5] = [
     [0.94, 0.11, 0.11],
 ];
 /// The share of each shape's time it stands before easing into the next.
-const HOLD: f32 = 0.42;
+const HOLD: f32 = 0.24;
 
 /// Where the spark is at `phase`: its shape and how far it has turned. It turns a sixth
 /// between shapes, which six rays hide once it stands, so the loop has no seam.
 fn spark_at(phase: f32) -> ([f32; 3], f32) {
     let through = phase.clamp(0., 1.) * SHAPES.len() as f32;
     let index = (through as usize).min(SHAPES.len() - 1);
-    let moved = ease_in_out((through - index as f32 - HOLD) / (1. - HOLD));
+    let t = ((through - index as f32 - HOLD) / (1. - HOLD)).clamp(0., 1.);
+    let moved = t * t * t * (t * (6. * t - 15.) + 10.);
     let (from, to) = (SHAPES[index], SHAPES[(index + 1) % SHAPES.len()]);
     let shape = std::array::from_fn(|part| from[part] + (to[part] - from[part]) * moved);
-    (shape, (index as f32 + moved) * TAU / 6.)
+    (
+        shape,
+        (index as f32 + 0.54 * moved + 0.46 * (through - index as f32)) * TAU / 6.,
+    )
 }
 
 /// Thinking: six rays that ease from shape to shape.
 pub fn spark(color: Hsla) -> impl IntoElement {
     drawn(
         SIZE,
-        Duration::from_millis(2600),
+        Duration::from_millis(3200),
         move |origin, phase, window| {
             let ([reach, middle, tip], turned) = spark_at(phase);
             let half = MIDDLE - 1.;

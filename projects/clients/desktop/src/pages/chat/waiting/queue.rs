@@ -154,7 +154,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
 /// What a queued message carries beside its text, as its row says it.
 fn attached(draft: Option<&Draft>) -> Option<String> {
     let draft = draft?;
-    let count = draft.attachments.len() + draft.pastes.len();
+    let count = draft.attachments.len() + draft.pastes.len() + draft.quotes.len();
     match count {
         0 => None,
         1 => Some("+1 attached".into()),

@@ -56,7 +56,10 @@ pub fn SettingsPage(page: Page) -> impl IntoView {
     let app = state();
     let panel = RwSignal::new(None::<Settings>);
     let reload = move || run(api::settings_panel(), move |p| panel.set(Some(p)));
-    reload();
+    Effect::new(move |_| {
+        app.settings_revision.track();
+        reload()
+    });
     provide_context(marks::Marks {
         panel,
         reload: Callback::new(move |()| reload()),

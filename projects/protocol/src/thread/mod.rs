@@ -14,6 +14,7 @@
 
 mod block;
 mod context;
+pub mod display;
 mod event;
 mod file_link;
 mod link;

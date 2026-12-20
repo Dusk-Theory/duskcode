@@ -3,7 +3,7 @@
 //! are and the tools of that place.
 
 pub mod history;
-mod sky;
+pub(crate) mod sky;
 
 use crate::ui::Reported;
 use gpui_kit::{
@@ -32,17 +32,15 @@ const NAV_MIN: f32 = 156.;
 pub fn render(
     ws: &Workspace,
     nav_width: Pixels,
-    window: &Window,
+    window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Div {
+    let sky = sky::state(ws, cx);
+    let field = sky::field(sky, window, cx);
     let theme = cx.theme();
     let (border, muted) = (theme.border, theme.muted_foreground);
     let chat = ws.center == Center::Chat && ws.shown.is_some();
     let menu_x = window.viewport_size().width - px(220.);
-    let sky = sky::state(ws, cx);
-    let star = matches!(sky, Some(sky::Sky::Idle))
-        .then(|| sky::star(ws, cx))
-        .flatten();
     let status = match sky {
         Some(sky::Sky::Waiting) => Some(("Needs input", theme.warning)),
         Some(sky::Sky::Working(_)) => Some(("Working", theme.primary)),
@@ -58,7 +56,9 @@ pub fn render(
         .flex_row()
         .items_center()
         .relative()
-        .when_some(sky, |bar, state| bar.bg(sky::glow(state)))
+        .when_some(field.as_ref().filter(|_| theme.is_dark()), |bar, f| {
+            bar.bg(sky::glow(f.value, f.t))
+        })
         .child(nav(ws, nav_width, border, cx))
         .child(
             div()
@@ -72,7 +72,6 @@ pub fn render(
                 .pl_4()
                 .pr_3()
                 .child(title(ws, muted, cx))
-                .children(star)
                 .child(
                     div()
                         .flex_1()
@@ -80,7 +79,9 @@ pub fn render(
                         .h_full()
                         .relative()
                         .overflow_hidden()
-                        .children(sky.map(|state| sky::stars(state, cx))),
+                        .when_some(field, |slot, f| {
+                            slot.opacity(f.t).child(sky::stars(ws, f.value, window, cx))
+                        }),
                 )
                 .when_some(status, |bar, (label, color)| {
                     bar.child(

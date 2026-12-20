@@ -1,12 +1,12 @@
 //! A compact index of the user's sent messages, beside the composer.
 
-use crate::ui::Reported;
 use crate::ui::elevation::{Elevation, Level};
 use crate::ui::press::Press;
+use crate::ui::{Reported, motion};
 use std::cell::Cell;
 
 use gpui_kit::{
-    component::{ActiveTheme, Colorize, tooltip::Tooltip},
+    component::{ActiveTheme, Colorize, IconName},
     prelude::FluentBuilder,
     *,
 };
@@ -20,7 +20,7 @@ use crate::{
 };
 
 const TRIGGER_SIZE: f32 = super::super::composer::SIDE_MARK;
-const ROW: f32 = 32.;
+const ROW: f32 = 36.;
 const GAP: f32 = 2.;
 
 pub fn render(
@@ -29,6 +29,14 @@ pub fn render(
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Stateful<Div> {
+    let open = ws.navigator_open;
+    let visible = motion::linger(
+        "navigator-list",
+        open.then_some(()),
+        (motion::OPEN_WINDOW, motion::CLOSE_WINDOW),
+        window,
+        cx,
+    );
     let theme = cx.theme();
     let (foreground, mut panel, raised, accent) = (
         theme.foreground,
@@ -39,15 +47,14 @@ pub fn render(
     let muted = foreground.mix_oklab(theme.muted_foreground, 0.16);
     let selected = theme.list_active;
     panel.a = 1.0;
-    let open = ws.navigator_open;
     let trigger = window
         .use_keyed_state("navigator-trigger-focus", cx, |_, cx| cx.focus_handle())
         .read(cx)
         .clone();
-    let catalog = open.then(|| {
+    let catalog = visible.map(|transition| {
         let viewport = window.viewport_size();
-        let width = px((viewport.width.as_f32() - 24.).clamp(160., 344.));
-        let available = (viewport.height.as_f32() - 170.).clamp(ROW, 308.);
+        let width = px((viewport.width.as_f32() - 24.).clamp(160., 384.));
+        let available = (viewport.height.as_f32() - 190.).clamp(ROW, 350.);
         let visible_rows = ((available + GAP) / (ROW + GAP)).floor();
         let list_height = px(visible_rows * (ROW + GAP) - GAP);
         let top = ws.list.logical_scroll_top().item_ix;
@@ -117,7 +124,7 @@ pub fn render(
                             .min_w(px(28.))
                             .meta()
                             .text_color(if active { accent } else { muted })
-                            .child((number + 1).to_string()),
+                            .child(format!("{:02}", number + 1)),
                     )
                     .child(
                         div()
@@ -126,6 +133,7 @@ pub fn render(
                             .truncate()
                             .small()
                             .text_color(foreground)
+                            .when(active, |line| line.font_weight(FontWeight::SEMIBOLD))
                             .child(preview),
                     )
                     .on_press(
@@ -157,12 +165,6 @@ pub fn render(
             .elevation(Level::Floating, cx)
             .bg(panel)
             .occlude()
-            .on_hover(cx.listener(|ws, hovered: &bool, _, cx| {
-                if !*hovered {
-                    ws.navigator_open = false;
-                    cx.notify();
-                }
-            }))
             .on_mouse_down_out(cx.listener(|ws, _, _, cx| {
                 ws.navigator_open = false;
                 cx.notify();
@@ -174,19 +176,45 @@ pub fn render(
                     .gap_2()
                     .px_2()
                     .py_1()
-                    .child(div().group_name().flex_1().child("Message history"))
+                    .child(list_icon(accent))
+                    .child(
+                        div()
+                            .flex_1()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("Message history"),
+                    )
                     .child(div().meta().text_color(muted).child(format!(
                         "{} of {}",
                         current + 1,
                         sent.len()
-                    ))),
+                    )))
+                    .child(
+                        div()
+                            .id("close-history")
+                            .size(px(24.))
+                            .rounded_full()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .hover(move |d| d.bg(raised))
+                            .child(widgets::icon(IconName::Close, muted))
+                            .on_press(
+                                "chat.close_history",
+                                cx.listener(|ws, _, _, cx| {
+                                    ws.navigator_open = false;
+                                    cx.notify();
+                                }),
+                            ),
+                    ),
             )
+            .child(div().h(px(1.)).mx_2().bg(muted.opacity(0.16)))
             .child(lines);
         div().absolute().left_0().bottom_0().child(widgets::on_top(
             anchored()
                 .anchor(Anchor::BottomLeft)
                 .snap_to_window_with_margin(Edges::all(px(12.)))
-                .child(widgets::appear("navigator-list", body)),
+                .child(transition.dress(body, motion::RISE_WINDOW)),
         ))
     });
     div()
@@ -209,7 +237,6 @@ pub fn render(
                 .when(open, |button| button.bg(selected))
                 .hover(move |button| button.bg(raised))
                 .press(raised, cx)
-                .tooltip(|window, cx| Tooltip::new("Message history").build(window, cx))
                 .on_hover(cx.listener(|ws, hovered: &bool, _, cx| {
                     if *hovered {
                         ws.navigator_open = true;

@@ -109,6 +109,12 @@ pub fn Workspace(children: Children) -> impl IntoView {
             request_animation_frame(|| focus("subagent-close"));
         }
     });
+    let working = Memo::new(move |_| match app.view.get() {
+        View::Chat(Some(id)) => app
+            .chat(&id)
+            .is_some_and(|chat| chat.with(|c| c.working || c.agents_working || c.compacting)),
+        _ => false,
+    });
     let title = move || match app.view.get() {
         View::Chat(Some(id)) => app
             .chat(&id)
@@ -191,7 +197,10 @@ pub fn Workspace(children: Children) -> impl IntoView {
     };
     view! {
         <div class="app" class:has-inspector=has_inspector on:keydown=keyboard>
-            <header class="workspace-header" inert=move || drawer.get().is_some()>
+            <header class="workspace-header"
+                class:working=move || working.get() && app.status.with(|s| s.as_ref().is_none_or(|s| s.sky != dusk_protocol::theme::SkyMode::Off))
+                class:minimalist=move || app.status.with(|s| s.as_ref().is_some_and(|s| s.sky == dusk_protocol::theme::SkyMode::Minimalist))
+                inert=move || drawer.get().is_some()>
                 <button id="navigation-toggle" class="icon navigation-toggle" aria-label="Open navigation"
                     aria-controls="workspace-navigation"
                     aria-expanded=move || if navigation_open() { "true" } else { "false" }

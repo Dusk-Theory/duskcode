@@ -35,7 +35,14 @@ pub async fn apply(
     ask: SettingsAsk,
 ) {
     match ask {
-        SettingsAsk::Mode(name) => match client.settings().mode(&name).await {
+        SettingsAsk::Mode(name) => match match &app.thread_id {
+            Some(id) => client
+                .threads()
+                .set_mode(id, Some(name.clone()))
+                .await
+                .map(|_| ()),
+            None => client.settings().mode(&name).await,
+        } {
             Ok(()) => {
                 app.mode = name.clone();
                 app.flash = Some(format!("Mode: {}", name.to_lowercase()));

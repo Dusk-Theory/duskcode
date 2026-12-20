@@ -140,6 +140,17 @@ pub fn temp_folders() -> Vec<PathBuf> {
 }
 
 /// `sh -c command`, as the agent's commands run without a plugin that wraps them.
+#[cfg(windows)]
+pub fn shell(command: &str) -> Result<Command> {
+    let program = super::windows::git_shell().ok_or_else(|| {
+        anyhow::anyhow!("Install Git for Windows and restart Duskcode to run shell commands.")
+    })?;
+    let mut plain = Command::new(program);
+    plain.arg("-c").arg(command);
+    Ok(plain)
+}
+
+#[cfg(not(windows))]
 pub fn shell(command: &str) -> Command {
     let mut plain = Command::new("sh");
     plain.arg("-c").arg(command);

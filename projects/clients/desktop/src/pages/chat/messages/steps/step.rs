@@ -144,7 +144,6 @@ pub fn step(
 ) -> Div {
     let theme = cx.theme();
     let muted = step_muted(cx);
-    let surface = theme.muted;
     let open = ws.unfolded.contains(&(shown.to_owned(), index | STEP));
     // The icon says what the step is; its color, how it stands.
     let icon = step_icon(&tool.name);
@@ -288,61 +287,7 @@ pub fn step(
     line = line.children(super::file_diff::rows(ws, shown, &tool.call_id, cx));
     line = line.children(super::skill_change::rows(ws, shown, &tool.call_id, cx));
     if open {
-        // The look of the plain monospace cells: `meta` size in the mono font.
-        let mono_meta = gpui::TextStyleRefinement {
-            font_family: Some(mono.clone().into()),
-            font_size: Some(rems(0.78).into()),
-            ..Default::default()
-        };
-        // Output still coming may end in a key not yet whole.
-        let growing = tool.state == ToolState::Running;
-        let block = |title: &'static str, text: &str| {
-            let group = SharedString::from(format!("step-{title}-{shown}-{index}"));
-            let body = SharedString::from(format!("step-body-{title}-{shown}-{index}"));
-            let (drawn, eye) = keys::plain(&body, text, growing, cx);
-            div()
-                .group(group.clone())
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_1()
-                        .child(div().meta().text_color(muted).child(title))
-                        .children(eye)
-                        // The copy button copies the real text; a selection, what is drawn.
-                        .child(widgets::copy(
-                            SharedString::from(format!("step-copy-{title}-{shown}-{index}")),
-                            &group,
-                            text,
-                            cx,
-                        )),
-                )
-                .child(
-                    div()
-                        .p_2()
-                        .rounded(px(crate::ui::radius::S))
-                        .bg(surface)
-                        .child(
-                            // Selectable so part of the command or output can be copied, not
-                            // only the whole through the button. The raw text is shown as is:
-                            // JSON and output, never markdown.
-                            crate::ui::plain_text(body, drawn).text_style(mono_meta.clone()),
-                        ),
-                )
-        };
-        let mut details = div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .pl_4()
-            .pt_1()
-            .child(block("Arguments", &tool.arguments));
-        if !tool.output.is_empty() {
-            details = details.child(block("Answer", &tool.output));
-        }
+        let details = super::details::render(shown, index, tool, mono, cx);
         line = line.child(widgets::unfold(
             SharedString::from(format!("unfold-step-{shown}-{index}")),
             details,

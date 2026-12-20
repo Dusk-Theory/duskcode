@@ -326,3 +326,15 @@ mod tests {
         }
     }
 }
+
+/// Existing local desktop preferences apply until a shared style is selected.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkyMode {
+    #[default]
+    Local,
+    Off,
+    Minimalist,
+    Enchanted,
+}

@@ -92,7 +92,8 @@ fn send(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
         .on_press("composer.stop", cx.listener(|ws, _, _, cx| ws.cancel(cx)));
     let typed = !ws.composer.read(cx).value().trim().is_empty()
         || !ws.attachments.is_empty()
-        || !ws.pastes.is_empty();
+        || !ws.pastes.is_empty()
+        || !ws.quotes.is_empty();
     if !typed {
         return stop.danger().into_any_element();
     }

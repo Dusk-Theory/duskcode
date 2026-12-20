@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 use anyhow::{Result, anyhow, bail, ensure};
 use reqwest::{
-    Client, RequestBuilder, StatusCode, Url,
+    RequestBuilder, StatusCode, Url,
     header::{ACCEPT, HeaderName, HeaderValue},
 };
 use serde::Deserialize;
@@ -31,7 +31,7 @@ const MAX_CATALOGUE_PAGES: usize = 10;
 const CATALOGUE_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub struct Anthropic {
-    client: Client,
+    client: http::Pool,
     models_url: Url,
     messages_url: Url,
     api_key: Option<HeaderValue>,
@@ -57,7 +57,7 @@ impl Anthropic {
     pub fn new(config: &ProviderConfig) -> Result<Self> {
         let base_url = http::base_url(&config.base_url, config.allow_http)?;
         let api_key = http::sensitive_header(&config.api_key.0, "")?;
-        let client = http::client()?;
+        let client = http::Pool::new(config)?;
         Ok(Self {
             client,
             models_url: http::endpoint(&base_url, &["models"])?,
@@ -92,7 +92,7 @@ impl Anthropic {
 
     async fn catalogue_page(&self, url: Url) -> Result<Vec<u8>> {
         let response = self
-            .with_headers(self.client.get(url))
+            .with_headers(self.client.next().get(url))
             .header(ACCEPT, "application/json")
             .timeout(CATALOGUE_TIMEOUT)
             .send()
@@ -117,7 +117,7 @@ impl Anthropic {
             .any(|message| matches!(message, ChatMessage::UserWithPictures { .. }));
         let body = MessagesRequest::new(request);
         let response = self
-            .with_headers(self.client.post(self.messages_url.clone()))
+            .with_headers(self.client.next().post(self.messages_url.clone()))
             .header(ACCEPT, http::EVENT_STREAM)
             .json(&body)
             .send()

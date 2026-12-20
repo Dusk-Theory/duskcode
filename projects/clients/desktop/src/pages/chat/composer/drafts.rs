@@ -12,17 +12,34 @@ pub struct Draft {
     pub text: String,
     pub attachments: Vec<PathBuf>,
     pub pastes: Vec<String>,
+    pub quotes: Vec<String>,
 }
 
 impl Draft {
     pub fn is_empty(&self) -> bool {
-        self.text.is_empty() && self.attachments.is_empty() && self.pastes.is_empty()
+        self.text.is_empty()
+            && self.attachments.is_empty()
+            && self.pastes.is_empty()
+            && self.quotes.is_empty()
     }
 
     /// The message as it goes to the core: the text, each long paste wrapped, then the
     /// attached files as their paths, which the core keeps among the chat's sources.
     pub fn flat(&self) -> String {
         let mut text = self.text.trim().to_owned();
+        // Quote only at send time. Commands and skill expansion see typed text alone.
+        for excerpt in &self.quotes {
+            if !text.is_empty() {
+                text.push_str("\n\n");
+            }
+            for (i, line) in excerpt.lines().enumerate() {
+                if i > 0 {
+                    text.push('\n');
+                }
+                text.push_str("> ");
+                text.push_str(line);
+            }
+        }
         for pasted in &self.pastes {
             if !text.is_empty() {
                 text.push('\n');
@@ -65,6 +82,7 @@ pub enum Change {
     Replace(String),
     Append(String),
     Attach(Vec<PathBuf>),
+    Quote(String),
     Restore(Draft),
 }
 
@@ -85,6 +103,7 @@ impl Draft {
                     before => format!("{before} {text}"),
                 };
             }
+            Change::Quote(text) => self.quotes.push(text),
             Change::Attach(paths) => self.attachments.extend(paths),
             Change::Restore(mut draft) => {
                 if !self.text.is_empty() {
@@ -95,6 +114,7 @@ impl Draft {
                 }
                 draft.attachments.append(&mut self.attachments);
                 draft.pastes.append(&mut self.pastes);
+                draft.quotes.append(&mut self.quotes);
                 *self = draft;
             }
         }
@@ -213,6 +233,46 @@ impl Drafts {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quotes_follow_the_draft_through_queue_edits_and_retries() {
+        let mut d = Draft::default();
+        d.apply(Change::Quote("one\n\n/two".into()));
+        assert!(!d.is_empty());
+        assert_eq!(d.row(), "");
+        assert_eq!(d.flat(), "> one\n> \n> /two");
+        let mut next = Draft::default();
+        next.apply(Change::Quote("  три".into()));
+        next.apply(Change::Restore(d.with_row("Explain")));
+        assert_eq!(next.flat(), "Explain\n\n> one\n> \n> /two\n\n>   три");
+    }
+
+    #[test]
+    fn side_quote_does_not_replace_the_original_chats_attachments() {
+        let mut drafts = Drafts::default();
+        drafts.switch(Some("original"), Draft::default);
+        let mut original = text("Compare");
+        original.apply(Change::Quote("first".into()));
+        original.apply(Change::Quote("second".into()));
+        drafts.edit(
+            &mut original,
+            Edit {
+                thread_id: Some("side".into()),
+                generation: drafts.generation(),
+                change: Change::Quote("third".into()),
+            },
+        );
+        let side = drafts.switch(Some("side"), || original).unwrap();
+        assert_eq!(side.flat(), "> third");
+        let mut original = drafts.switch(Some("original"), || side).unwrap();
+        assert_eq!(original.flat(), "Compare\n\n> first\n\n> second");
+        original.quotes.remove(0);
+        assert_eq!(original.flat(), "Compare\n\n> second");
+        assert_eq!(
+            drafts.switch(Some("side"), || original).unwrap().flat(),
+            "> third"
+        );
+    }
 
     fn text(text: &str) -> Draft {
         Draft {
@@ -366,6 +426,7 @@ mod tests {
             text: "failed message".into(),
             attachments: vec!["/tmp/file".into()],
             pastes: vec!["large paste".into()],
+            quotes: vec![],
         }));
         assert_eq!(draft.text, "failed message\n\nnew words");
         assert_eq!(draft.attachments.len(), 1);
@@ -379,6 +440,7 @@ mod tests {
             text: "what is this\ntell me".into(),
             attachments: vec![picture.into()],
             pastes: Vec::new(),
+            quotes: vec![],
         };
         let row = draft.row();
         assert_eq!(row, "what is thistell me");

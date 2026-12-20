@@ -53,8 +53,9 @@ pub fn mode(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) ->
             Button::new("mode")
                 .ghost()
                 .small()
-                .label(format!("{} mode", ws.status.mode.to_lowercase()))
-                .tooltip("Pick a mode; Tab walks them")
+                .label(super::mode_menu::title(ws.chat_mode()))
+                .dropdown_caret(true)
+                .tooltip("Switch mode with Shift+Tab in an empty composer")
                 .on_press(
                     "composer.mode",
                     cx.listener(|ws, _, _, cx| {

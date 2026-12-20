@@ -205,6 +205,12 @@ impl ToolRegistry {
         Ok(())
     }
 
+    pub(crate) fn history_enabled(&self, config: &Config) -> bool {
+        self.tools
+            .get("read_history")
+            .is_some_and(|tool| self.enabled(tool.as_ref(), config))
+    }
+
     fn enabled(&self, tool: &dyn Tool, config: &Config) -> bool {
         if tool.root_only() && !self.root || !self.platform.provides(tool.needs()) {
             return false;

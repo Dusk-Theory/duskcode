@@ -19,7 +19,11 @@ const THUMB: f32 = 64.;
 /// What goes with the message, in a row above the text that scrolls sideways: pictures as
 /// thumbnails, other files and long pastes as chips, each with a button that drops it.
 pub fn strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Div>> {
-    if ws.attachments.is_empty() && ws.pastes.is_empty() && !ws.copying_files() {
+    if ws.attachments.is_empty()
+        && ws.pastes.is_empty()
+        && ws.quotes.is_empty()
+        && !ws.copying_files()
+    {
         return None;
     }
     let theme = cx.theme();
@@ -33,6 +37,77 @@ pub fn strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Div
         .px_3()
         .pt_3()
         .overflow_x_scroll();
+    let accent = theme.primary;
+    let hover = theme.muted;
+    for (index, text) in ws.quotes.iter().enumerate() {
+        let preview = text
+            .chars()
+            .take(100)
+            .collect::<String>()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let open = div()
+            .id(("quote-attachment", index))
+            .cursor_pointer()
+            .flex()
+            .items_center()
+            .gap_2()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .pl_3()
+            .child(div().text_size(px(26.)).text_color(accent).child("“"))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .min_w_0()
+                    .flex_1()
+                    .gap_1()
+                    .child(div().meta().text_color(muted).child("Quote"))
+                    .child(div().small().truncate().child(preview)),
+            )
+            .on_press(
+                "composer.preview_quote",
+                cx.listener(move |ws, _, window, cx| {
+                    if let Some(text) = ws.quotes.get(index) {
+                        ws.modal = Some(crate::modal::Modal::Quote(text.clone().into()));
+                        ws.modal_focus.focus(window, cx);
+                        cx.notify();
+                    }
+                }),
+            );
+        let remove = Button::new(("remove-quote", index))
+            .ghost()
+            .small()
+            .icon(IconName::Close)
+            .tooltip("Remove quote")
+            .on_press(
+                "composer.remove_quote",
+                cx.listener(move |ws, _, _, cx| {
+                    if index < ws.quotes.len() {
+                        ws.quotes.remove(index);
+                    }
+                    cx.notify();
+                }),
+            );
+        row = row.child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .w(px(224.))
+                .h(px(THUMB))
+                .rounded(px(crate::ui::radius::L))
+                .border_1()
+                .border_color(border)
+                .bg(raised)
+                .hover(move |d| d.bg(hover))
+                .child(open)
+                .child(remove),
+        );
+    }
     for (index, path) in ws.attachments.iter().enumerate() {
         let name = path
             .file_name()

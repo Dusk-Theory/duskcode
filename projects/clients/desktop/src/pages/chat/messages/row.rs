@@ -2,7 +2,7 @@
 //! notice, the working row; and going back to a sent message.
 
 use crate::ui::Reported;
-use dusk_protocol::thread::{Part, split};
+use dusk_protocol::thread::display::sent;
 use gpui_kit::{
     component::{
         ActiveTheme, Disableable, IconName, Sizable,
@@ -20,7 +20,7 @@ use super::{
     cost::spend_label,
     error_row::error_row,
     picture::picture,
-    sent_picture::{is_picture_name, picture_names, sent_pictures},
+    sent_picture::{load_sent_pictures, sent_files, sent_pictures},
 };
 
 use crate::{
@@ -32,15 +32,6 @@ use crate::{
 impl Workspace {
     pub fn transcript_row(&mut self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
         let shown = self.shown.clone().unwrap_or_default();
-        // A user's pictures are asked of the core before the chat is borrowed to draw.
-        if let Some(Row::Item(at)) = self.rows.get(ix).copied()
-            && let Some(Item::User { text, .. }) =
-                self.chats.get(&shown).and_then(|chat| chat.items.get(at))
-            && text.contains("<source>")
-        {
-            let names = picture_names(&split(text));
-            self.load_sent_pictures(&shown, names, cx);
-        }
         let arriving = self.arriving(&shown, ix);
         let drawn = match self.folding_row(ix, cx) {
             Some(drawn) => Some(drawn),
@@ -123,6 +114,18 @@ impl Workspace {
                         answered,
                     } => {
                         let group = SharedString::from(format!("user-row-{key}"));
+                        let message = sent(text);
+                        load_sent_pictures(
+                            &self.core,
+                            &mut self.sent_pictures,
+                            &shown,
+                            &message.pictures,
+                            cx,
+                        );
+                        let attached = !message.files.is_empty()
+                            || !message.pictures.is_empty()
+                            || !message.sounds.is_empty();
+                        let shown_text = message.words;
                         // The message says when it was sent, before its tools.
                         let format = self.status.time_format;
                         let sent = chat
@@ -151,21 +154,30 @@ impl Workspace {
                         // The copy rule (`keys`): the whole message copies its real text,
                         // keys and all; a selection copies a hidden key as its dots.
                         let original = std::rc::Rc::<str>::from(text.as_str());
-                        let copied = original.clone();
+                        let copied = if attached {
+                            std::rc::Rc::<str>::from(shown_text.as_ref())
+                        } else {
+                            original.clone()
+                        };
                         let copy_id = SharedString::from(format!("copy-{key}"));
-                        tools = tools.child(
-                            Button::new(copy_id.clone())
-                                .ghost()
-                                .small()
-                                .icon(clipboard::icon(&copy_id, cx))
-                                .tooltip("Copy the message")
-                                .on_press("chat.copy_message", move |_, _, cx| {
-                                    clipboard::copy(&copy_id, copied.to_string(), cx)
-                                }),
-                        );
+                        tools = tools.when(!copied.is_empty(), |tools| {
+                            tools.child(
+                                Button::new(copy_id.clone())
+                                    .ghost()
+                                    .small()
+                                    .icon(clipboard::icon(&copy_id, cx))
+                                    .tooltip("Copy the message")
+                                    .on_press("chat.copy_message", move |_, _, cx| {
+                                        clipboard::copy(&copy_id, copied.to_string(), cx)
+                                    }),
+                            )
+                        });
                         tools =
                             tools.children(crate::pages::chat::pins::button(self, &shown, at, cx));
                         tools = tools
+                            .children(crate::pages::chat::pins::delete_button(
+                                self, &shown, at, cx,
+                            ))
                             .children(crate::pages::chat::pins::fork_button(self, &shown, at, cx));
                         // The core refuses to go back inside a turn, so the button waits.
                         if let (Some(sequence), false) = (*sequence, chat.working) {
@@ -196,26 +208,27 @@ impl Workspace {
                         let bubble =
                             crate::ui::theme::sent_fill(theme.background, accent, theme.is_dark());
                         let rim = bubble.blend(accent.opacity(0.20));
-                        let plain = [Part::Text(text)];
-                        let tagged;
-                        let parts = if text.contains('<') {
-                            tagged = split(text);
-                            tagged.as_slice()
-                        } else {
-                            &plain
-                        };
-                        let shown_text = user_text(parts);
                         let wide = wraps_late(&shown_text)
                             || wraps(&shown_text, bubble_room(self.reading_width), cx);
                         let row = div()
                             .id(group.clone())
                             .group(group)
                             .max_w_full()
-                            .when(wide, |row| row.w_full())
+                            .when(wide || attached, |row| row.w_full())
                             .flex()
                             .flex_col()
                             .items_end()
                             .gap_1()
+                            .children(sent_pictures(self, &shown, &key, &message.pictures, cx))
+                            .children(sent_files(&key, &message.files, cx))
+                            .children(message.sounds.iter().enumerate().map(|(n, (id, path))| {
+                                crate::pages::chat::audio::card(
+                                    self,
+                                    &format!("{key}-sound-{n}"),
+                                    &crate::pages::chat::transcript::Clip::sent(id, path),
+                                    cx,
+                                )
+                            }))
                             .when(!answered.is_empty(), |row| {
                                 row.child(super::answered(&key, answered, cx))
                             })
@@ -235,7 +248,7 @@ impl Workspace {
                                                 crate::ui::smooth::Shape::Message
                                                     .surface(bubble, rim),
                                             )
-                                            // Selectable like the answers; pastes and files show as labels.
+                                            // Only the authored text belongs in the bubble.
                                             .child(self.texts.message(
                                                 SharedString::from(format!("user-{key}")),
                                                 at,
@@ -245,16 +258,6 @@ impl Workspace {
                                     )
                                 },
                             )
-                            .children(sent_pictures(self, &shown, &key, picture_names(parts), cx))
-                            // Sounds the user sent play under the words.
-                            .children(sent_sounds(parts).iter().enumerate().map(|(n, clip)| {
-                                crate::pages::chat::audio::card(
-                                    self,
-                                    &format!("{key}-sound-{n}"),
-                                    clip,
-                                    cx,
-                                )
-                            }))
                             .child(tools);
                         // A definite width up to `SENT_WIDTH`: the bubble is capped by the
                         // lane as well, so on a narrow column it wraps instead of spilling
@@ -367,6 +370,9 @@ impl Workspace {
                                         ),
                                 )
                                 .children(crate::pages::chat::pins::button(self, &shown, at, cx))
+                                .children(crate::pages::chat::pins::delete_button(
+                                    self, &shown, at, cx,
+                                ))
                                 .children(crate::pages::chat::pins::fork_button(
                                     self, &shown, at, cx,
                                 ))
@@ -537,39 +543,6 @@ fn wraps_late(text: &str) -> bool {
     })
 }
 
-/// A sent message as the user wrote it, each paste and kept file as a short label.
-fn user_text<'a>(parts: &[Part<'a>]) -> std::borrow::Cow<'a, str> {
-    if let [Part::Text(plain)] = parts {
-        return std::borrow::Cow::Borrowed(plain);
-    }
-    parts
-        .iter()
-        .map(|part| match part {
-            Part::Text(text) => (*text).to_owned(),
-            Part::Pasted(pasted) => {
-                format!("`[{}]`", crate::pages::chat::composer::paste_label(pasted))
-            }
-            // A picture shows as its thumbnail, under the words.
-            Part::Source(name) if is_picture_name(name) => String::new(),
-            Part::Source(name) => format!("`[{name}]`"),
-            // A sound shows as its card, under the words.
-            Part::Sound { .. } => String::new(),
-        })
-        .collect::<String>()
-        .into()
-}
-
-/// The sounds a sent message came with, as cards to play.
-fn sent_sounds(parts: &[Part<'_>]) -> Vec<crate::pages::chat::transcript::Clip> {
-    parts
-        .iter()
-        .filter_map(|part| match part {
-            Part::Sound { id, path } => Some(crate::pages::chat::transcript::Clip::sent(id, path)),
-            _ => None,
-        })
-        .collect()
-}
-
 /// A message as one short line for a list: attachments by name, and an answer to the
 /// agent's question as the answer alone.
 pub fn label(text: &str) -> String {
@@ -665,15 +638,12 @@ impl Workspace {
 
 #[cfg(test)]
 mod tests {
-    use super::{exceeds_width, user_text, wraps_late};
+    use super::{exceeds_width, sent, wraps_late};
 
     #[test]
     fn plain_messages_borrow_their_text_and_stop_at_the_first_wrap() {
         let text = "абвгд".repeat(2000);
-        assert!(matches!(
-            user_text(&super::split(&text)),
-            std::borrow::Cow::Borrowed(_)
-        ));
+        assert!(matches!(sent(&text).words, std::borrow::Cow::Borrowed(_)));
         let mut calls = 0;
         assert!(exceeds_width(&text, 30., |_| {
             calls += 1;
@@ -685,12 +655,13 @@ mod tests {
 
     #[test]
     fn attachments_do_not_leak_into_the_message_text() {
-        let parts = super::split(
+        let parts = sent(
             "Look <source>a.JPG</source><source>notes.md</source><sound>123 sound.wav</sound>",
         );
-        assert_eq!(super::picture_names(&parts), ["a.JPG"]);
-        assert_eq!(super::sent_sounds(&parts).len(), 1);
-        assert_eq!(user_text(&parts), "Look `[notes.md]`");
+        assert_eq!(parts.pictures, ["a.JPG"]);
+        assert_eq!(parts.sounds.len(), 1);
+        assert_eq!(parts.files, ["notes.md"]);
+        assert_eq!(parts.words, "Look");
     }
 
     #[test]

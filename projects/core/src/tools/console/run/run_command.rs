@@ -151,8 +151,10 @@ impl RunCommand {
         tokio::fs::write(&marker, "")
             .await
             .context("cannot prepare the command")?;
+        // Git Bash's pwd -W returns a drive path that Windows can open.
+        let pwd = if cfg!(windows) { "pwd -W" } else { "pwd -P" };
         let script = format!(
-            "trap '[ -f \"$DUSK_CWD_FILE\" ] && pwd -P >| \"$DUSK_CWD_FILE\" 2>/dev/null' EXIT\n{command}"
+            "trap '[ -f \"$DUSK_CWD_FILE\" ] && {pwd} >| \"$DUSK_CWD_FILE\" 2>/dev/null' EXIT\n{command}"
         );
         // The user may send this command to the background while it runs.
         let call_id = context
@@ -509,7 +511,10 @@ pub(super) fn shell_command(
 ) -> Result<Command> {
     let mut shell = match confinement {
         Some(confined) => confined.shell(command)?,
+        #[cfg(not(windows))]
         None => platform::shell(command),
+        #[cfg(windows)]
+        None => platform::shell(command)?,
     };
     if let Some(path) = platform::login_path::get() {
         shell.env("PATH", path);
@@ -519,8 +524,11 @@ pub(super) fn shell_command(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .process_group(0)
         .kill_on_drop(true);
+    #[cfg(unix)]
+    shell.process_group(0);
+    #[cfg(windows)]
+    shell.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     Ok(shell)
 }
 

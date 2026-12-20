@@ -102,7 +102,11 @@ pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .flex()
                 .flex_col()
                 .items_center()
-                .children(crate::ui::theme::prefs(cx).sky.then(|| dusk(cx)))
+                .children(
+                    crate::columns::topbar::sky::chosen(ws, cx)
+                        .0
+                        .then(|| dusk(cx)),
+                )
                 .child(greeting),
         )
         .child(

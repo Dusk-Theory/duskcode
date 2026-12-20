@@ -39,7 +39,6 @@ impl Agent {
         if !conversation.has_queued() {
             return Ok(None);
         }
-        self.take_up_mode(&conversation).await;
         let config = self.config_now().await;
         // Before the size check: what it drops may be what lets the turn fit. Only over a
         // context loaded with its stubs, so no result gets a second one.

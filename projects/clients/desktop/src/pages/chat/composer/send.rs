@@ -21,10 +21,12 @@ impl Workspace {
         let written = self.composer.read(cx).value().to_string();
         let attachments = std::mem::take(&mut self.attachments);
         let pastes = std::mem::take(&mut self.pastes);
+        let quotes = std::mem::take(&mut self.quotes);
         self.write_composer(text, window, cx);
         self.send(window, cx);
         self.attachments = attachments;
         self.pastes = pastes;
+        self.quotes = quotes;
         self.write_composer(&written, window, cx);
     }
 
@@ -43,6 +45,7 @@ impl Workspace {
             text: expanded,
             attachments: std::mem::take(&mut self.attachments),
             pastes: std::mem::take(&mut self.pastes),
+            quotes: std::mem::take(&mut self.quotes),
         };
         let mut text = draft.flat();
         if text.is_empty() {
@@ -81,6 +84,8 @@ impl Workspace {
         );
         self.write_composer("", window, cx);
         let temporary = std::mem::take(&mut self.temporary_next);
+        let mode = self.mode_next.take();
+        let initial_mode = mode.clone();
         let access = std::mem::take(&mut self.access_next);
         let origin = shown.clone();
         let generation = self.drafts.generation();
@@ -106,11 +111,15 @@ impl Workspace {
             cx,
             move |client| async move {
                 let threads = client.threads();
-                match dir {
+                let id = match dir {
                     Some(dir) if temporary => threads.start_temporary(dir, access).await,
                     Some(dir) => threads.start_with(dir, access).await,
                     None => anyhow::bail!("no project"),
+                }?;
+                if let Some(name) = initial_mode {
+                    threads.set_mode(&id, Some(name)).await?;
                 }
+                Ok(id)
             },
             move |ws, result, cx| {
                 ws.drafts.finish(generation);
@@ -120,6 +129,9 @@ impl Workspace {
                         // turn it starts is seen from its first event.
                         let current = ws.drafts.started(&thread_id, generation);
                         let mut chat = Transcript::default();
+                        if mode.is_some() {
+                            chat.log.mode = mode;
+                        }
                         chat.access = access;
                         ws.chats.insert(thread_id.clone(), chat);
                         if current
@@ -135,6 +147,7 @@ impl Workspace {
                     Err(error) => {
                         ws.edit_draft_at(None, generation, super::Change::Restore(draft), cx);
                         if ws.shown.is_none() && ws.access_next.is_none() {
+                            ws.mode_next = mode;
                             ws.access_next = access;
                         }
                         ws.fail(error, cx);

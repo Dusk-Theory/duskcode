@@ -93,7 +93,8 @@ pub(super) async fn ask_json_at(
     ask: Ask,
     what: &str,
 ) -> Result<Value> {
-    let client = http::client()?;
+    let pool = http::Pool::new(settings)?;
+    let client = pool.next();
     let key = &settings.api_key.0;
     let request = match ask {
         Ask::Get => {

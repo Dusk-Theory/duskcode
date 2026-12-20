@@ -14,8 +14,8 @@ pub async fn switch(switch: Switch, on: bool) -> Res<()> {
     set(SettingsRequest::Switch { switch, on }).await
 }
 
-pub async fn next_mode() -> Res<String> {
-    ask!(settings(SettingsRequest::NextMode), Response::Text(t) => t)
+pub async fn proxy(name: String, lines: Option<String>) -> Res<String> {
+    ask!(settings(SettingsRequest::ProviderProxy{name,lines:lines.map(Secret)}), Response::Text(t) => t)
 }
 
 /// A change that answers with what was saved, or only that it was.

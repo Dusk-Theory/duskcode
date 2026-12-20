@@ -9,11 +9,13 @@ use dusk_protocol::project::RepositoryStatus;
 fn thread_of(event: &Event) -> Option<&str> {
     match event {
         Event::Thread { thread_id, .. }
+        | Event::MessageDeleted { thread_id, .. }
         | Event::Ended { thread_id }
         | Event::ArchiveChanged {
             thread_id: Some(thread_id),
         } => Some(thread_id),
         Event::Terminal { .. }
+        | Event::SettingsChanged
         | Event::TerminalClosed { .. }
         | Event::TerminalOpened { .. }
         | Event::PluginView { .. }

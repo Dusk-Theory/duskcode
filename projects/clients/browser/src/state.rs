@@ -60,6 +60,7 @@ pub struct AppState {
     pub temporary_next: RwSignal<bool>,
     /// The access mode picked for the chat about to start; none keeps the default. It
     /// goes to the core with the first message and is dropped for each new chat.
+    pub mode_next: RwSignal<Option<String>>,
     pub access_next: RwSignal<Option<ApprovalPolicy>>,
     /// The plan asked back from the chat's menu while Main mode hides it; a mode switch
     /// clears it.
@@ -84,6 +85,7 @@ pub struct AppState {
     /// for new chats. None for the draft chat or the settings opened on their own.
     pub model_chat: RwSignal<Option<String>>,
     /// What is typed in the settings search; kept while a hit opens another page.
+    pub settings_revision: RwSignal<u64>,
     pub settings_query: RwSignal<String>,
     /// The settings row a search hit opened; it outlives the page, which is drawn anew.
     pub settings_focus: RwSignal<Option<dusk_protocol::config::SettingRow>>,
@@ -131,6 +133,7 @@ impl AppState {
             draft_generation: RwSignal::new(0),
             project: RwSignal::new(None),
             temporary_next: RwSignal::new(false),
+            mode_next: RwSignal::new(None),
             access_next: RwSignal::new(None),
             plan_reopened: RwSignal::new(false),
             drafts: StoredValue::new(HashMap::new()),
@@ -144,6 +147,7 @@ impl AppState {
             inspector_tab: RwSignal::new(crate::chat::inspector::Tab::Tasks),
             inspector_asked: RwSignal::new(0),
             model_chat: RwSignal::new(None),
+            settings_revision: RwSignal::new(0),
             settings_query: RwSignal::new(String::new()),
             workshop_query: RwSignal::new(None),
             settings_focus: RwSignal::new(None),
@@ -386,6 +390,11 @@ impl AppState {
             // The project page reads the repository when it opens.
             | Event::GitChanged { .. } => {}
             // Something went into the archive or out of it, here or in another client.
+            Event::MessageDeleted{thread_id,message_id}=>{
+ if let Some(chat)=self.chat(&thread_id){chat.update(|data|{data.log.delete_message(&message_id);data.suggestion.clear();});}
+ self.refresh();
+ }
+ Event::SettingsChanged=>self.settings_revision.update(|v|*v=v.wrapping_add(1)),
             Event::ArchiveChanged { .. } => self.refresh(),
             Event::RepositoryStatus { project_id, status } => {
                 self.repository.set(Some((project_id, *status)))
@@ -454,6 +463,7 @@ impl AppState {
         self.project.set(project);
         self.advance_draft();
         self.temporary_next.set(false);
+        self.mode_next.set(None);
         self.access_next.set(None);
         self.show(View::Chat(None));
     }
@@ -496,7 +506,8 @@ impl AppState {
     /// here was closed or deleted, and its draft goes with it.
     pub fn keep_draft(self, chat: Option<String>, draft: crate::chat::Draft) {
         let open = chat.as_deref().is_none_or(|id| self.chat(id).is_some());
-        if !open || (draft.text.is_empty() && draft.pictures.is_empty()) {
+        if !open || (draft.text.is_empty() && draft.pictures.is_empty() && draft.quotes.is_empty())
+        {
             return draft.pictures.iter().for_each(|picture| picture.forget());
         }
         self.drafts.update_value(|drafts| {
@@ -595,16 +606,21 @@ impl AppState {
             None => self.workspace_dir(),
         };
         let temporary = self.temporary_next.get_untracked();
+        let mode = self.mode_next.get_untracked();
         let access = self.access_next.get_untracked();
         if thread_id.is_none() {
             self.advance_draft();
             self.temporary_next.set(false);
+            self.mode_next.set(None);
             self.access_next.set(None);
         }
         spawn_local(async move {
             let thread_id = match thread_id {
                 Some(id) => id,
-                None => match self.start_thread(cwd, temporary, access, navigation).await {
+                None => match self
+                    .start_thread(cwd, temporary, access, mode, navigation)
+                    .await
+                {
                     Ok(id) => id,
                     Err(error) => return self.fail(error),
                 },
@@ -641,16 +657,21 @@ impl AppState {
         cwd: String,
         temporary: bool,
         access: Option<ApprovalPolicy>,
+        mode: Option<String>,
         navigation: u64,
     ) -> Result<String, String> {
         let thread_id = match temporary {
             true => api::new_temporary_thread(cwd, access).await?,
             false => api::new_thread(cwd, access).await?,
         };
-        let data = ChatData {
+        if let Some(name) = mode.clone() {
+            api::set_chat_mode(&thread_id, name).await?;
+        }
+        let mut data = ChatData {
             access,
             ..ChatData::default()
         };
+        data.log.mode = mode;
         self.chats.update(|chats| {
             chats.insert(thread_id.clone(), RwSignal::new(data));
         });

@@ -279,8 +279,7 @@ impl SettingRow {
                  more than it costs the provider's cache"
             }
             Self::ShapeOutput => {
-                "Passing tests, progress and repeats are left out of cargo, pytest, npm and git \
-                 output"
+                "Trim build and test noise and link identical large command results. Full output stays in history."
             }
             Self::CompactEarly => {
                 "Past 60% full, the summary is written in the pause, not in the middle of a turn"
@@ -470,6 +469,7 @@ impl SettingRow {
             Self::EditDiffs => "appearance.edit_diffs",
             Self::AnswerTime => "appearance.answer_time",
             Self::MessageTime => "appearance.message_time",
+            Self::Sky => "appearance.sky",
             Self::ComposerGlow => "appearance.composer_glow",
             Self::LinkPreviews => "appearance.link_previews",
             Self::TimeFormat => "appearance.time_format",
@@ -487,7 +487,6 @@ impl SettingRow {
             | Self::ModelByName
             | Self::ServeChats
             | Self::OtherDevices
-            | Self::Sky
             | Self::Mist
             | Self::Fireflies
             | Self::ReduceMotion

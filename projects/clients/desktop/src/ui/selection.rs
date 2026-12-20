@@ -19,6 +19,7 @@ pub struct PlainText {
     id: ElementId,
     text: SharedString,
     style: Option<TextStyleRefinement>,
+    spans: Vec<(std::ops::Range<usize>, HighlightStyle)>,
 }
 
 /// Plain text under `id`, selectable as an answer's text is.
@@ -27,10 +28,16 @@ pub fn plain_text(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Pl
         id: id.into(),
         text: text.into(),
         style: None,
+        spans: Vec::new(),
     }
 }
 
 impl PlainText {
+    pub fn highlights(mut self, spans: Vec<(std::ops::Range<usize>, HighlightStyle)>) -> Self {
+        self.spans = spans;
+        self
+    }
+
     /// The style the text is laid out and drawn with.
     pub fn text_style(mut self, style: TextStyleRefinement) -> Self {
         self.style = Some(style);
@@ -66,6 +73,11 @@ impl RenderOnce for PlainText {
         });
         let body =
             SelectableText::with_handle(self.id, followed.read(cx).handle.clone(), self.text);
+        let body = if self.spans.is_empty() {
+            body
+        } else {
+            body.highlights(self.spans)
+        };
         div().cursor_text().child(match self.style {
             Some(style) => body.text_style(style),
             None => body,

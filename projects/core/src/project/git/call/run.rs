@@ -56,8 +56,11 @@ pub fn command(program: &str, dir: &Path) -> Command {
         .stderr(Stdio::piped())
         // Out of the terminal's foreground group: a program that still reads the tty is
         // stopped instead of taking the user's keys, and the time limit ends it.
-        .process_group(0)
         .kill_on_drop(true);
+    #[cfg(unix)]
+    command.process_group(0);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     command
 }
 

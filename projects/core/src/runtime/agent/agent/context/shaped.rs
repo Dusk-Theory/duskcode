@@ -27,6 +27,31 @@ impl Agent {
     ) {
         let note = left_out_note(stored.sequence, shaped.left_out, &shaped.what);
         let text = format!("{}{notes}\n{note}", shaped.text);
+        self.save_shorter(stored, text).await;
+    }
+
+    /// The provider still gets a result for each call. If the original is later
+    /// compacted away, this result has its own permanent history address.
+    pub(in crate::runtime::agent::agent) async fn fold_repeat(&self, stored: &Message) {
+        if stored.content_tokens < 512 || !stored.artifacts.is_empty() {
+            return;
+        }
+        let previous = match self.state.repeated_command(&stored.message_id).await {
+            Ok(Some(n)) => n,
+            Ok(None) => return,
+            Err(error) => {
+                warn!("Could not compare command output: {error:#}");
+                return;
+            }
+        };
+        let text = format!(
+            "[Exit 0. Output identical to result {previous} of the same command. Full output: read_history {{\"result\": {}}}.]",
+            stored.sequence
+        );
+        self.save_shorter(stored, text).await;
+    }
+
+    async fn save_shorter(&self, stored: &Message, text: String) {
         if saved_tokens(stored.content_tokens, &text) < MIN_SAVED_TOKENS {
             return;
         }

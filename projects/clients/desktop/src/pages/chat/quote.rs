@@ -33,17 +33,6 @@ fn velocity(y: f32, height: f32) -> f32 {
     860. * (edge(height - y) - edge(y))
 }
 
-fn quote(text: &str) -> String {
-    let mut result = String::new();
-    for line in text.trim().lines() {
-        result.push_str("> ");
-        result.push_str(line);
-        result.push('\n');
-    }
-    result.push('\n');
-    result
-}
-
 // Keep tracking when the pointer leaves the list and crosses the composer,
 // whose hitbox would otherwise swallow the move during a selection.
 pub fn track(cx: &Context<Workspace>) -> impl IntoElement + use<> {
@@ -155,21 +144,10 @@ impl Workspace {
             return;
         }
         TextSelection::clear(window, cx);
-        let excerpt = quote(&text);
         self.composer
             .update(cx, |input, cx| input.focus(window, cx));
         if !side {
-            let current = self.composer.read(cx).value();
-            let separator = if current.trim().is_empty() {
-                ""
-            } else {
-                "\n\n"
-            };
-            self.write_composer(
-                &format!("{}{separator}{excerpt}", current.trim_end()),
-                window,
-                cx,
-            );
+            self.quotes.push(text);
             cx.notify();
             return;
         }
@@ -189,11 +167,7 @@ impl Workspace {
             move |ws, result, cx| match result {
                 Ok(id) => {
                     ws.chats.entry(id.clone()).or_default();
-                    ws.edit_draft(
-                        Some(id.clone()),
-                        super::composer::Change::Append(excerpt),
-                        cx,
-                    );
+                    ws.edit_draft(Some(id.clone()), super::composer::Change::Quote(text), cx);
                     if ws.shown.as_ref() == Some(&parent)
                         && ws.center == Center::Chat
                         && ws.history.navigation() == navigation
@@ -345,6 +319,5 @@ mod tests {
         assert_eq!(super::velocity(150., 300.), 0.);
         assert!(super::velocity(290., 300.) > super::velocity(270., 300.));
         assert_eq!(super::velocity(-50., 300.), -super::velocity(350., 300.));
-        assert_eq!(super::quote("one\n\n/two"), "> one\n> \n> /two\n\n");
     }
 }

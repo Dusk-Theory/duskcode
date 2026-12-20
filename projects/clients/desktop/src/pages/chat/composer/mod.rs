@@ -104,6 +104,7 @@ pub fn show_draft(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Work
         text: ws.composer.read(cx).value().to_string(),
         attachments: std::mem::take(&mut ws.attachments),
         pastes: std::mem::take(&mut ws.pastes),
+        quotes: std::mem::take(&mut ws.quotes),
     };
     let edited = !ws.fill_composer.is_empty();
     for edit in std::mem::take(&mut ws.fill_composer) {
@@ -116,6 +117,7 @@ pub fn show_draft(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Work
     let draft = switched.unwrap_or(current);
     ws.attachments = draft.attachments;
     ws.pastes = draft.pastes;
+    ws.quotes = draft.quotes;
     if switched_chat {
         // Another chat's draft: Cmd+Z must not bring back the text of the chat just left.
         ws.composer.update(cx, |composer, cx| {
@@ -300,7 +302,6 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                                 })
                                 .on_hover(cx.listener(|ws, hovered: &bool, _, cx| {
                                     ws.dock.box_hovered = *hovered;
-                                    ws.dock.tab_seen |= *hovered;
                                     cx.notify();
                                 }))
                                 .children(band)
@@ -379,6 +380,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 && ws.composer.read(cx).value().is_empty()
                 && ws.attachments.is_empty()
                 && ws.pastes.is_empty()
+                && ws.quotes.is_empty()
             {
                 // Over the empty box, Up takes the newest waiting message back to edit;
                 // a box with text keeps its own Up.

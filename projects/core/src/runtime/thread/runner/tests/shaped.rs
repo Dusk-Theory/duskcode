@@ -262,3 +262,98 @@ async fn a_failed_test_run_is_followed_by_the_command_for_its_failures() {
     run_command(&state, "rerun_off", off, tool).await;
     assert_eq!(stored_result(&state).await.content, CARGO_TEST);
 }
+
+struct RepeatCommand(std::sync::atomic::AtomicUsize);
+
+impl Tool for RepeatCommand {
+    fn name(&self) -> &'static str {
+        "run_command"
+    }
+    fn description(&self, _: &ToolContext) -> String {
+        "Test command".into()
+    }
+    fn parameters(&self) -> Value {
+        json!({"type":"object"})
+    }
+    fn call<'a>(&'a self, _: Value, _: ToolContext) -> BoxFuture<'a, String> {
+        unreachable!()
+    }
+    fn call_result<'a>(&'a self, _: Value, _: ToolContext) -> BoxFuture<'a, ToolResult> {
+        let n = self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Box::pin(async move {
+            let mut content = "line of unchanged output\n".repeat(400);
+            if n == 2 {
+                content.push_str("edited\n");
+            }
+            Ok(ToolResult {
+                content,
+                exit_code: Some(0),
+                is_error: false,
+                artifacts: vec![],
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn identical_successful_output_is_referenced_but_an_edit_survives() {
+    let state = thread_state("same_output").await;
+    let config = Arc::new(temp_live_config_with("same_output_config", ON));
+    let call = |id: &str| {
+        vec![
+            Step::Named(
+                "run_command",
+                id.into(),
+                json!({"command":"cat example.txt"}),
+            ),
+            Step::Done,
+        ]
+    };
+    let provider = provider(vec![
+        call("one"),
+        call("two"),
+        call("three"),
+        vec![Step::Text("done"), Step::Done],
+    ]);
+    let tool = Box::new(RepeatCommand(Default::default()));
+    let history = Box::new(crate::tools::ReadHistory::new(
+        Arc::clone(&state),
+        "thread".into(),
+    ));
+    let (runner, input, mut events) =
+        runner_with_tools(&state, &provider, &config, model(None), vec![tool, history]);
+    input.send("compare").await.unwrap();
+    drop(input);
+    runner.run().await;
+    let events = drain(&mut events).await;
+    let stored = state.list_messages("thread").await.unwrap();
+    let results: Vec<_> = stored
+        .iter()
+        .filter(|m| m.role == MessageRole::Tool)
+        .collect();
+    assert_eq!(results.len(), 3);
+    assert_eq!(results[0].content, results[1].content);
+    let loaded = Conversation::load(&state, "thread", true).await.unwrap();
+    let sent: Vec<_> = loaded
+        .chat_messages()
+        .into_iter()
+        .filter_map(|m| match m {
+            ChatMessage::Tool { content, .. } => Some(content),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sent[0], results[0].content);
+    assert!(
+        sent[1].contains(&format!(
+            "read_history {{\"result\": {}}}",
+            results[1].sequence
+        )),
+        "{}",
+        &sent[1][..sent[1].len().min(128)]
+    );
+    assert!(sent[2].ends_with("edited\n"));
+    assert_eq!(sent[2], results[2].content);
+    let saved = estimate_tokens(&sent[0]) - estimate_tokens(&sent[1]);
+    assert!(saved > 2400);
+    assert_eq!(shaped_events(&events), [saved]);
+}

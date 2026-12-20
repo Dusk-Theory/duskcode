@@ -59,6 +59,7 @@ impl App {
                 self.sent.push(content);
             }
             ThreadEvent::UserMessage(_) => {}
+            ThreadEvent::ModeSelected(mode) => self.mode = mode,
             ThreadEvent::ModelSelected {
                 name,
                 input_limit,

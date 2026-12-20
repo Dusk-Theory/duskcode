@@ -17,6 +17,8 @@ pub struct ProviderConfig {
     /// An API the core speaks, or the id of a kind a plugin brings.
     #[serde(default)]
     pub kind: ProviderType,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub proxy_pool: Vec<ApiKey>,
     pub base_url: String,
     #[serde(default, skip_serializing_if = "ApiKey::is_empty")]
     pub api_key: ApiKey,

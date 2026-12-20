@@ -605,6 +605,8 @@ mod tests {
              ALTER TABLE threads DROP COLUMN effort;
              ALTER TABLE threads DROP COLUMN cleared_at;
              ALTER TABLE threads DROP COLUMN archived_at;
+             ALTER TABLE threads DROP COLUMN history_revision;
+             ALTER TABLE model_usage DROP COLUMN context_valid;
              DELETE FROM _sqlx_migrations WHERE version >= 12;
              UPDATE _sqlx_migrations SET checksum = X'00' WHERE version = 2;
              INSERT INTO _sqlx_migrations (version, description, success, checksum,
@@ -717,6 +719,8 @@ mod tests {
              ALTER TABLE threads DROP COLUMN effort;
              ALTER TABLE threads DROP COLUMN cleared_at;
              ALTER TABLE threads DROP COLUMN archived_at;
+             ALTER TABLE threads DROP COLUMN history_revision;
+             ALTER TABLE model_usage DROP COLUMN context_valid;
              DELETE FROM _sqlx_migrations WHERE version >= 13;
              UPDATE _sqlx_migrations SET checksum = X'00' WHERE version IN (2, 7);",
         )
