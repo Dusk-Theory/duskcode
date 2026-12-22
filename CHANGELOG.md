@@ -57,6 +57,8 @@ Stable releases are tagged on `main`. Entries of unreleased changes live in `cha
 
 ### Fixed
 
+- Desktop queued messages keep words separated across line breaks. The queue aligns with the composer and moves actions below the text in narrow chats.
+
 - Desktop: when a provider cannot be saved during setup or in Settings, the form keeps the API key for another try and shows the reason beside Connect. A late model check no longer hides a save error.
 
 - Chat mode stays with its conversation across messages and restarts. The default applies to new chats. Automatic context sizing reads additional provider formats, preserves cached limits and falls back to 256,000 tokens for unknown models.

@@ -60,11 +60,16 @@ impl Draft {
         text
     }
 
-    /// The typed text as a one-line queued row shows it, which drops line breaks. The
+    /// The typed text as a one-line queued row shows it, with spaces between lines. The
     /// attachments and pastes stay with the draft, not in the row: a path put among the
     /// text there would lose the line break before it and reach the core glued to a word.
     pub fn row(&self) -> String {
-        self.text.trim().replace(['\n', '\r'], "")
+        self.text
+            .split(['\n', '\r'])
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 
     /// The draft with the text its queued row holds now: its own text while the row is
@@ -443,7 +448,7 @@ mod tests {
             quotes: vec![],
         };
         let row = draft.row();
-        assert_eq!(row, "what is thistell me");
+        assert_eq!(row, "what is this tell me");
         // Sent as queued: the typed line breaks and the picture's own line are kept.
         assert_eq!(
             draft.clone().with_row(&row).flat(),

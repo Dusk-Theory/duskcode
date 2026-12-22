@@ -16,9 +16,9 @@ use gpui_kit::{
 
 use dusk_protocol::thread::ThreadEvent;
 
-use super::super::composer::{Change, Draft};
+use super::super::composer::{Change, Draft, text_column};
 use crate::{
-    ui::{Type, widgets},
+    ui::{Type, radius, widgets},
     workspace::Workspace,
 };
 
@@ -33,7 +33,12 @@ pub struct Pending {
     pub sent: bool,
 }
 
-pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
+pub fn render(
+    ws: &Workspace,
+    tab: bool,
+    window: &Window,
+    cx: &mut Context<Workspace>,
+) -> Option<Div> {
     let shown = ws.shown.as_deref()?;
     let count = ws
         .pending
@@ -43,17 +48,22 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
     if count == 0 {
         return None;
     }
-    let (background, muted, faint) = {
+    let narrow = super::super::composer::lane_width(ws.chat_width(window, cx)) < 260.;
+    let (surface, border, faint, accent) = {
         let theme = cx.theme();
-        (theme.background, theme.muted, theme.muted_foreground)
+        (
+            theme.background.blend(theme.muted.opacity(0.65)),
+            theme.border,
+            theme.muted_foreground,
+            theme.primary,
+        )
     };
     let mut list = div()
         .id("queued-prompts")
-        .max_h(px(152.))
+        .max_h(px(156.))
         .overflow_y_scroll()
         .flex()
-        .flex_col()
-        .gap_1();
+        .flex_col();
     let newest_sent = ws
         .pending
         .iter()
@@ -63,23 +73,16 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
             continue;
         }
         if pending.sent {
-            list = list.child(sent_row(ws, index, newest_sent == Some(index), cx));
+            list = list.child(sent_row(ws, index, newest_sent == Some(index), narrow, cx));
             continue;
         }
         list = list.child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap_2()
-                .px_2()
-                .py_1()
-                .rounded(px(crate::ui::radius::M))
-                .bg(background)
+            queue_row(cx)
                 .child(
-                    div().flex_1().min_w_0().child(
+                    row_text(narrow).child(
                         Input::new(&pending.text)
                             .aria_label("Queued message")
+                            .appearance(false)
                             .small(),
                     ),
                 )
@@ -92,7 +95,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                         .ghost()
                         .small()
                         .label("Edit")
-                        .tooltip("Back into the composer; it is not sent")
+                        .tooltip("Move back to the composer")
                         .on_press(
                             "composer.edit_pending",
                             cx.listener(move |ws, _, _, cx| ws.edit_pending(index, cx)),
@@ -102,8 +105,8 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     Button::new(("pending-now", index))
                         .ghost()
                         .small()
-                        .label("Send now")
-                        .tooltip("Stop the turn and send this")
+                        .icon(IconName::ArrowUp)
+                        .tooltip("Send now and interrupt the current turn")
                         .on_press(
                             "composer.send_pending_now",
                             cx.listener(move |ws, _, _, cx| ws.send_pending(index, true, cx)),
@@ -127,28 +130,69 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                 ),
         );
     }
-    Some(
-        div().pb_2().child(
+    let header = div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .px_3()
+        .py_2()
+        .group_name()
+        .child(widgets::icon(IconName::Inbox, faint))
+        .child("Queued")
+        .child(
             div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .p_2()
-                .rounded(px(crate::ui::radius::M))
-                .bg(muted)
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .px_2()
-                        .group_name()
-                        .child(widgets::icon(IconName::Inbox, faint))
-                        .child(format!("{count} queued")),
-                )
-                .child(list),
-        ),
-    )
+                .meta()
+                .px_2()
+                .rounded_full()
+                .bg(accent.opacity(0.12))
+                .text_color(accent)
+                .child(count.to_string()),
+        );
+    let gap = if tab {
+        super::super::dock::panel::TAB.1 + 5.
+    } else {
+        8.
+    };
+    let card = div()
+        .mb(px(gap))
+        .rounded(px(radius::L))
+        .border_1()
+        .border_color(border)
+        .bg(surface)
+        .overflow_hidden()
+        .flex()
+        .flex_col()
+        .child(header)
+        .child(list);
+    Some(if narrow {
+        div().px_1().child(card)
+    } else {
+        text_column(card)
+    })
+}
+
+// At small widths use a separate line for the controls so the editor stays usable.
+fn row_text(narrow: bool) -> Div {
+    if narrow {
+        div().w_full().flex_none()
+    } else {
+        div().flex_1().min_w_0()
+    }
+}
+
+fn queue_row(cx: &App) -> Div {
+    div()
+        .flex_none()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap_1()
+        .pl_3()
+        .pr_2()
+        .py_1()
+        .border_t_1()
+        .border_color(cx.theme().border.opacity(0.65))
+        .hover(|row| row.bg(cx.theme().muted))
 }
 
 /// What a queued message carries beside its text, as its row says it.
@@ -173,8 +217,14 @@ fn message(pending: &Pending, cx: &App) -> String {
 
 /// A message the core holds until its compaction is done: its text, and Edit on the newest,
 /// the one the core gives back.
-fn sent_row(ws: &Workspace, index: usize, newest: bool, cx: &mut Context<Workspace>) -> Div {
-    let theme = cx.theme();
+fn sent_row(
+    ws: &Workspace,
+    index: usize,
+    newest: bool,
+    narrow: bool,
+    cx: &mut Context<Workspace>,
+) -> Div {
+    let faint = cx.theme().muted_foreground;
     // Sent already, so drawn as a sent message is; the draft it came from was not hidden.
     let text = super::super::keys::mask(&ws.pending[index].text.read(cx).value(), cx).into_owned();
     let edit = newest.then(|| {
@@ -182,28 +232,15 @@ fn sent_row(ws: &Workspace, index: usize, newest: bool, cx: &mut Context<Workspa
             .ghost()
             .small()
             .label("Edit")
-            .tooltip("Back into the composer; it is not sent")
+            .tooltip("Move back to the composer")
             .on_press(
                 "composer.edit_pending",
                 cx.listener(move |ws, _, _, cx| ws.edit_pending(index, cx)),
             )
     });
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap_2()
-        .px_2()
-        .py_1()
-        .rounded(px(crate::ui::radius::M))
-        .bg(theme.background)
-        .child(div().flex_1().min_w_0().truncate().text_sm().child(text))
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child("after compacting"),
-        )
+    queue_row(cx)
+        .child(row_text(narrow).truncate().text_sm().child(text))
+        .child(div().text_xs().text_color(faint).child("After compaction"))
         .children(edit)
 }
 
