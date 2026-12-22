@@ -110,6 +110,13 @@ impl Threads<'_> {
     }
 
     /// Deletes a task of the thread's board with its steps.
+    pub async fn delete_message(&self, thread_id: &str, message_id: &str) -> Result<()> {
+        self.done(ThreadRequest::DeleteMessage {
+            thread_id: thread_id.into(),
+            message_id: message_id.into(),
+        })
+        .await
+    }
     pub async fn delete_task(&self, thread_id: &str, task_id: &str) -> Result<()> {
         let request = ThreadRequest::DeleteTask {
             thread_id: thread_id.to_owned(),
@@ -249,6 +256,19 @@ impl Threads<'_> {
         };
         match self.call(request).await? {
             Response::Waiting(waiting) => Ok(waiting),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    pub async fn set_mode(&self, id: &str, name: Option<String>) -> Result<String> {
+        match self
+            .call(ThreadRequest::SetMode {
+                thread_id: id.into(),
+                name,
+            })
+            .await?
+        {
+            Response::Text(mode) => Ok(mode),
             other => Err(unexpected(other)),
         }
     }

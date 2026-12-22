@@ -6,7 +6,7 @@
 //! - `message`: a thread's messages and their parts;
 //! - `run`: turns, what a thread is doing now and its background commands;
 //! - `plan`: the task board, the plan a team runs and the standing goal;
-//! - `team`, `team_layout`: the team that runs the plan, and its page laid out;
+//! - `team`, `task_dependencies`: the team and its dependency waves;
 //! - `context`: what a request carries and the token counts;
 //! - `offer`: the session the agent proposes and the next message it suggests;
 //! - `block`: the blocks a message shows, diagrams among them;
@@ -14,6 +14,7 @@
 
 mod block;
 mod context;
+pub mod display;
 mod event;
 mod file_link;
 mod link;
@@ -25,16 +26,17 @@ mod pin;
 mod plan;
 mod run;
 mod summary;
+mod task_dependencies;
 mod team;
-pub mod team_layout;
+pub use task_dependencies::depths_of;
 pub mod transcript;
 
 pub use block::diagram;
 pub use block::{
     Block, CARD_LINE_CHARS, CARD_TITLE_CHARS, CHECK_DETAIL_CHARS, CHECK_NAME_CHARS, CHOICE_CHARS,
     Check, CheckState, Checks, Choices, Counts, DIAGRAM_TOOL, Diagram, Flow, FlowCard,
-    LAYER_SUBTITLE_CHARS, LAYER_TITLE_CHARS, Layer, Line, MAX_CARDS, MAX_CHECKS, MAX_CHOICES,
-    MAX_LAYERS, MIN_CHOICES, MIN_LAYERS, SHOW_TOOL, Show,
+    LAYER_SUBTITLE_CHARS, LAYER_TITLE_CHARS, Layer, Layout, Line, MAX_CARDS, MAX_CHECKS,
+    MAX_CHOICES, MAX_LAYERS, MIN_CHOICES, MIN_LAYERS, Panel, Record, SHOW_TOOL, Show,
 };
 pub use context::{
     AUTO_COMPACT_OFF_HINT, AUTO_COMPACT_PERCENT, ContextItemDetail, ContextReport, ContextSection,

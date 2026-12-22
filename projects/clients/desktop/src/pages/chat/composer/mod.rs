@@ -11,6 +11,7 @@ mod lists;
 mod marks;
 mod mention;
 mod send;
+mod storage;
 mod suggest;
 
 pub use attach::paste_label;
@@ -20,7 +21,7 @@ pub use suggest::{PLACEHOLDER, show_suggestion};
 
 use crate::ui::Type;
 use crate::ui::elevation::{Level, shadows};
-use dusk_protocol::text::ListKey;
+use dusk_client_ui::composer::ListKey;
 use gpui_kit::{
     component::{
         ActiveTheme,
@@ -33,7 +34,19 @@ use gpui_kit::{
 use super::dock::panel;
 use crate::workspace::Workspace;
 use attach::{PASTE_THRESHOLD, attach_menu, strip};
+pub use mention::Completion;
 use mention::mention_menu;
+actions!(
+    duskcode,
+    [
+        CompleteUp,
+        CompleteDown,
+        CompletePick,
+        CompleteHide,
+        ComposerTab,
+        ComposerBackTab
+    ]
+);
 
 /// The widest the chat's text column is: the transcript's rows and the box over them.
 pub const WIDTH: f32 = 780.;
@@ -91,6 +104,7 @@ pub fn show_draft(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Work
         text: ws.composer.read(cx).value().to_string(),
         attachments: std::mem::take(&mut ws.attachments),
         pastes: std::mem::take(&mut ws.pastes),
+        quotes: std::mem::take(&mut ws.quotes),
     };
     let edited = !ws.fill_composer.is_empty();
     for edit in std::mem::take(&mut ws.fill_composer) {
@@ -103,6 +117,7 @@ pub fn show_draft(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Work
     let draft = switched.unwrap_or(current);
     ws.attachments = draft.attachments;
     ws.pastes = draft.pastes;
+    ws.quotes = draft.quotes;
     if switched_chat {
         // Another chat's draft: Cmd+Z must not bring back the text of the chat just left.
         ws.composer.update(cx, |composer, cx| {
@@ -113,7 +128,12 @@ pub fn show_draft(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Work
     }
 }
 
-pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Div {
+pub fn render(
+    ws: &Workspace,
+    dropping: bool,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> Div {
     // Subagents may go on after the chat's own turn is over; Stop ends them too.
     let working = ws
         .shown_chat()
@@ -148,7 +168,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
     let under_right = place(&layout.under_right, window, cx);
     let accent = cx.theme().primary;
     let writing = gpui_kit::Focusable::focus_handle(ws.composer.read(cx), cx).is_focused(window);
-    let mentions = mention_menu(ws, cx).or_else(|| super::commands::menu(ws, cx));
+    let mentions = writing.then(|| mention_menu(ws, cx)).flatten();
     let chips = strip(ws, cx);
     let hint = suggest::tab_hint(ws, cx);
     // Written in, the box takes on a soft glow that comes and goes over a moment; its edge
@@ -164,7 +184,21 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
     } else {
         0.
     };
-    let edge = cx.theme().border;
+    let drag = crate::ui::motion::toward(
+        "composer-file-drag",
+        if dropping { 1. } else { 0. },
+        LIGHT,
+        window,
+        cx,
+    );
+    let edge = if drag > 0. {
+        cx.theme()
+            .muted
+            .blend(cx.theme().border)
+            .blend(accent.opacity(0.65 * drag))
+    } else {
+        cx.theme().border
+    };
     let band = panel::panel(ws, edge, window, cx);
     let tab = panel::tab(ws, edge, window, cx);
     // One card: what goes with the message on top, the text under it across the whole
@@ -176,9 +210,10 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
         lift.retain(|shadow| !shadow.inset);
     }
     // The glow is the user's to switch off (`appearance.composer_glow`).
-    if lit > 0. {
+    let glow = lit.max(1.8 * drag);
+    if glow > 0. {
         lift.push(BoxShadow {
-            color: accent.opacity(0.14 * lit),
+            color: accent.opacity(0.14 * glow),
             offset: point(px(0.), px(0.)),
             blur_radius: px(18.),
             spread_radius: px(0.),
@@ -186,6 +221,25 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
         });
     }
     let card = div()
+        .key_context(if mentions.is_some() {
+            "Completion"
+        } else {
+            "Composer"
+        })
+        .on_action(cx.listener(|ws, _: &CompleteUp, _, cx| ws.step_completion(false, cx)))
+        .on_action(cx.listener(|ws, _: &CompleteDown, _, cx| ws.step_completion(true, cx)))
+        .on_action(cx.listener(|ws, _: &CompleteHide, _, cx| ws.dismiss_completion(cx)))
+        .on_action(cx.listener(|ws, _: &CompletePick, window, cx| {
+            ws.pick_completion(window, cx);
+        }))
+        .on_action(cx.listener(|ws, _: &ComposerTab, window, cx| ws.composer_tab(window, cx)))
+        .on_action(cx.listener(|ws, _: &ComposerBackTab, window, cx| {
+            if ws.composer.read(cx).value().is_empty() {
+                ws.next_mode(cx);
+            } else if !ws.list_edit(ListKey::Outdent, window, cx) {
+                cx.propagate();
+            }
+        }))
         .flex()
         .flex_col()
         .rounded(px(crate::ui::radius::XL))
@@ -198,7 +252,10 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
             crate::ui::smooth::Shape::Composer {
                 joined: band.is_some(),
             }
-            .surface(cx.theme().muted, cx.theme().muted.blend(edge)),
+            .surface(
+                cx.theme().muted.blend(accent.opacity(0.05 * drag)),
+                cx.theme().muted.blend(edge),
+            ),
         )
         // Menus fade in and settle as they open.
         .children(mentions.map(|menu| {
@@ -268,7 +325,6 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                                 })
                                 .on_hover(cx.listener(|ws, hovered: &bool, _, cx| {
                                     ws.dock.box_hovered = *hovered;
-                                    ws.dock.tab_seen |= *hovered;
                                     cx.notify();
                                 }))
                                 .children(band)
@@ -304,7 +360,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
             for entry in item.entries() {
                 match entry {
                     ClipboardEntry::ExternalPaths(paths) => {
-                        ws.attachments.extend(paths.paths().iter().cloned());
+                        ws.attach_paths(paths.paths().to_vec(), cx);
                         found = true;
                     }
                     // A screenshot becomes a file; on send the core copies it among the
@@ -312,10 +368,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                     ClipboardEntry::Image(image)
                         if matches!(image.format, ImageFormat::Png | ImageFormat::Jpeg) =>
                     {
-                        match ws.keep_pasted_image(image) {
-                            Ok(path) => ws.attachments.push(path),
-                            Err(error) => ws.fail(error, cx),
-                        }
+                        ws.attach_picture(image, cx);
                         found = true;
                     }
                     _ => {}
@@ -350,6 +403,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 && ws.composer.read(cx).value().is_empty()
                 && ws.attachments.is_empty()
                 && ws.pastes.is_empty()
+                && ws.quotes.is_empty()
             {
                 // Over the empty box, Up takes the newest waiting message back to edit;
                 // a box with text keeps its own Up.
@@ -377,24 +431,21 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 cx.stop_propagation();
             } else if keys.key == "tab" && !keys.modifiers.shift && !keys.modifiers.control {
                 cx.stop_propagation();
-                // Over a mention or a command, Tab completes it, as in the TUI; over the
-                // empty box it takes in the suggestion shown there.
-                if ws.accept_suggestion(window, cx) {
-                    // Taken in.
-                } else if let Some(name) = ws.mention_matches(cx).first().cloned() {
-                    ws.complete_mention(name, cx);
-                } else if let Some((name, _)) = ws.command_matches(cx).first().copied() {
-                    ws.complete_command(name, window, cx);
-                } else if ws.list_edit(ListKey::Indent, window, cx) {
-                    // A list line took Tab in a level.
-                } else {
-                    ws.next_mode(cx);
-                }
+                ws.composer_tab(window, cx);
             }
         }))
 }
 
 impl Workspace {
+    pub fn composer_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.accept_suggestion(window, cx)
+            && !self.pick_completion(window, cx)
+            && !self.list_edit(ListKey::Indent, window, cx)
+        {
+            self.next_mode(cx);
+        }
+    }
+
     /// Puts `text` in the box as one edit Cmd+Z takes back, the caret after it;
     /// `set_value` would wipe the box's history. Leaves the box alone when it has the text.
     pub fn write_composer(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {

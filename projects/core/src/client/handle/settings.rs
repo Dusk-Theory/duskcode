@@ -11,6 +11,24 @@ use dusk_protocol::{
 pub struct Settings<'a>(pub(in crate::client) &'a Client);
 
 impl Settings<'_> {
+    pub async fn provider_proxy(&self, name: String, lines: Option<String>) -> Result<String> {
+        match self
+            .0
+            .call(Request::Settings(SettingsRequest::ProviderProxy {
+                name,
+                lines: lines.map(Secret),
+            }))
+            .await?
+        {
+            Response::Text(t) => Ok(t),
+            other => Err(unexpected(other)),
+        }
+    }
+    pub async fn web_control(&self, writable: Option<bool>, undo: bool) -> Result<u64> {
+        self.number(SettingsRequest::WebControl { writable, undo })
+            .await
+    }
+
     /// Returns the input limit the policy gives.
     pub async fn context_policy(&self, policy: ContextPolicy) -> Result<u64> {
         self.number(SettingsRequest::ContextPolicy(policy)).await

@@ -1,7 +1,10 @@
 //! `map`: what lies where. In a saved project it is the stored graph, with lines and
 //! summaries; elsewhere, or while nothing is stored yet, a walk by names alone.
 
-use std::{path::Path, time::Duration};
+use std::{
+    path::{Component, Path},
+    time::Duration,
+};
 
 use anyhow::{Context, Result, bail, ensure};
 use ignore::overrides::{Override, OverrideBuilder};
@@ -12,9 +15,7 @@ use super::{
 };
 use crate::{
     project::ledger,
-    tools::{
-        console::skipped_folders, files::changes::project_path, scope::ToolScope, tool::ToolContext,
-    },
+    tools::{console::skipped_folders, scope::ToolScope, tool::ToolContext},
 };
 
 /// Longest `path` taken, in characters.
@@ -198,4 +199,31 @@ pub(super) fn check_find(find: Option<&str>) -> Result<&str> {
     let find = find.trim();
     ensure!(!find.is_empty(), "`find` is empty");
     Ok(find)
+}
+
+async fn project_path(scope: &ToolScope, path: &str) -> Result<Option<String>> {
+    let relative = Path::new(path.trim());
+    crate::project::plain_relative(relative)?;
+    let root = scope.cwd();
+    let joined = root.join(relative);
+    let relative = match tokio::fs::symlink_metadata(&joined).await {
+        // A deleted file is still asked about; its name was checked above.
+        Err(_) => relative.to_owned(),
+        Ok(_) => {
+            let resolved = tokio::fs::canonicalize(&joined)
+                .await
+                .context("the path is not accessible")?;
+            match resolved.strip_prefix(root) {
+                Ok(inside) => inside.to_owned(),
+                Err(_) => bail!("the path must stay inside the project"),
+            }
+        }
+    };
+    let parts: Vec<&str> = relative
+        .components()
+        .filter(|part| *part != Component::CurDir)
+        .map(|part| part.as_os_str().to_str())
+        .collect::<Option<_>>()
+        .context("the path is not valid UTF-8")?;
+    Ok((!parts.is_empty()).then(|| parts.join("/")))
 }

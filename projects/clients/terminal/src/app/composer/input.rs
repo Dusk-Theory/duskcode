@@ -2,7 +2,7 @@
 //! stands in the text as one chip character until the message is sent.
 
 use super::paste::{self, PASTE_THRESHOLD, Part};
-use dusk_protocol::text::{ListKey, list_edit};
+use dusk_client_ui::composer::{ListKey, list_edit};
 
 /// Undo steps kept; older ones are dropped.
 const UNDO_DEPTH: usize = 100;
@@ -230,7 +230,7 @@ impl Input {
         });
     }
 
-    /// Lets a list line in the text take `key` (see `dusk_protocol::text::list_edit`) as
+    /// Lets a list line in the text take `key` (see `dusk_client_ui::composer::list_edit`) as
     /// one step of undo. False leaves the key its own meaning.
     pub fn list_key(&mut self, key: ListKey) -> bool {
         if self.selection().is_some() {

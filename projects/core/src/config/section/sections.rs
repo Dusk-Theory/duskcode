@@ -64,9 +64,8 @@ pub struct Limits {
     /// differ: a note, then a re-plan, then a stop.
     #[serde(default = "yes")]
     pub failure_ladder: bool,
-    /// Whether `read_file` also takes `paths`, to read several files in one call. It
-    /// changes a tool the model reads.
-    #[serde(default = "yes")]
+    /// Accepted for compatibility with older configuration files only.
+    #[serde(default = "yes", skip_serializing)]
     pub read_many_files: bool,
     /// Whether the read-only calls of one step run together instead of one by one. The
     /// model sees the same results in the same order; off is for comparing runs.
@@ -546,7 +545,7 @@ impl Team {
                 !tool.is_empty()
                     && tool.len() <= MAX_ROLE_NAME
                     && tool.chars().all(|c| c.is_ascii_lowercase() || c == '_'),
-                "team.tools names tools, such as read_file"
+                "team.tools names tools, such as project_graph"
             );
         }
         let roles = self.models.keys().chain(self.tools.keys());
@@ -639,6 +638,8 @@ pub struct Appearance {
     /// messages was sent.
     #[serde(default = "yes")]
     pub message_time: bool,
+    #[serde(default)]
+    pub sky: dusk_protocol::theme::SkyMode,
     /// Whether the graphical clients light the message box up while it is written in.
     #[serde(default = "yes")]
     pub composer_glow: bool,
@@ -659,6 +660,7 @@ impl Default for Appearance {
             edit_diffs: false,
             answer_time: true,
             message_time: true,
+            sky: Default::default(),
             composer_glow: true,
             link_previews: true,
             time_format: Default::default(),

@@ -13,8 +13,9 @@ use std::{
 };
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use dusk_client_ui::agents::AgentActivity;
 use dusk_protocol::{
-    agent::{AgentPhase, Doing},
+    agent::AgentPhase,
     model::{Effort, ModelEvent},
     thread::{ARBITER_THREAD, AgentState, Note, ThreadEvent, ThreadTokens, note},
 };
@@ -92,7 +93,7 @@ impl SubagentView {
         match &self.state {
             AgentState::Thinking => "thinking",
             AgentState::Writing => "writing",
-            AgentState::Tool(name) => Doing::of_tool(name).label(),
+            AgentState::Tool(name) => AgentActivity::of_tool(name).label(),
             AgentState::Done => "done",
             AgentState::Failed => "failed",
         }

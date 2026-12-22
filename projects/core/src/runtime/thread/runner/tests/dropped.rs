@@ -4,7 +4,7 @@
 
 use super::stubs::Command;
 use super::*;
-use crate::runtime::thread::Conversation;
+use crate::agent::conversation::Conversation;
 use crate::state::Message;
 
 const DROP: &str = "limits:\n  stub_results: false\n  drop_old_outputs: true\n";

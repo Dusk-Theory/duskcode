@@ -5,8 +5,10 @@ pub mod about_me;
 pub mod ai;
 mod appearance;
 mod behavior;
+mod models;
 pub mod permissions;
 mod search;
+mod web;
 pub use behavior::LimitEdit;
 pub use find::SettingsFind;
 pub use marks::{setting, setting_hinted};
@@ -18,7 +20,8 @@ mod shortcuts;
 mod workshop;
 
 use behavior::{advanced, economy, limits};
-pub use behavior::{arbiter, compaction, default_model, tiers};
+pub use behavior::{arbiter, compaction};
+pub use models::{default_model, tiers};
 use program::system;
 pub use program::uninstall;
 pub use search::find;
@@ -255,7 +258,8 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
     let page = ws.settings_page;
     let reset = marks::page_reset(ws, page, cx);
     let body = match page {
-        SettingsPage::Models => behavior::llm(ws, cx),
+        SettingsPage::Models => models::render(ws, cx),
+        SettingsPage::WebAccess => div().flex().flex_col().gap_6().child(web::render(ws, cx)),
         SettingsPage::Voice => {
             ws.voice_form.settle(window, cx);
             ai::voice::render(ws, cx)
@@ -303,6 +307,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
 
 impl Workspace {
     pub fn open_settings(&mut self, cx: &mut Context<Self>) {
+        self.web_control(None, false, cx);
         self.center = crate::workspace::Center::Settings;
         self.load_settings(cx);
         if matches!(
@@ -397,7 +402,10 @@ fn section(title: &str, hint: &str, cx: &App) -> Div {
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(title.to_owned()),
                 )
-                .when_hint(hint, section_hint_color(cx)),
+                .when_hint(hint, section_hint_color(cx))
+                .pb_3()
+                .border_b_1()
+                .border_color(cx.theme().border.opacity(0.65)),
         )
 }
 

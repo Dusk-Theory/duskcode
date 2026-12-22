@@ -85,6 +85,47 @@ fn decode(row: SqliteRow) -> Result<(String, ShapedResult)> {
     Ok((row.try_get("message_id")?, shaped))
 }
 
+impl State {
+    /// Compare only recent results that are still sent in full. Equality covers the
+    /// entire output, including any notes. Never chain a reference through another.
+    pub async fn repeated_command(&self, id: &str) -> Result<Option<i64>> {
+        let matches = sqlx::query(
+            "SELECT old.sequence, e.arguments_json=c.arguments_json AS identical,
+                    json_extract(c.arguments_json,'$.command') AS current_cmd,
+                    json_extract(e.arguments_json,'$.command') AS old_cmd FROM messages AS current
+             JOIN tool_executions AS c ON c.result_message_id = current.message_id
+             JOIN messages AS old ON old.thread_id = current.thread_id
+                 AND old.sequence BETWEEN current.sequence - 32 AND current.sequence - 1
+             JOIN tool_executions AS e ON e.result_message_id = old.message_id
+             WHERE current.message_id = ? AND c.tool_name = 'run_command'
+               AND c.outcome = 'succeeded' AND c.exit_code = 0
+               AND e.turn_id = c.turn_id AND e.tool_name = c.tool_name
+               AND e.outcome = c.outcome
+               AND e.exit_code = c.exit_code AND old.content_tokens = current.content_tokens
+               AND old.sequence > COALESCE((SELECT through_sequence FROM compactions
+                   WHERE thread_id = current.thread_id ORDER BY compaction_id DESC LIMIT 1), 0)
+               AND NOT EXISTS (SELECT 1 FROM result_stubs WHERE message_id = old.message_id)
+               AND NOT EXISTS (SELECT 1 FROM shaped_results WHERE message_id = old.message_id)
+               AND old.content = current.content
+             ORDER BY old.sequence DESC",
+        )
+        .bind(id)
+        .fetch_all(&self.pool)
+        .await
+        .context("compare recent command output")?;
+        for row in matches {
+            let read = |field: &str| {
+                row.try_get::<&str, _>(field)
+                    .is_ok_and(crate::tools::console::known_safe::parallel_read)
+            };
+            if row.try_get::<bool, _>("identical")? || (read("current_cmd") && read("old_cmd")) {
+                return Ok(Some(row.try_get("sequence")?));
+            }
+        }
+        Ok(None)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -94,6 +135,55 @@ mod tests {
         state::{MessageRole, TurnAnswer},
         testing::temp_state,
     };
+
+    #[tokio::test]
+    async fn identical_reads_can_share_evidence_but_changed_output_cannot() {
+        let state = temp_state("equivalent_reads").await;
+        state.create_thread("thread", "test").await.unwrap();
+        state.add_user_message("thread", "u", "read").await.unwrap();
+        let turn = state.start_turn("thread").await.unwrap().unwrap();
+        let mut first = None;
+        for (i, (cmd, text)) in [
+            ("cat file", "abc"),
+            ("head file", "abc"),
+            ("head file", "def"),
+            ("cargo test", "abc"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let call = ToolCall {
+                id: i.to_string(),
+                name: "run_command".into(),
+                arguments: json!({"command":cmd}),
+            };
+            state
+                .record_tool_calls(
+                    &turn.turn_id,
+                    TurnAnswer {
+                        content: String::new(),
+                        reasoning: None,
+                    },
+                    vec![call],
+                )
+                .await
+                .unwrap();
+            let stored = state
+                .record_tool_result_with_outcome(
+                    &turn.turn_id,
+                    &i.to_string(),
+                    text.into(),
+                    vec![],
+                    "succeeded",
+                    Some(0),
+                )
+                .await
+                .unwrap();
+            let old = state.repeated_command(&stored.message_id).await.unwrap();
+            assert_eq!(old, if i == 1 { first } else { None });
+            first.get_or_insert(stored.sequence as i64);
+        }
+    }
 
     #[tokio::test]
     async fn a_shaped_result_is_decided_once_for_a_tool_result_of_its_thread() {

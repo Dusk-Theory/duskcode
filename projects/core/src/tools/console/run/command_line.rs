@@ -1,6 +1,6 @@
 //! A command line read as `sh` splits it: its commands, each as its words with the quotes
 //! taken off, and the program one command runs. Output shaping (`shape::program`) and the
-//! stuck-loop signature (`runtime::agent::repeats::signature`) both read lines here; each
+//! stuck-loop signature (`agent::repeats::signature`) both read lines here; each
 //! keeps its own rule for which command of a line counts.
 //!
 //! Approvals do not use this reading: a yes for the session covers only a line with no

@@ -18,9 +18,10 @@ use tokio::net::TcpListener;
 use tracing::{info, warn};
 
 use crate::{
+    agent::model::discovery::pick_if_empty,
     config::{ApiKey, Config, ProviderConfig, live::LiveConfig},
     providers::{Provider, plugged},
-    runtime::{Runtime, start::pick_if_empty},
+    runtime::Runtime,
 };
 
 const CALLBACK: &str = "/auth/callback";
@@ -33,6 +34,7 @@ fn provider(kind: &plugged::Kind, credential: String) -> ProviderConfig {
         kind: ProviderType::Plugin(kind.id.clone()),
         base_url: kind.spec.base_url.clone(),
         api_key: ApiKey(credential),
+        proxy_pool: vec![],
         inline_tags: false,
         allow_http: false,
         prices: Default::default(),

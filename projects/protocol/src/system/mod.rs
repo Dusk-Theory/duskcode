@@ -12,4 +12,6 @@ pub use permissions::{
     Permission, PermissionKind, PermissionStatus, PermissionsReport, PermissionsRequest,
 };
 pub use preview::LinkPreview;
-pub use report::{Children, ProcessUsage, SystemReport, UsageBucket};
+pub use report::{
+    Children, ModelUsage, ProcessUsage, SkillUsage, SystemReport, UsageBucket, UsageTable,
+};

@@ -1,6 +1,6 @@
 //! What the next request of a thread carries.
 
-use crate::runtime::{Runtime, thread::ContextSource};
+use crate::{agent::conversation::ContextSource, runtime::Runtime};
 use crate::{
     catalog::modes::Modes,
     catalog::skills::{self},
@@ -45,8 +45,11 @@ impl Runtime {
                 config: Arc::clone(&launcher.config),
             },
         };
-        let specs = source.specs();
-        let mode = config.mode().to_owned();
+        let mode = match thread_id {
+            Some(id) => self.chat_mode(id).await?,
+            None => config.mode().to_owned(),
+        };
+        let specs = source.specs(Some(&mode));
         let prompt = Modes::new(&launcher.paths.modes_dir()).prompt(&mode)?;
         let limit = source.limit();
         let detail = self.context_detail(&cwd);

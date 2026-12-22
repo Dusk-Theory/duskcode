@@ -216,7 +216,7 @@ pub(super) async fn find(graph: &Graph<'_>, arguments: &Arguments) -> Result<Str
     if found.is_empty() {
         out.push(
             0,
-            &format!("nothing in the graph holds `{text}`; try `map` or search_files"),
+            &format!("nothing in the graph holds `{text}`; try `map` with a different filter"),
         );
         return Ok(out.finish());
     }

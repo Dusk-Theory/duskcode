@@ -99,7 +99,9 @@ pub fn classify(request: &Request) -> Access<'_> {
             | Store::AddSource { .. }
             | Store::RemoveSource { .. },
         ) => apart(Area::StoreInstall),
-        Request::SystemReport | Request::UsageReport { .. } => apart(Area::System),
+        Request::SystemReport | Request::ModelUsage { .. } | Request::UsageReport { .. } => {
+            apart(Area::System)
+        }
         // Neither reads nor changes anything of the user's: a press is passed on as its id
         // alone, and a preview reads a public page.
         Request::Pressed { .. } | Request::LinkPreview { .. } => apart(Area::System),
@@ -153,10 +155,10 @@ fn thread(request: &Thread) -> Access<'_> {
             of(Area::ThreadCommand, thread_id)
         }
         // Archiving takes the chat out of every list as deleting does, though not for good.
-        Thread::Delete { thread_id }
+        Thread::DeleteMessage {thread_id,..} | Thread::Delete { thread_id }
         | Thread::Archive { thread_id }
         | Thread::Unarchive { thread_id } => of(Area::ThreadDelete, thread_id),
-        Thread::SetApprovals { thread_id, .. } => of(Area::ThreadApprovals, thread_id),
+        Thread::SetMode {thread_id,..} | Thread::SetApprovals { thread_id, .. } => of(Area::ThreadApprovals, thread_id),
     }
 }
 
@@ -240,6 +242,8 @@ fn command_access(command: &Command) -> Access<'_> {
 
 fn settings(request: &Settings) -> Area {
     match request {
+        Settings::WebControl { .. } => Area::WebControl,
+        Settings::ProviderProxy { .. } => Area::Settings,
         Settings::PluginEnabled { enabled: true, .. } => Area::PluginEnable,
         Settings::PluginEnabled { enabled: false, .. }
         | Settings::ContextPolicy(_)

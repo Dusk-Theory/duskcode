@@ -15,16 +15,14 @@ use crate::{
 /// `physical_input` moves the user's real mouse, which only they may allow.
 const OFF_UNTIL_SWITCHED_ON: [&str; 1] = ["physical_input"];
 
-/// The dedicated file tools, off in MAIN (and so for agents and the user's own modes)
-/// until `tools:` switches them on: the agent reads, searches and changes files with the
-/// shell. PLAN's and TEAM's own defaults, and an agent definition that names one, still
-/// have them.
-pub(crate) const SHELL_INSTEAD: [&str; 5] = [
+// Obsolete keys in older configurations must never reactivate removed tools.
+const RETIRED: [&str; 6] = [
     "read_file",
-    "search_files",
-    "edit_file",
     "write_file",
+    "edit_file",
+    "search_files",
     "changes",
+    "branch",
 ];
 
 impl Config {
@@ -48,6 +46,9 @@ impl Config {
 
     /// A tool's switch in a mode: the user's, else the mode's default, else MAIN's.
     pub fn mode_tool_enabled(&self, mode: &str, name: &str, kind: ToolKind) -> bool {
+        if RETIRED.contains(&name) {
+            return false;
+        }
         // The user's one switch decides in every mode: a mode's default or switch can
         // neither turn it on nor hide it once the user allows it.
         if OFF_UNTIL_SWITCHED_ON.contains(&name) {
@@ -57,7 +58,7 @@ impl Config {
             self.tools
                 .get(name)
                 .copied()
-                .unwrap_or(kind.on_by_default() && !SHELL_INSTEAD.contains(&name))
+                .unwrap_or(kind.on_by_default())
         };
         if mode == modes::MAIN {
             return main();
@@ -73,6 +74,9 @@ impl Config {
     /// on as its kind is. The shell-first default does not take away what a definition
     /// asks for by name.
     pub fn listed_tool_enabled(&self, name: &str, kind: ToolKind) -> bool {
+        if RETIRED.contains(&name) {
+            return false;
+        }
         if OFF_UNTIL_SWITCHED_ON.contains(&name) {
             return self.tools.get(name) == Some(&true);
         }

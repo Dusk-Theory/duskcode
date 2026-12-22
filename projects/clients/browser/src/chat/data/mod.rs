@@ -117,6 +117,7 @@ impl ChatData {
             self.moved += 1;
         }
         match event {
+            ThreadEvent::AccessSelected(policy) => self.access = policy,
             ThreadEvent::UserMessage(ref message) => {
                 if let Some(at) = self.pending.iter().position(|p| *p == message.content) {
                     self.pending.remove(at);

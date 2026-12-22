@@ -2,13 +2,13 @@
 //! a rounded cover on the left, and what follows it, up to the next picture or heading,
 //! sits beside it. The rest is plain markdown. Pictures load only over http(s).
 
-use gpui_kit::{component::ActiveTheme, *};
+use gpui_kit::{component::ActiveTheme, prelude::FluentBuilder, *};
 
 use super::super::messages::Texts;
 use crate::workspace::Workspace;
 
-const COVER_W: f32 = 104.;
-const COVER_H: f32 = 148.;
+const COVER_W: f32 = 112.;
+const COVER_H: f32 = 90.;
 
 enum Block {
     Text(String),
@@ -18,7 +18,9 @@ enum Block {
 /// An answer is read, not scanned: lines a little taller than the interface's.
 fn reading(text: impl IntoElement) -> AnyElement {
     div()
-        .line_height(relative(1.65))
+        .font_weight(FontWeight::NORMAL)
+        .text_size(rems(1.))
+        .line_height(relative(1.62))
         .child(text)
         .into_any_element()
 }
@@ -30,8 +32,12 @@ pub fn render(
     text: &str,
     growing: bool,
     texts: &mut Texts,
+    room: f32,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
+    if !text.contains("![") {
+        return reading(texts.answer(SharedString::from(id.to_owned()), item, text, growing, cx));
+    }
     let blocks = split(text);
     if !blocks
         .iter()
@@ -46,9 +52,21 @@ pub fn render(
         let key = SharedString::from(format!("{id}-{index}"));
         column = column.child(match block {
             Block::Text(text) => reading(texts.answer(key, item, &text, growing, cx)),
+            Block::Card { url, text } if text.is_empty() => div()
+                .w_full()
+                .h(px(264.))
+                .rounded(px(crate::ui::radius::L))
+                .overflow_hidden()
+                .bg(surface)
+                .child(
+                    img(SharedUri::from(url))
+                        .size_full()
+                        .object_fit(ObjectFit::Contain),
+                )
+                .into_any_element(),
             Block::Card { url, text } => div()
                 .flex()
-                .flex_row()
+                .when(room < 360., |d| d.flex_col())
                 .gap_4()
                 .pb_4()
                 .border_b_1()
@@ -56,6 +74,7 @@ pub fn render(
                 .child(
                     div()
                         .w(px(COVER_W))
+                        .max_w_full()
                         .h(px(COVER_H))
                         .flex_none()
                         .rounded(px(crate::ui::radius::L))
@@ -69,9 +88,9 @@ pub fn render(
                 )
                 .child(
                     div()
-                        .flex_1()
+                        .when(room >= 360., |d| d.flex_1())
                         .min_w_0()
-                        .child(texts.answer(key, item, &text, growing, cx)),
+                        .child(reading(texts.answer(key, item, &text, growing, cx))),
                 )
                 .into_any_element(),
         });
@@ -95,7 +114,16 @@ fn split(text: &str) -> Vec<Block> {
             None => {}
         }
     };
+    let mut fence = super::Fence::default();
     for line in text.lines() {
+        if fence.code(line) || line.starts_with("    ") || line.starts_with('\t') {
+            if card.is_some() {
+                flush(&mut current, &mut card, &mut blocks);
+            }
+            current.push_str(line);
+            current.push('\n');
+            continue;
+        }
         if let Some(url) = lone_picture(line) {
             flush(&mut current, &mut card, &mut blocks);
             card = Some(url);
@@ -126,6 +154,14 @@ fn lone_picture(line: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::{Block, lone_picture, split};
+
+    #[test]
+    fn code_examples_are_never_loaded_as_images() {
+        for fence in ["~~~~", "````"] {
+            let text = format!("{fence}md\n```\n![x](https://example.org/a.png)\n{fence}");
+            assert!(matches!(split(&text).as_slice(), [Block::Text(_)]));
+        }
+    }
 
     #[test]
     fn a_lone_picture_starts_a_card_until_the_next_heading() {

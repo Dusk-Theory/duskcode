@@ -29,18 +29,37 @@ enum Dictation {
 #[derive(Default)]
 pub struct Draft {
     pub text: String,
+    pub quotes: Vec<String>,
     pub pictures: Vec<super::pictures::Picture>,
 }
 
 #[component]
-pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
+pub fn Composer(id: Option<String>, chat: Chat, selected: RwSignal<String>) -> impl IntoView {
     let app = state();
+    use dusk_client_ui::composer::{expand_skills, skill_text, token};
+    let modes = RwSignal::new(Vec::new());
+    let skills = RwSignal::new(Vec::new());
+    Effect::new(move |_| {
+        app.settings_revision.track();
+        crate::ui::run(api::settings_panel(), move |p| {
+            modes.set(p.modes);
+            skills.set(
+                p.skills
+                    .into_iter()
+                    .filter(|s| s.enabled && s.problem.is_none())
+                    .collect(),
+            )
+        });
+    });
     let draft = app.take_draft(&id);
     let text = RwSignal::new(draft.text);
     let area = NodeRef::<html::Textarea>::new();
     let dictation = RwSignal::new(Dictation::Idle);
     let recording = StoredValue::new_local(None::<voice::Recording>);
     let recording_generation = StoredValue::new(0u64);
+    let quotes = RwSignal::new(draft.quotes);
+    let preview = RwSignal::new(String::new());
+    let dialog = NodeRef::<html::Dialog>::new();
     let pictures = RwSignal::new(draft.pictures);
     // The box goes with its page; what it holds waits for this chat to be shown again.
     on_cleanup({
@@ -48,6 +67,7 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
         move || {
             let draft = Draft {
                 text: text.get_untracked(),
+                quotes: quotes.get_untracked(),
                 pictures: pictures.get_untracked(),
             };
             app.keep_draft(id, draft);
@@ -134,11 +154,13 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
         move |now: bool| {
             let value = text.get_untracked();
             let attached = pictures.get_untracked();
-            if value.trim().is_empty() && attached.is_empty() {
+            let attached_quotes = quotes.get_untracked();
+            if value.trim().is_empty() && attached.is_empty() && attached_quotes.is_empty() {
                 return;
             }
             // `/graph` starts no turn: the server describes the project in the background.
             if attached.is_empty()
+                && attached_quotes.is_empty()
                 && let Some(argument) = graph_asked(&value)
             {
                 text.set(String::new());
@@ -148,7 +170,21 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
             pictures.set(Vec::new());
             // What the user says makes the suggestion stale.
             chat.update(|c: &mut ChatData| c.suggestion.clear());
-            app.send(id.clone(), value, now, attached);
+            let expanded = skills.with_untracked(|list| {
+                expand_skills(&value, |name| list.iter().any(|s| s.name == name))
+            });
+            quotes.set(Vec::new());
+            let mut body = String::new();
+            for quote in attached_quotes {
+                for line in quote.lines() {
+                    body.push_str("> ");
+                    body.push_str(line);
+                    body.push('\n');
+                }
+                body.push('\n');
+            }
+            body.push_str(&expanded);
+            app.send(id.clone(), body, now, attached);
         }
     });
     // The user's likely next message, greyed where the placeholder sits.
@@ -287,14 +323,33 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
 
     let suggestions = move || {
         let typed = text.get();
-        if !typed.starts_with('/') || typed.contains(char::is_whitespace) {
+        let Some((start, op, q)) = token(&typed, typed.len()) else {
             return Vec::new();
+        };
+        let mut rows = Vec::new();
+        if start == 0 && op == '/' {
+            rows.extend(
+                COMMANDS
+                    .iter()
+                    .filter(|(name, _)| name.starts_with(&typed))
+                    .map(|(name, help)| (name.to_string(), help.to_string(), format!("{name} "))),
+            );
         }
-        COMMANDS
-            .iter()
-            .filter(|(name, _)| name.starts_with(typed.as_str()))
-            .map(|(name, help)| (*name, *help))
-            .collect::<Vec<_>>()
+        skills.with(|list| {
+            rows.extend(
+                list.iter()
+                    .filter(|s| s.name.to_lowercase().contains(&q.to_lowercase()))
+                    .take(12)
+                    .map(|s| {
+                        (
+                            format!("{op}{}", s.name),
+                            s.description.clone(),
+                            format!("{}{}", &typed[..start], skill_text(&s.name)),
+                        )
+                    }),
+            )
+        });
+        rows
     };
     let panel_open = id.is_some();
     let access_id = id.clone();
@@ -302,91 +357,101 @@ pub fn Composer(id: Option<String>, chat: Chat) -> impl IntoView {
     let drop_id = id.clone();
     let pick_id = id.clone();
     view! {
-        <div class="composer-wrap">
-            {panel_open.then(|| view! { <super::panel::Panel /> })}
-            // Pictures dropped anywhere on the box, not only on its text, are added; a drop
-            // that missed the text would otherwise open the file in place of the page.
-            <div class="composer"
-                on:dragover=move |ev: leptos::ev::DragEvent| ev.prevent_default()
-                on:drop=move |ev: leptos::ev::DragEvent| {
-                    ev.prevent_default();
-                    super::pictures::add_files(super::pictures::dropped(&ev), drop_id.clone());
-                }
-                class:glow=move || app.status.with(|s| s.as_ref().is_none_or(|s| s.composer_glow))
-                class:suggesting=move || ghost().is_some() && text.with(String::is_empty)>
-                <Show when=move || !suggestions().is_empty()>
-                    <ul class="suggest">
-                        <For each=suggestions key=|(name, _)| *name let:entry>
-                            <li data-ui="composer.suggestion" on:click=move |_| text.set(format!("{} ", entry.0))>
-                                <b>{entry.0}</b>" "<span class="muted">{entry.1}</span>
-                            </li>
-                        </For>
-                    </ul>
-                </Show>
-                <super::pictures::Strip pictures />
-                <textarea
-                    node_ref=area
-                    rows="1"
-                    placeholder=move || ghost().unwrap_or_else(|| PLACEHOLDER.to_owned())
-                    prop:value=move || text.get()
-                    on:input=move |ev| text.set(event_target_value(&ev))
-                    on:keydown=on_key
-                    on:paste=move |ev: leptos::ev::ClipboardEvent| {
-                        let files = super::pictures::pasted(&ev);
-                        if !files.is_empty() {
-                            ev.prevent_default();
-                            super::pictures::add_files(files, paste_id.clone());
-                        }
-                    }
-                ></textarea>
-                <Show when=move || ghost().is_some() && text.with(String::is_empty)>
-                    <span class="tab-hint">"Tab / \u{2192} fills in"</span>
-                </Show>
-                <div class="composer-actions">
-                    <input type="file" accept="image/png,image/jpeg" multiple hidden node_ref=picker
-                        on:change=move |ev| {
-                            if let Some(input) = super::pictures::input_of(&ev) {
-                                super::pictures::pick(&input, pick_id.clone());
-                            }
-                        } />
-                    <button class="icon round" title="Attach pictures" aria-label="Attach pictures" data-ui="composer.attach" on:click=move |_| {
-                        if let Some(input) = picker.get() {
-                            input.click();
-                        }
-                    }><Icon name=IconName::Plus /></button>
-                    <super::controls::Access id=access_id chat />
-                    <div class="composer-submit">
-                        <Show when=working>
-                            <button class="ghost" data-ui="composer.stop" on:click=move |_| stop.run(()) title="Stop the turn">
-                                <Icon name=IconName::Square />"Stop"
-                            </button>
-                            <button class="ghost" data-ui="composer.send_now" on:click=move |_| send.run(true)
-                                title="Interrupt and send this now">"Send now"</button>
-                        </Show>
-                        <button class=move || if dictation.get() == Dictation::Listening { "icon round live" } else { "icon round" }
-                            data-ui="composer.dictate" on:click=toggle_dictation
-                            title=move || match dictation.get() {
-                                Dictation::Idle => "Dictate",
-                                Dictation::Listening => "Stop dictating",
-                                Dictation::Transcribing => "Writing it down",
-                            }>
-                            <Icon name=IconName::Mic />
-                        </button>
-                        <button class="primary round" data-ui="composer.send" on:click=move |_| send.run(false)
-                            title=move || if working() { "Queue it" } else { "Send" }>
-                            <Icon name=IconName::ArrowUp />
-                        </button>
-                    </div>
-                </div>
-            </div>
-            <div class="composer-under">
-                <super::controls::Mode />
-                <Show when=move || voice::speaking()><span class="muted">"speaking\u{2026}"</span></Show>
-                <super::controls::Model id=id.clone() chat />
-            </div>
-            <super::controls::Context chat />
-        </div>
-    }
+           <div class="composer-wrap">
+               {panel_open.then(|| view! { <super::panel::Panel /> })}
+               // Pictures dropped anywhere on the box, not only on its text, are added; a drop
+               // that missed the text would otherwise open the file in place of the page.
+               <div class="composer"
+                   on:dragover=move |ev: leptos::ev::DragEvent| ev.prevent_default()
+                   on:drop=move |ev: leptos::ev::DragEvent| {
+                       ev.prevent_default();
+                       super::pictures::add_files(super::pictures::dropped(&ev), drop_id.clone());
+                   }
+                   class:glow=move || app.status.with(|s| s.as_ref().is_none_or(|s| s.composer_glow))
+                   class:suggesting=move || ghost().is_some() && text.with(String::is_empty)>
+                   <Show when=move || !suggestions().is_empty()>
+                       <ul class="suggest">
+                           <For each=suggestions key=|entry| entry.2.clone() let:entry>
+                               <li data-ui="composer.suggestion" on:click=move |_| {text.set(entry.2.clone());if let Some(a)=area.get_untracked(){let _=a.focus();}}>
+                                   <b>{entry.0}</b>" "<span class="muted">{entry.1}</span>
+                               </li>
+                           </For>
+                       </ul>
+                   </Show>
+                   <Show when=move ||selected.with(|s|!s.is_empty())>
+    <div class="quote-choice"><button class="ghost" on:click=move |_|{quotes.update(|q|q.push(selected.get_untracked()));selected.set(String::new());if let Some(a)=area.get_untracked(){let _=a.focus();}}>"Add to chat"</button>
+    <button class="icon" aria-label="Dismiss selection" on:click=move |_|selected.set(String::new())><Icon name=IconName::Close /></button></div>
+    </Show>
+    <div class="quote-chips">{move ||quotes.get().into_iter().enumerate().map(|(i,q)|{
+    let title=format!("“{}”",q.chars().take(80).collect::<String>());
+    view!{<span><button class="ghost" title="Preview quote" on:click=move |_|{preview.set(q.clone());if let Some(d)=dialog.get_untracked(){let _=d.show_modal();}}>{title}</button>
+    <button class="icon" aria-label="Remove quote" on:click=move |_|quotes.update(|qs|{qs.remove(i);})><Icon name=IconName::Close /></button></span>}
+    }).collect_view()}</div>
+    <dialog class="quote-preview" node_ref=dialog><form method="dialog"><button class="icon" aria-label="Close preview"><Icon name=IconName::Close /></button></form><article>{move ||preview.get()}</article></dialog>
+                   <super::pictures::Strip pictures />
+                   <textarea
+                       node_ref=area
+                       rows="1"
+                       placeholder=move || ghost().unwrap_or_else(|| PLACEHOLDER.to_owned())
+                       prop:value=move || text.get()
+                       on:input=move |ev| text.set(event_target_value(&ev))
+                       on:keydown=on_key
+                       on:paste=move |ev: leptos::ev::ClipboardEvent| {
+                           let files = super::pictures::pasted(&ev);
+                           if !files.is_empty() {
+                               ev.prevent_default();
+                               super::pictures::add_files(files, paste_id.clone());
+                           }
+                       }
+                   ></textarea>
+                   <Show when=move || ghost().is_some() && text.with(String::is_empty)>
+                       <span class="tab-hint">"Tab / \u{2192} fills in"</span>
+                   </Show>
+                   <div class="composer-actions">
+                       <input type="file" accept="image/png,image/jpeg" multiple hidden node_ref=picker
+                           on:change=move |ev| {
+                               if let Some(input) = super::pictures::input_of(&ev) {
+                                   super::pictures::pick(&input, pick_id.clone());
+                               }
+                           } />
+                       <button class="icon round" title="Attach pictures" aria-label="Attach pictures" data-ui="composer.attach" on:click=move |_| {
+                           if let Some(input) = picker.get() {
+                               input.click();
+                           }
+                       }><Icon name=IconName::Plus /></button>
+                       <super::controls::Access id=access_id chat />
+                       <div class="composer-submit">
+                           <Show when=working>
+                               <button class="ghost" data-ui="composer.stop" on:click=move |_| stop.run(()) title="Stop the turn">
+                                   <Icon name=IconName::Square />"Stop"
+                               </button>
+                               <button class="ghost" data-ui="composer.send_now" on:click=move |_| send.run(true)
+                                   title="Interrupt and send this now">"Send now"</button>
+                           </Show>
+                           <button class=move || if dictation.get() == Dictation::Listening { "icon round live" } else { "icon round" }
+                               data-ui="composer.dictate" on:click=toggle_dictation
+                               title=move || match dictation.get() {
+                                   Dictation::Idle => "Dictate",
+                                   Dictation::Listening => "Stop dictating",
+                                   Dictation::Transcribing => "Writing it down",
+                               }>
+                               <Icon name=IconName::Mic />
+                           </button>
+                           <button class="primary round" data-ui="composer.send" on:click=move |_| send.run(false)
+                               title=move || if working() { "Queue it" } else { "Send" }>
+                               <Icon name=IconName::ArrowUp />
+                           </button>
+                       </div>
+                   </div>
+               </div>
+               <div class="composer-under">
+                   <super::controls::Mode id=id.clone() chat options=modes />
+                   <Show when=move || voice::speaking()><span class="muted">"speaking\u{2026}"</span></Show>
+                   <super::controls::Model id=id.clone() chat />
+               </div>
+               <super::controls::Context chat />
+           </div>
+       }
 }
 
 /// `/graph [update|path]` as the argument it carries; none for any other text. The server

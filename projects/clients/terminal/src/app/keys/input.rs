@@ -3,7 +3,7 @@
 use super::QUIT_WINDOW;
 use crate::app::{Action, App, Focus, Panel, QueueButton, commands};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use dusk_protocol::text::ListKey;
+use dusk_client_ui::composer::ListKey;
 use std::time::Instant;
 
 impl App {

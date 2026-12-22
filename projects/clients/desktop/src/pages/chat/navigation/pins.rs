@@ -394,3 +394,34 @@ pub fn fork_button(
             ),
     )
 }
+
+pub fn delete_button(
+    ws: &Workspace,
+    shown: &str,
+    at: usize,
+    cx: &mut Context<Workspace>,
+) -> Option<Button> {
+    let chat = ws.chats.get(shown)?;
+    if chat.working || chat.compacting || ws.archive.hides(shown) {
+        return None;
+    }
+    let message_id = chat.message_id(at)?.to_owned();
+    let thread_id = shown.to_owned();
+    Some(
+        Button::new(SharedString::from(format!("delete-{shown}-{at}")))
+            .ghost()
+            .small()
+            .icon(IconName::Delete)
+            .tooltip("Delete only this message")
+            .on_press(
+                "chat.delete_message",
+                cx.listener(move |ws, _, _, cx| {
+                    ws.modal = Some(crate::modal::Modal::DeleteMessage {
+                        thread_id: thread_id.clone(),
+                        message_id: message_id.clone(),
+                    });
+                    cx.notify()
+                }),
+            ),
+    )
+}

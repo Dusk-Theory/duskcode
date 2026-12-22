@@ -3,7 +3,7 @@
 
 pub mod edge;
 pub mod flyout;
-pub mod fog;
+
 pub mod inspector;
 pub mod rail;
 pub mod sidebar;

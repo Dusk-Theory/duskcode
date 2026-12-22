@@ -41,8 +41,8 @@ pub struct ToolContext {
 }
 
 impl ToolContext {
-    /// The policy that decides a request: the thread's own mode when it has one, the
-    /// default in the settings otherwise. A failed read falls back to the settings.
+    /// The policy that decides a request: the closest override in this chat or
+    /// the configured default. A failed lookup must not widen access.
     /// Sandbox without a plugin that confines commands asks as Ask does: nothing would
     /// keep a command it let through to the project.
     pub async fn approvals_policy(&self) -> ApprovalPolicy {
@@ -58,12 +58,12 @@ impl ToolContext {
         let Some(state) = &self.state else {
             return self.config.approvals();
         };
-        match state.thread_approvals(&self.thread_id).await {
+        match state.tool_approvals(&self.thread_id).await {
             Ok(Some(policy)) => policy,
             Ok(None) => self.config.approvals(),
             Err(error) => {
                 tracing::warn!("cannot read the thread's approval mode: {error:#}");
-                self.config.approvals()
+                ApprovalPolicy::Ask
             }
         }
     }
@@ -86,25 +86,6 @@ impl ToolContext {
                 .await?;
         }
         Ok(resolved)
-    }
-
-    /// Asks before a file outside the tools' folders is written, showing the change;
-    /// `resolve` asks the same for a path alone.
-    pub async fn approve_write(&self, path: &std::path::Path, diff: Option<String>) -> Result<()> {
-        let approvals = self
-            .approvals
-            .as_ref()
-            .context("path is outside the working directory and the thread workspace")?;
-        let policy = self.approvals_policy().await;
-        approvals
-            .ask_write(
-                &self.thread_id,
-                path.to_owned(),
-                diff,
-                self.progress.clone(),
-                policy,
-            )
-            .await
     }
 
     /// Screen actions, asked as one request: see [`Approvals::ask_all`]. The screen needs
@@ -195,38 +176,9 @@ impl ToolContext {
             .ask(&self.thread_id, request, self.progress.clone(), policy)
             .await
     }
-
-    /// A step on the user's own work, asked every time in every mode but full access,
-    /// which asks nothing (`Approvals::ask_always`). Refused at once where nobody can
-    /// answer: no approvals here, or a chat the timetable or a headless run started.
-    pub async fn ask_always(&self, action: &str) -> Result<()> {
-        if self.approvals_policy().await == ApprovalPolicy::FullAccess {
-            return Ok(());
-        }
-        let nobody = format!(
-            "git: {action} needs the user's yes, and nobody can answer in this chat; leave \
-             it to the user"
-        );
-        let approvals = self.approvals.as_ref().context(nobody.clone())?;
-        if let Some(state) = &self.state {
-            let chat = state.root_thread(&self.thread_id).await?;
-            let thread = state
-                .load_thread(&chat)
-                .await?
-                .with_context(|| format!("no chat {chat}"))?;
-            anyhow::ensure!(!UNATTENDED.contains(&thread.source.as_str()), "{nobody}");
-        }
-        let request = Request::Git {
-            action: action.to_owned(),
-        };
-        approvals
-            .ask_always(&self.thread_id, request, self.progress.clone())
-            .await
-    }
 }
 
-/// The sources of chats nobody who may change the settings is there to answer: the
-/// timetable's runs, a headless `duskcode run` (`cli`) and the evals' tasks.
+/// Headless chats have no owner present to answer settings requests.
 pub(crate) const UNATTENDED: [&str; 3] = ["schedule", "cli", "evals"];
 
 impl ToolContext {

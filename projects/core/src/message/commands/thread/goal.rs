@@ -1,10 +1,10 @@
 //! `/goal <condition>` sets the chat's goal and starts a turn on it at once; `/goal`
 //! alone shows it, and `/goal clear` (or stop, off, reset, none, cancel) removes it.
 
-use crate::runtime::{
-    ThreadEvent,
+use crate::{
     agent::Agent,
-    goal::command::{self as goal, GoalAction},
+    agent::goals::command::{self as goal, GoalAction},
+    runtime::ThreadEvent,
 };
 
 pub async fn run(agent: &Agent, argument: Option<&str>) {

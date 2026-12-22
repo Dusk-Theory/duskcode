@@ -51,6 +51,10 @@ pub enum ThreadRequest {
     Tasks {
         thread_id: String,
     },
+    DeleteMessage {
+        thread_id: String,
+        message_id: String,
+    },
     /// Deletes a task of the thread's board with its steps; one the team gave out is
     /// refused. Every client showing the thread gets its tasks again as
     /// `ThreadEvent::Tasks`.
@@ -137,6 +141,11 @@ pub enum ThreadRequest {
         thread_id: String,
         id: u64,
         decision: Decision,
+    },
+    /// Select a mode in one chat. None cycles to the next mode.
+    SetMode {
+        thread_id: String,
+        name: Option<String>,
     },
     /// The thread's own approval mode; `None` goes back to the default in settings.
     SetApprovals {

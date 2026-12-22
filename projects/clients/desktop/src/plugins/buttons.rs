@@ -136,7 +136,7 @@ pub fn square(
 ) -> Stateful<Div> {
     let theme = cx.theme();
     let id = id(button);
-    let running = ws.plugins.pressing.contains(&id);
+    let running = running(ws, &id);
     let selected = theme.list_active;
     let color = if running {
         theme.foreground
@@ -194,11 +194,18 @@ impl Workspace {
         if !self.plugins.pressing.insert(id.clone()) {
             return;
         }
+        // The user can right-click a chat from another project without opening it.
+        let project = match thread.as_deref() {
+            Some(id) => self
+                .threads
+                .iter()
+                .find(|t| t.id == id)
+                .and_then(|t| t.project.clone()),
+            None => self.selected_project().map(|p| p.dir.display().to_string()),
+        };
         let thread = thread.or_else(|| self.shown.clone());
         let context = PressContext {
-            project: self
-                .selected_project()
-                .map(|project| project.dir.display().to_string()),
+            project,
             thread: thread.clone(),
             file: None,
         };
@@ -255,4 +262,8 @@ impl Workspace {
             },
         );
     }
+}
+
+pub fn running(ws: &Workspace, id: &Id) -> bool {
+    ws.plugins.pressing.contains(id)
 }

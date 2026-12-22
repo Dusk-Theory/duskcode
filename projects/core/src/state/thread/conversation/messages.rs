@@ -433,10 +433,12 @@ pub async fn insert_message(
             tool_calls_json, tool_call_id, request_uid, content_tokens, tool_calls_tokens,
             reasoning_tokens, created_at, from_thread_id, artifacts_json, from_job_id,
             goal_verdict)
-         VALUES (?, ?, (SELECT COALESCE(MAX(sequence), 0) + 1 FROM messages WHERE thread_id = ?),
+         VALUES (?, ?, 1 + MAX((SELECT COALESCE(MAX(sequence),0) FROM messages WHERE thread_id=?),
+                   (SELECT COALESCE(MAX(last_sequence),0) FROM turns WHERE thread_id=?)),
             ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *",
     )
     .bind(Uuid::now_v7().to_string())
+    .bind(thread_id)
     .bind(thread_id)
     .bind(thread_id)
     .bind(message.role.as_str())

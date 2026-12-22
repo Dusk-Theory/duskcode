@@ -233,12 +233,60 @@ pub fn base_url(text: &str, allow_http: bool) -> Result<Url> {
 
 /// No redirects, so a key never follows one; no total timeout, which would cut long
 /// streams. Requests bound their own duration.
-pub fn client() -> Result<Client> {
+fn builder() -> reqwest::ClientBuilder {
     Client::builder()
         .redirect(Policy::none())
         .retry(reqwest::retry::never())
         .connect_timeout(Duration::from_secs(10))
         .read_timeout(STREAM_IDLE_TIMEOUT)
+}
+
+pub struct Pool {
+    clients: Vec<Client>,
+    next: std::sync::atomic::AtomicUsize,
+}
+impl Pool {
+    pub fn new(config: &crate::config::ProviderConfig) -> Result<Self> {
+        let mut clients = Vec::new();
+        ensure!(
+            config.proxy_pool.len() <= 128,
+            "Maximum 128 proxies per provider"
+        );
+        for (index, key) in config.proxy_pool.iter().enumerate() {
+            let raw = &key.0;
+            let invalid = || anyhow!("Invalid proxy on line {}", index + 1);
+            let url = Url::parse(raw).map_err(|_| invalid())?;
+            if raw.len() > 4096
+                || raw.contains(|c: char| c.is_whitespace() || c.is_control() || c == '\\')
+                || !raw.contains("://")
+                || !matches!(url.scheme(), "http" | "https" | "socks5" | "socks5h")
+                || url.host().is_none()
+                || url.port() == Some(0)
+                || !matches!(url.path(), "" | "/")
+                || url.query().is_some()
+                || url.fragment().is_some()
+            {
+                return Err(invalid());
+            }
+            let proxy = reqwest::Proxy::all(url).map_err(|_| invalid())?;
+            clients.push(builder().proxy(proxy).build().map_err(|_| invalid())?);
+        }
+        if clients.is_empty() {
+            clients.push(client()?);
+        }
+        Ok(Self {
+            clients,
+            next: Default::default(),
+        })
+    }
+    pub fn next(&self) -> &Client {
+        &self.clients
+            [self.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % self.clients.len()]
+    }
+}
+
+pub fn client() -> Result<Client> {
+    builder()
         .build()
         .map_err(|_| anyhow!("cannot build provider HTTP client"))
 }
@@ -599,5 +647,61 @@ mod tests {
                 assert!(!text.contains(secret), "{secret} in {text}");
             }
         }
+    }
+}
+
+#[tokio::test]
+async fn proxy_pool_rotates_and_rejects_bad_urls() {
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+    let mut settings: crate::config::ProviderConfig =
+        serde_json::from_value(serde_json::json!({"base_url":"https://example.invalid"})).unwrap();
+    for scheme in ["https", "socks5", "socks5h"] {
+        settings.proxy_pool = vec![crate::config::ApiKey(format!(
+            "{scheme}://user:secret@localhost:1080"
+        ))];
+        assert!(Pool::new(&settings).is_ok());
+        assert!(!format!("{settings:?}").contains("secret"));
+    }
+    settings.proxy_pool = vec![crate::config::ApiKey(
+        "ftp://user:secret@localhost:1080".into(),
+    )];
+    assert!(
+        !Pool::new(&settings)
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("secret")
+    );
+    settings.proxy_pool.clear();
+    for index in 0..2 {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        settings.proxy_pool.push(crate::config::ApiKey(format!(
+            "http://user:secret@{}",
+            listener.local_addr().unwrap()
+        )));
+        tokio::spawn(async move {
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut buf = [0; 4096];
+                let count = stream.read(&mut buf).await.unwrap();
+                let request = String::from_utf8_lossy(&buf[..count]).to_lowercase();
+                assert!(request.contains("proxy-authorization: basic "));
+                stream.write_all(format!("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 1\r\n\r\n{index}").as_bytes()).await.unwrap();
+            }
+        });
+    }
+    let pool = Pool::new(&settings).unwrap();
+    for expected in ["0", "1", "0", "1"] {
+        let reply = pool
+            .next()
+            .get("http://example.invalid/")
+            .timeout(Duration::from_secs(3))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(reply.text().await.unwrap(), expected);
     }
 }

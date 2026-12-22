@@ -151,10 +151,9 @@ async fn facts_written_on_a_branch_reach_the_project_when_it_merges() {
     assert_eq!(a.summary, "Counts to two.");
     assert!(state.graph_file(project, "b.txt").await.unwrap().is_none());
 
-    let work::Done::Finished(text) = work::merge(&there, &state, &made).await.unwrap() else {
-        panic!("the merge waits");
-    };
-    assert!(text.contains("Merged"), "{text}");
+    super::run(&repo, &["merge", "--ff-only", &made.branch]);
+    state.graph_branch_fold(&made.dir, project).await.unwrap();
+    state.remove_thread_worktree(&made.thread_id).await.unwrap();
     assert!(!state.graph_branch(&made.dir).await.unwrap());
     assert!(
         state
@@ -189,9 +188,7 @@ async fn an_abandoned_branch_takes_its_facts_along() {
     call(&there, summary("Only a guess.")).await.unwrap();
     assert!(state.graph_branch(&made.dir).await.unwrap());
 
-    let work::Done::Finished(_) = work::abandon(&there, &state, &made).await.unwrap() else {
-        panic!("not abandoned");
-    };
+    state.remove_thread_worktree(&made.thread_id).await.unwrap();
     assert!(!state.graph_branch(&made.dir).await.unwrap());
     assert!(
         state

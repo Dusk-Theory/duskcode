@@ -90,8 +90,8 @@ Its arguments are a `Diagram` (`thread/block/diagram/`): a `kind` (`flow`,
 `architecture`, `sequence`, `timeline`, `tree`, `state`), `nodes`, `edges`, and optional
 `title`, `direction`, `groups`, `legend`; at most 24 nodes and 40 edges, every id named
 once and every reference one of them. The result is `Block::Diagram(diagram).text()`,
-under the heading `Diagram:`. The protocol lays it out (`diagram::layout`) for the desktop
-and the web page; the terminal writes it as text in reading order.
+under the heading `Diagram:`. Desktop and web use `dusk_client_ui::diagram::layout`.
+The terminal uses the reading order from `dusk_protocol::thread::diagram::order`.
 
 ## Adding a kind
 

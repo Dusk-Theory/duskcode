@@ -8,7 +8,7 @@ use crate::{
 use anyhow::{Context, Result, bail, ensure};
 use dusk_protocol::{client::ProviderTarget, model::ProviderStatus};
 
-use crate::runtime::{model_choice::check_provider, start::pick_if_empty};
+use crate::{agent::model::discovery::pick_if_empty, agent::model::selection::check_provider};
 use std::sync::Arc;
 
 /// A provider's name is this long at most; it shows in `provider/model`.
@@ -57,6 +57,7 @@ fn new_provider(
         base_url,
         // A pasted key often carries a newline or a space, which the provider rejects.
         api_key: ApiKey(checked_key(api_key.unwrap_or_default())?),
+        proxy_pool: vec![],
         inline_tags: false,
         allow_http: false,
         prices: Default::default(),
@@ -101,6 +102,64 @@ impl Runtime {
         let status = check_provider(name, provider, Some(settings)).await;
         self.learn_model(std::slice::from_ref(&status));
         Ok(status)
+    }
+
+    pub fn provider_proxy(&self, name: &str, lines: Option<String>) -> Result<String> {
+        fn display(pool: &[ApiKey]) -> String {
+            pool.iter()
+                .enumerate()
+                .map(|(i, k)| {
+                    if let Some((scheme, rest)) = k.0.split_once("://")
+                        && let Some((_, addr)) = rest.rsplit_once('@')
+                    {
+                        format!("@{} {scheme}://{addr}", i + 1)
+                    } else {
+                        k.0.clone()
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        }
+        let config = &self.launcher.config;
+        if let Some(lines) = lines {
+            config.try_update(|before| {
+                let mut saved = before
+                    .providers()
+                    .get(name)
+                    .cloned()
+                    .context("Unknown provider")?;
+                let labels = display(&saved.proxy_pool);
+                let mut pool = vec![];
+                for line in lines.lines().map(str::trim).filter(|s| !s.is_empty()) {
+                    ensure!(pool.len() < 128, "Maximum 128 proxies per provider");
+                    let key = if line.starts_with('@') {
+                        let index = labels
+                            .lines()
+                            .position(|v| v == line)
+                            .context("Replace the entire masked line or leave it unchanged")?;
+                        saved.proxy_pool[index].clone()
+                    } else {
+                        ApiKey(line.to_owned())
+                    };
+                    pool.push(key);
+                }
+                saved.proxy_pool = pool;
+                crate::providers::transport::http::Pool::new(&saved)?;
+                crate::providers::validate_provider(name, &saved)?;
+                let mut next = before.clone();
+                next.set_provider(name.to_owned(), saved);
+                Ok(next)
+            })?;
+            self.reconnect_provider(name, None)?;
+        }
+        Ok(display(
+            &config
+                .current()
+                .providers()
+                .get(name)
+                .context("Unknown provider")?
+                .proxy_pool,
+        ))
     }
 
     /// Builds the connection of a saved provider anew, with a new key when one is given. The
@@ -385,6 +444,39 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn proxy_pool_roundtrip_masks_credentials() {
+        let root = crate::testing::temp_dir("proxy-save");
+        let paths = crate::init::paths::Paths::new(root.join("config"), root.join("work"));
+        let runtime = Runtime::start(paths, Some(root.join("state.db")))
+            .await
+            .unwrap();
+        let first = serve("200 OK", r#"{"data":[{"id":"a"}]}"#).await;
+        let name = runtime
+            .connect_provider(
+                ProviderKind::OpenAiCompatible.into(),
+                None,
+                first,
+                Some("k".into()),
+            )
+            .unwrap();
+        model_after_connect(&runtime).await;
+        let proxy = |lines: Option<&str>| runtime.provider_proxy(&name, lines.map(str::to_owned));
+        let safe = proxy(Some(
+            "socks5h://user:secret@localhost:1001\nhttp://localhost:2020",
+        ))
+        .unwrap();
+        assert_eq!(safe, "@1 socks5h://localhost:1001\nhttp://localhost:2020");
+        assert!(proxy(Some("bad://user:secret@localhost:12")).is_err());
+        assert_eq!(proxy(None).unwrap(), safe);
+        proxy(Some(&safe)).unwrap();
+        assert!(
+            runtime.config().current().providers()[&name].proxy_pool[0]
+                .0
+                .contains("secret")
+        );
+        assert_eq!(proxy(Some("")).unwrap(), "");
+    }
+    #[tokio::test]
     async fn the_first_provider_connected_becomes_the_model_and_a_second_does_not() {
         let root = crate::testing::temp_dir("connect-picks-model");
         let paths = crate::init::paths::Paths::new(root.join("config"), root.join("work"));
@@ -448,7 +540,7 @@ mod tests {
         // A model the provider itself lists under the name is still chosen.
         let config = runtime.config().current();
         assert!(
-            crate::runtime::model_choice::Choice::pick_named(
+            crate::agent::model::selection::Choice::pick_named(
                 &config,
                 &format!("{name}/custom"),
                 None
@@ -466,14 +558,15 @@ mod tests {
         )
         .unwrap();
         assert!(
-            crate::runtime::model_choice::Choice::pick_named(&old, "custom/a", None)
+            crate::agent::model::selection::Choice::pick_named(&old, "custom/a", None)
                 .await
                 .is_ok()
         );
-        let refused = crate::runtime::model_choice::Choice::pick_named(&old, "custom/Custom", None)
-            .await
-            .err()
-            .unwrap();
+        let refused =
+            crate::agent::model::selection::Choice::pick_named(&old, "custom/Custom", None)
+                .await
+                .err()
+                .unwrap();
         assert!(format!("{refused:#}").contains("reserved system name"));
     }
 

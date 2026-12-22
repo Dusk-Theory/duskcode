@@ -9,7 +9,7 @@ use anyhow::Result;
 
 use crate::{
     project::episodes::saved_dir,
-    state::{State, ThreadWorktree, graph::branch_key},
+    state::{State, graph::branch_key},
 };
 
 /// The graph of a folder.
@@ -67,16 +67,4 @@ async fn existing(state: &State, dir: &str) -> Result<Option<String>> {
         return Ok(Some(project));
     }
     Ok(state.graph_branch(dir).await?.then(|| branch_key(dir)))
-}
-
-/// Folds the graph of `worktree`'s branch into the graph of the folder it merges into,
-/// before the record goes and takes the copy along. Says how many files it folded.
-pub async fn fold(state: &State, worktree: &ThreadWorktree) -> Result<usize> {
-    if !state.graph_branch(&worktree.dir).await? {
-        return Ok(0);
-    }
-    let into = owner(state, Path::new(&worktree.worktree_of), true)
-        .await?
-        .map_or_else(|| worktree.project.clone(), |owner| owner.key);
-    state.graph_branch_fold(&worktree.dir, &into).await
 }

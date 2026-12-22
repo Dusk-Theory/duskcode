@@ -94,6 +94,14 @@ pub enum SettingsRequest {
     RemoveProvider {
         name: String,
     },
+    ProviderProxy {
+        name: String,
+        lines: Option<Secret>,
+    },
+    WebControl {
+        writable: Option<bool>,
+        undo: bool,
+    },
     /// Switches a saved provider on or off; its key stays. Off is refused while its model
     /// is the chosen one.
     ProviderEnabled {

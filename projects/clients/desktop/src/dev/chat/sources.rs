@@ -114,3 +114,42 @@ pub fn open(ws: &mut Workspace, kind: &str, cx: &mut Context<Workspace>) {
     }));
     cx.notify();
 }
+
+pub(crate) fn pictures(ws: &mut Workspace, album: bool, png: Vec<u8>) {
+    use crate::pages::chat::{
+        messages::SentPicture,
+        transcript::{Item, Transcript},
+    };
+    let image = Arc::new(Image::from_bytes(ImageFormat::Png, png));
+    let thread = "shot".to_owned();
+    let mut chat = Transcript::default();
+    let mut text = "Here is the layout".to_owned();
+    for i in 0..if album { 8 } else { 1 } {
+        let name = if i == 0 {
+            "diagram.png".to_owned()
+        } else {
+            format!("diagram-{i}.png")
+        };
+        text.push('\n');
+        text.push_str(&dusk_protocol::thread::source_tag(&name));
+        ws.sent_pictures
+            .insert((thread.clone(), name), SentPicture::Ready(image.clone()));
+    }
+    if album {
+        text.push_str("\n<source>notes.md</source>\n/Users/demo/attachments/report.pdf");
+    }
+    chat.push(
+        Item::User {
+            text,
+            sequence: Some(1),
+            answered: Vec::new(),
+        },
+        0,
+    );
+    if album {
+        chat.push(Item::Assistant{text:"See [Rust documentation](https://doc.rust-lang.org/book/) and https://github.com/rust-lang/rust for details.".into(),reasoning:String::new()},0);
+    }
+    ws.chats.insert(thread.clone(), chat);
+    ws.shown = Some(thread);
+    ws.center = crate::workspace::Center::Chat;
+}

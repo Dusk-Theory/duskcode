@@ -8,7 +8,8 @@ use dusk_protocol::thread::{PlanPage, Task, TaskDuty, Team};
 use tracing::warn;
 
 use crate::{
-    runtime::{Runtime, team::at_once_setting},
+    modes::team::at_once_setting,
+    runtime::Runtime,
     state::{PassedBy, PlanError, PlanStatus, TeamError, timestamp_ms},
 };
 

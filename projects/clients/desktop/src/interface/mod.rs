@@ -10,6 +10,7 @@
 
 pub mod carry;
 mod choice;
+#[cfg(unix)]
 mod handoff;
 pub mod launch;
 pub mod picker;

@@ -6,8 +6,8 @@ use dusk_protocol::thread::TurnWait;
 use dusk_protocol::tools::Question;
 
 use super::ThreadRunner;
+use crate::agent::{Decision, Input, Recovered};
 use crate::runtime::ThreadEvent;
-use crate::runtime::agent::{Decision, Input, Recovered};
 use crate::state::{PendingMessage, Turn};
 
 /// How a thread goes on after what a restart found.

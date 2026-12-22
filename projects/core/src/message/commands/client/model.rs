@@ -5,9 +5,9 @@
 use anyhow::{Context, Result};
 
 use crate::providers::ProviderRegistry;
-use crate::runtime::{
-    Runtime,
-    model_choice::{Choice, ProviderStatus, check_provider, check_providers},
+use crate::{
+    agent::model::selection::{Choice, ProviderStatus, check_provider, check_providers},
+    runtime::Runtime,
 };
 
 pub async fn check(runtime: &Runtime) -> Result<Vec<ProviderStatus>> {

@@ -1,10 +1,77 @@
 # Changelog
 
 What changed in each release. A release's section here is also its notes on GitHub.
-Nightly versions are pre-releases tagged on main; full releases are tagged on `release/X.Y`
-branches after end-to-end testing. Entries of unreleased changes live in `changes/`.
+Stable releases are tagged on `main`. Entries of unreleased changes live in `changes/`.
 
 ## Unreleased
+
+## 0.82.0 - 2026-12-22
+
+### Added
+
+- Desktop: richer Markdown, tables with copy actions, cards, charts, galleries and interactive checklists. The inspector shows progress and output counts. Files and pictures are copied into chat storage when attached.
+
+- Desktop on macOS opens the PentaCore memory dashboard from the local connector and plugin details.
+
+- Desktop: selected quotes appear as removable composer attachments. Click a quote to read the entire passage before sending it.
+
+- Desktop and web can remove individual chat messages and configure a proxy or rotating proxy pool per provider. Web Access controls browser edits and lets you undo saved changes during the current session.
+
+- Windows AMD64 desktop with a portable ZIP, PowerShell terminal and agent shell via Git for Windows. CI builds the app with MSVC and checks the extracted package.
+
+- Desktop Appearance includes an optional WGSL and GLSL background editor with animated previews. Usage shows tokens, calls and distinct chats by provider and model. Hover over the context ring to see available tokens, the largest sources and estimated savings.
+
+- When a chat exceeds the active model’s context limit, `/compact` asks before processing it in batches estimated at up to 80% of the window. Only the completed summary replaces context.
+
+- Start a temporary chat from a project folder on desktop and web. The permanent temporary chat buttons open a chat in Recent outside projects.
+
+### Changed
+
+- Desktop: type @ for attachments and skill actions or / to select a skill inside a message. Tab accepts the suggested follow-up. Agents see the current Git branch and use the shell for file operations. Skill creation supports reviewing public Markdown and GitHub links.
+
+- Desktop: select a passage to quote it in this chat or a side chat. Scroll while selecting, compare two chart series, reset checklists and preview file changes in the inspector. Agents can run independent shell reads together, review verified workflows for reusable skills and preserve corrections across context summaries.
+
+- Desktop: hover over the model button, a model in the picker or the name above the effort slider to read the full provider and model ID.
+
+- Desktop: drag either side of a side panel or terminal border to resize it immediately. Chat titles have more room and show their full text sooner. Open folders and unread chats are distinguished without arrows or dots. Copy and Run stay in view when scrolling through a long code block.
+
+- Sent photos and files appear in separate scrollable strips above the message. Browse photos with the arrow keys and read highlighted commands in expanded steps. On desktop, Sources collects links shared by agents, message history stays open until dismissed, and the composer handle moves smoothly in both directions.
+
+- Large identical successful command results in one turn can use history references. Automatic compaction checks savings from older results first and records links to recent user corrections. The desktop mode picker groups direct work, delegation and custom modes.
+
+- Web now shares the desktop mode picker groups, skill shortcuts, quote previews, working sky settings and smoother Thinking animation. New messages and deletions update the transcript without reopening the chat.
+
+- Desktop: choose Minimalist stars or the Enchanted sky with a crescent that rises on the left and sets on the right in Settings → Appearance. Shooting stars vary in speed and angle, with fading trails in dark and light themes. The sky fades when work pauses or ends.
+
+- Organized desktop, browser and terminal code by feature and added a guide to client modules.
+
+- Large tool lists now load optional schemas on demand when the stable prefix is enabled. Standard compaction with output stubs uses a smaller request and a separate cache key. Forks and custom summary instructions keep their full context.
+
+- Dragging files anywhere over the chat highlights only the composer. The highlight stays above the transcript fade.
+
+- Separated agent behavior, execution modes, runtime services and shared client presentation, and updated the contributor map.
+
+- Chats detect common project manifests and verification commands. Identical read results can share a history reference across different read commands. Project search returns short excerpts from other visible chats in the same saved project.
+
+- Usage separates skill creation, edits, deletions and undos. Counts survive diff expiry and use each event's date. Explicit feedback can reopen a skill review, with a single reload reminder after saving.
+
+### Fixed
+
+- Desktop: when a provider cannot be saved during setup or in Settings, the form keeps the API key for another try and shows the reason beside Connect. A late model check no longer hides a save error.
+
+- Chat mode stays with its conversation across messages and restarts. The default applies to new chats. Automatic context sizing reads additional provider formats, preserves cached limits and falls back to 256,000 tokens for unknown models.
+
+- Chat answers distinguish research from project changes and check the coverage of exhaustive lists. Delegated tools inherit the chat's access policy unless a closer override exists. The terminal shows the current tab's access and mode, and open clients receive access changes.
+
+- Chat summaries focus on decisions, changes and outstanding checks. Duskcode no longer appends a catalogue of tool calls. Automatic compaction skips large successful file inspections and shortens long command logs while keeping the original history.
+
+- An agent that keeps reading unchanged results can finish from existing evidence even when parallel calls change order. Repetitive lists with new numbering trigger a retry. Two consecutive empty completions with confirmed zero output tokens stop automatic retries. Shell errors explain missing ripgrep and incompatible shell syntax.
+
+- Windows startup no longer renames a temporary directory while its lock file is open. The packaged application checks workspace creation and cleanup during installation verification.
+
+### Removed
+
+- Removed the read_file, search_files, edit_file, write_file, changes and branch tools from every mode and agent. Removed the planning shortcut from the desktop @ menu. Plan remains available in the mode selector.
 
 ## 0.81.0 - 2026-12-18
 

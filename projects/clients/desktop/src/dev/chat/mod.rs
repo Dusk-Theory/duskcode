@@ -4,7 +4,7 @@
 pub(super) mod away;
 pub(super) mod blocks;
 pub(super) mod diagrams;
+pub(super) mod fixtures;
 pub(super) mod goal;
 pub(super) mod keys;
-pub(super) mod polish;
 pub(super) mod sources;

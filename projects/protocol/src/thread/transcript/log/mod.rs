@@ -258,6 +258,7 @@ pub struct ChatLog<L = Infallible> {
     pub usage: Option<ThreadTokens>,
     /// What the chat cost so far, when any call's cost is known.
     pub cost: Option<String>,
+    pub mode: Option<String>,
     /// The chat's own model as `provider/model`, once the core told it; until then a
     /// client shows the one new chats start with.
     pub model: Option<String>,
@@ -332,6 +333,7 @@ impl<L> Default for ChatLog<L> {
             compactions: 0,
             usage: None,
             cost: None,
+            mode: None,
             model: None,
             effort: None,
             tasks: Vec::new(),
@@ -411,9 +413,20 @@ impl<L> ChatLog<L> {
     }
 
     /// Whether the message of the item at `index` is pinned.
+    pub fn delete_message(&mut self, message_id: &str) {
+        self.pins.retain(|p| p.message_id != message_id);
+        if let Some(at) = self.item_of(message_id) {
+            self.remove(at);
+        }
+    }
     pub fn pinned(&self, index: usize) -> bool {
         self.message_id(index)
             .is_some_and(|id| self.pins.iter().any(|pin| pin.message_id == id))
+    }
+
+    /// Together with shape(), invalidates cached projections on in-place edits.
+    pub fn content_revision(&self) -> u64 {
+        self.revisions
     }
 
     /// Changes whenever the item at `index` does.
@@ -877,6 +890,8 @@ impl<L> ChatLog<L> {
             }
             // The window it brings comes with the `Tokens` event the core sends after it,
             // so the context is told in one place.
+            ThreadEvent::AccessSelected(_) => {}
+            ThreadEvent::ModeSelected(mode) => self.mode = Some(mode),
             ThreadEvent::ModelSelected { name, effort, .. } => {
                 self.model = Some(name);
                 self.effort = effort;

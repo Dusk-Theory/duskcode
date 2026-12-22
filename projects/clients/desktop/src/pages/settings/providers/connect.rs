@@ -48,8 +48,32 @@ pub fn render(ws: &Workspace, alone: bool, cx: &mut Context<Workspace>) -> Div {
     }
 }
 
+/// Only discard the draft once the core has persisted the provider.
+fn finish_save(
+    result: anyhow::Result<String>,
+    key: &str,
+    clear: impl FnOnce(),
+) -> Result<String, String> {
+    let error = match result {
+        Ok(name) => {
+            clear();
+            return Ok(name);
+        }
+        Err(error) => error,
+    };
+    let key = key.trim();
+    let mut detail = format!("{error:#}");
+    if !key.is_empty() {
+        detail = detail.replace(key, "[redacted]");
+    }
+    Err(format!(
+        "Could not save provider. {}",
+        dusk_protocol::text::mask_keys(&detail)
+    ))
+}
+
 /// The chosen kind's mark and words, with the way back to the tiles.
-fn header(kind: &ConnectKind, cx: &mut Context<Workspace>) -> Div {
+fn header(kind: &ConnectKind, connecting: bool, cx: &mut Context<Workspace>) -> Div {
     let theme = cx.theme();
     let (muted, foreground) = (theme.muted_foreground, theme.foreground);
     div()
@@ -59,6 +83,7 @@ fn header(kind: &ConnectKind, cx: &mut Context<Workspace>) -> Div {
         .gap_3()
         .child(
             Button::new("provider-kind-back")
+                .disabled(connecting)
                 .ghost()
                 .small()
                 .icon(IconName::ArrowLeft)
@@ -93,7 +118,11 @@ fn header(kind: &ConnectKind, cx: &mut Context<Workspace>) -> Div {
 
 fn fields(ws: &Workspace, kind: ConnectKind, cx: &mut Context<Workspace>) -> Div {
     let page = &ws.providers_page;
-    let column = div().flex().flex_col().gap_4().child(header(&kind, cx));
+    let column = div()
+        .flex()
+        .flex_col()
+        .gap_4()
+        .child(header(&kind, page.connecting, cx));
     if kind.needs == Needs::SignIn {
         return column.child(super::sign_in::render(ws, &kind, cx));
     }
@@ -115,6 +144,7 @@ fn fields(ws: &Workspace, kind: ConnectKind, cx: &mut Context<Workspace>) -> Div
         for (index, (title, url)) in LOCAL_SERVERS.into_iter().enumerate() {
             presets = presets.child(
                 Button::new(("provider-preset", index))
+                    .disabled(page.connecting)
                     .outline()
                     .xsmall()
                     .label(title)
@@ -132,7 +162,12 @@ fn fields(ws: &Workspace, kind: ConnectKind, cx: &mut Context<Workspace>) -> Div
         }
         column = column.child(
             labeled("Address", "where the server is", cx)
-                .child(Input::new(&page.url).fit(Height::Form).large())
+                .child(
+                    Input::new(&page.url)
+                        .disabled(page.connecting)
+                        .fit(Height::Form)
+                        .large(),
+                )
                 .children(wrong.map(|wrong| div().small().text_color(danger).child(wrong)))
                 .child(presets),
         );
@@ -145,6 +180,7 @@ fn fields(ws: &Workspace, kind: ConnectKind, cx: &mut Context<Workspace>) -> Div
         labeled("API key", key_hint, cx)
             .child(
                 Input::new(&page.key)
+                    .disabled(page.connecting)
                     .fit(Height::Form)
                     .large()
                     .mask_toggle(),
@@ -166,8 +202,13 @@ fn fields(ws: &Workspace, kind: ConnectKind, cx: &mut Context<Workspace>) -> Div
             }),
     );
     column = column.child(
-        labeled("Name", "optional; how the model menu calls it", cx)
-            .child(Input::new(&page.name).fit(Height::Form).large())
+        labeled("Provider name", "optional; not a model ID", cx)
+            .child(
+                Input::new(&page.name)
+                    .disabled(page.connecting)
+                    .fit(Height::Form)
+                    .large(),
+            )
             .children(reserved_name(reserved, cx)),
     );
     let check = page.form_check.as_ref().map(|check| {
@@ -180,6 +221,7 @@ fn fields(ws: &Workspace, kind: ConnectKind, cx: &mut Context<Workspace>) -> Div
             .when(matches!(check, Check::Done(_)), |row| {
                 row.child(
                     Button::new("provider-check-again")
+                        .disabled(page.connecting)
                         .ghost()
                         .xsmall()
                         .label("Check again")
@@ -190,24 +232,29 @@ fn fields(ws: &Workspace, kind: ConnectKind, cx: &mut Context<Workspace>) -> Div
                 )
             })
     });
-    column.children(check).child(
-        div().flex().flex_row().justify_end().child(
-            Button::new("provider-connect")
-                .fit(Height::Form)
-                .primary()
-                .large()
-                .label(if page.connecting {
-                    "Connecting..."
-                } else {
-                    "Connect"
-                })
-                .disabled(!ready)
-                .on_press(
-                    "settings.provider_connect",
-                    cx.listener(|ws, _, window, cx| ws.connect_provider(window, cx)),
-                ),
-        ),
-    )
+    column
+        .children(check)
+        .when_some(page.save_error.clone(), |column, error| {
+            column.child(div().small().text_color(danger).child(error))
+        })
+        .child(
+            div().flex().flex_row().justify_end().child(
+                Button::new("provider-connect")
+                    .fit(Height::Form)
+                    .primary()
+                    .large()
+                    .label(if page.connecting {
+                        "Connecting..."
+                    } else {
+                        "Connect"
+                    })
+                    .disabled(!ready)
+                    .on_press(
+                        "settings.provider_connect",
+                        cx.listener(|ws, _, window, cx| ws.connect_provider(window, cx)),
+                    ),
+            ),
+        )
 }
 
 /// After a connection: the provider's models, each with its switch, once they are read.
@@ -286,6 +333,9 @@ impl Workspace {
         let page = &mut self.providers_page;
         let address = page.url.read(cx).value().to_string();
         let key = page.key.read(cx).value().to_string();
+        if page.connecting {
+            return;
+        }
         if !kind.ready(&address, &key) {
             page.form_check = None;
             cx.notify();
@@ -346,12 +396,17 @@ impl Workspace {
             .or_else(|| kind.default_name(&address, &taken));
         let base_url = kind.base_url(&address);
         let key = Some(key).filter(|key| !key.is_empty());
-        page.key
-            .update(cx, |field, cx| field.set_value("", window, cx));
+        // Blur can start a model probe on the very click that saves the form.
+        // Retire that probe so a late answer cannot replace a save error.
+        page.typed += 1;
+        page.checked = Some(page.typed);
+        page.form_check = None;
+        page.save_error = None;
         page.connecting = true;
         let first_model = page.first_model.clone();
         let provider_kind = kind.kind.clone();
-        self.core.call(
+        self.core.call_in(
+            window,
             cx,
             move |client| async move {
                 client
@@ -359,11 +414,16 @@ impl Workspace {
                     .connect(provider_kind, name, base_url, key)
                     .await
             },
-            move |ws, result, cx| {
-                ws.providers_page.connecting = false;
-                match result {
+            move |ws, result, window, cx| {
+                let page = &mut ws.providers_page;
+                page.connecting = false;
+                let value = page.key.read(cx).value();
+                match finish_save(result, &value, || {
+                    page.key
+                        .update(cx, |field, cx| field.set_value("", window, cx));
+                }) {
                     Ok(name) => ws.provider_connected(name, first_model, cx),
-                    Err(error) => ws.fail(error, cx),
+                    Err(message) => page.save_error = Some(message),
                 }
                 cx.notify();
             },
@@ -406,5 +466,26 @@ impl Workspace {
         self.providers_page.typed += 1;
         self.check_form(cx);
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::finish_save;
+    use std::cell::Cell;
+
+    #[test]
+    fn a_failed_save_keeps_the_key_for_retry_without_exposing_it() {
+        let cleared = Cell::new(false);
+        let key = "test-draft-key";
+        let failure = anyhow::anyhow!("cannot save {key} to the keychain");
+        let message = finish_save(Err(failure), key, || cleared.set(true)).unwrap_err();
+        assert!(!cleared.get());
+        assert!(message.contains("keychain"));
+        assert!(!message.contains(key));
+
+        let saved = finish_save(Ok("nanogpt".into()), key, || cleared.set(true)).unwrap();
+        assert_eq!(saved, "nanogpt");
+        assert!(cleared.get());
     }
 }

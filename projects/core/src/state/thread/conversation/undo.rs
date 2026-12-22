@@ -11,6 +11,42 @@ use super::State;
 pub use dusk_protocol::thread::UndoPoint;
 
 impl State {
+    pub async fn delete_message(&self, thread: &str, id: &str) -> Result<()> {
+        let mut tx = self.begin().await?;
+        let sequence: i64 = sqlx::query_scalar(
+            "SELECT sequence FROM messages WHERE thread_id=? AND message_id=?
+ AND role IN ('user','assistant') AND from_thread_id IS NULL AND tool_calls_json IS NULL",
+        )
+        .bind(thread)
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .context("Select a user message or final answer")?;
+        let running: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM turns WHERE thread_id=? AND status='running')",
+        )
+        .bind(thread)
+        .fetch_one(&mut *tx)
+        .await?;
+        ensure!(!running, "Stop the active turn before deleting a message");
+        sqlx::query("UPDATE turns SET response_message_id=NULL,status='interrupted' WHERE thread_id=? AND response_message_id=?").bind(thread).bind(id).execute(&mut *tx).await?;
+        // Keep billing records but never reuse token estimates or summaries of the old history.
+        for sql in [
+            "UPDATE model_usage SET context_valid=0,compaction_id=NULL WHERE thread_id=?1 AND (through_sequence>=?2 OR compaction_id IN (SELECT compaction_id FROM compactions WHERE thread_id=?1 AND through_sequence>=?2))",
+            "DELETE FROM compactions WHERE thread_id=?1 AND through_sequence>=?2",
+            "DELETE FROM messages WHERE thread_id=?1 AND sequence=?2",
+            "UPDATE threads SET history_revision=history_revision+1, pulls_scanned=MIN(pulls_scanned,?2-1) WHERE id=?1",
+        ] {
+            sqlx::query(sql)
+                .bind(thread)
+                .bind(sequence)
+                .execute(&mut *tx)
+                .await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
     /// The user's own messages, oldest first; messages from agents are not points.
     pub async fn undo_points(&self, thread_id: &str) -> Result<Vec<UndoPoint>> {
         let rows: Vec<(i64, String)> = sqlx::query_as(
@@ -114,6 +150,50 @@ mod tests {
         state.finish_turn(&turn.turn_id, outcome).await.unwrap();
     }
 
+    #[tokio::test]
+    async fn delete_one_last_pair_does_not_swallow_next_prompt() {
+        let state = temp_state("delete-last").await;
+        state.create_thread("thread", "test").await.unwrap();
+        exchange(&state, "removed", "answer").await;
+        let revision = state.history_revision("thread").await.unwrap();
+        for m in state.list_messages("thread").await.unwrap() {
+            state.delete_message("thread", &m.message_id).await.unwrap();
+        }
+        assert!(
+            state
+                .commit_compaction("thread", 2, "removed", revision)
+                .await
+                .is_err()
+        );
+        exchange(&state, "new question", "new answer").await;
+        assert_eq!(state.list_messages("thread").await.unwrap().len(), 2);
+    }
+    #[tokio::test]
+    async fn delete_one_preserves_later_turns() {
+        let state = temp_state("delete-one").await;
+        state.create_thread("thread", "test").await.unwrap();
+        exchange(&state, "forgetme", "answer").await;
+        exchange(&state, "later", "keep").await;
+        state.add_compaction("thread", 4, "forgetme").await.unwrap();
+        let messages = state.list_messages("thread").await.unwrap();
+        for m in &messages[..2] {
+            state.delete_message("thread", &m.message_id).await.unwrap();
+            assert!(state.latest_compaction("thread").await.unwrap().is_none());
+        }
+        assert!(
+            state
+                .search_messages("thread", "forgetme", 10)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            state.list_messages("thread").await.unwrap()[0].content,
+            "later"
+        );
+        exchange(&state, "next", "done").await;
+        assert_eq!(state.list_messages("thread").await.unwrap().len(), 4);
+    }
     #[tokio::test]
     async fn a_search_within_chats_is_cut_before_the_limit() {
         use std::collections::HashSet;

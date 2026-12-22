@@ -1,5 +1,6 @@
 //! The window's one root view: what it knows of the core, which tab each column shows,
 //! and the three columns themselves. Each column's module adds its own methods here.
+//! - `navigation` defines pages, inspector sections and picker destinations.
 //! - `new`: the view's first state and the streams it follows;
 //! - `events`: what the core sends, folded into that state;
 //! - `render`: the window drawn from it;
@@ -7,6 +8,8 @@
 //! - `seen`: telling the core a chat was read while it is shown;
 //! - `toast`: short notes over any page that go away on their own.
 
+mod navigation;
+pub use navigation::{Center, Picker, Right};
 mod events;
 pub mod keys;
 mod new;
@@ -33,131 +36,10 @@ use gpui_kit::{
 
 use crate::{
     columns::topbar,
-    core::Core,
+    connection::Core,
     modal::Modal,
     pages::{chat, chat::transcript::Transcript, customize::Shelf, settings::SettingsPage},
 };
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Center {
-    Chat,
-    Artifacts,
-    Customize,
-    Settings,
-    /// The project's changes, file by file.
-    Review,
-    /// One file, read-only, as an editor shows it.
-    File,
-    /// Prompts the core runs on a timetable.
-    Schedules,
-    /// How the shown chat's work stands, as a page.
-    Overview,
-    /// The team that runs the shown chat's plan, as a graph.
-    Team,
-    /// The chats and projects put away.
-    Archive,
-}
-
-/// The modules of the right column, in their default order top to bottom.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Right {
-    Arbiter,
-    /// How the shown chat's work stands: plan, team, tokens, context, changes, activity
-    /// and its log.
-    Overview,
-    /// The team that runs the shown chat's plan, in rows.
-    Team,
-    Screenshots,
-    Files,
-    /// The files the shown chat's commands changed.
-    Touched,
-    Plan,
-    Todo,
-    /// The files the shown chat created and the pictures it showed.
-    Outputs,
-    /// What the shown chat changed, file by file; it opens the full review of the
-    /// changes with the repository's branch, commit and push.
-    Changes,
-    /// Everything the shown chat runs in the background.
-    Jobs,
-    /// The files and pastes attached to the shown chat.
-    Sources,
-}
-
-impl Right {
-    pub const ALL: [Right; 12] = [
-        Right::Arbiter,
-        Right::Overview,
-        Right::Team,
-        Right::Screenshots,
-        Right::Files,
-        Right::Touched,
-        Right::Plan,
-        Right::Todo,
-        Right::Outputs,
-        Right::Changes,
-        Right::Jobs,
-        Right::Sources,
-    ];
-
-    /// The name the choices of folding and order are kept under.
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Arbiter => "arbiter",
-            Self::Overview => "overview",
-            Self::Team => "team",
-            Self::Screenshots => "screenshots",
-            Self::Files => "files",
-            Self::Touched => "touched",
-            Self::Plan => "plan",
-            Self::Todo => "todo",
-            Self::Outputs => "outputs",
-            Self::Changes => "changes",
-            Self::Jobs => "jobs",
-            Self::Sources => "sources",
-        }
-    }
-
-    /// What the work itself is about stays open; the rest opens when asked.
-    fn folded_at_first() -> HashSet<Right> {
-        [
-            Right::Arbiter,
-            Right::Overview,
-            Right::Screenshots,
-            Right::Files,
-            Right::Touched,
-            Right::Sources,
-        ]
-        .into_iter()
-        .collect()
-    }
-
-    /// The modules folded as the user left them, or at first start.
-    pub fn folded_from(kept: Option<&[String]>) -> HashSet<Right> {
-        match kept {
-            Some(keys) => Self::ALL
-                .into_iter()
-                .filter(|module| keys.iter().any(|key| key == module.key()))
-                .collect(),
-            None => Self::folded_at_first(),
-        }
-    }
-}
-
-/// The model menu over the composer, and which of its submenus is open.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Picker {
-    Mode,
-    Access,
-    /// The models over the model bar, with the effort at their foot.
-    Model,
-    /// The models list of Settings, for the model new chats start with.
-    DefaultModel,
-    /// The same list, for a subagent tier's model.
-    Tier(dusk_protocol::config::ModelTier),
-    /// The same list, for the model of the scheduled task being edited.
-    Schedule,
-}
 
 pub struct Workspace {
     pub core: Core,
@@ -189,6 +71,7 @@ pub struct Workspace {
     pub right_scroll: ScrollHandle,
     /// Where the sidebar's chats are scrolled.
     pub chats_scroll: ScrollHandle,
+    pub hovered_chat: Option<String>,
     /// A project just added, which the sidebar scrolls to on the next frame.
     pub reveal: Option<crate::columns::sidebar::Reveal>,
     /// The right column's modules top to bottom, every one once.
@@ -207,6 +90,8 @@ pub struct Workspace {
     pub settings_page: SettingsPage,
     /// The settings search, and the row a hit lit.
     pub settings_find: crate::pages::settings::SettingsFind,
+    pub shaders: crate::effects::shaders::Studio,
+    pub show_all_themes: bool,
     pub font_search: Entity<InputState>,
     /// The machine's font families, read once.
     pub fonts: Vec<String>,
@@ -226,6 +111,7 @@ pub struct Workspace {
     pub temporary_next: bool,
     /// The access mode picked for the chat about to start; none keeps the default. It is
     /// given to the core with the first message and dropped for each new chat.
+    pub mode_next: Option<String>,
     pub access_next: Option<dusk_protocol::config::ApprovalPolicy>,
     pub composer: Entity<TextareaState>,
     /// Text for the composer, put there on the next frame, which has the window.
@@ -296,6 +182,7 @@ pub struct Workspace {
     /// The server is starting or stopping.
     pub web_busy: bool,
     /// The next start listens on every address, for other devices on the network.
+    pub web_writable: bool,
     pub web_global: bool,
     pub voice_form: crate::pages::settings::ai::voice::VoiceForm,
     /// The plugin store on the plugins shelf.
@@ -334,6 +221,7 @@ pub struct Workspace {
     /// What the shown chat changed; `None` until the core answers.
     pub chat_changes: Option<dusk_protocol::project::ChatChanges>,
     /// The files changed in the shown chat's own folder, with their lines.
+    pub preview_diff: Option<(String, String)>,
     pub chat_files: Vec<dusk_protocol::project::FileDiff>,
     /// The job unfolded in the Background tasks list, and what it printed as last read.
     pub job_open: Option<(String, Option<String>)>,
@@ -380,8 +268,12 @@ pub struct Workspace {
     pub edge_drag: Option<crate::columns::edge::Drag>,
     /// Files to send with the next message.
     pub attachments: Vec<PathBuf>,
+    pub completion: chat::composer::Completion,
+    pub copying: Vec<(Option<String>, u64)>,
+    pub checklist: HashSet<(String, usize, usize, String)>,
     /// Long pasted texts, sent as the core's paste tags so it keeps them as files.
     pub pastes: Vec<String>,
+    pub quotes: Vec<String>,
     /// Messages written while the agent works: each sits above the composer,
     /// editable, and goes in queue order when the turn ends.
     pub pending: Vec<chat::queue::Pending>,
@@ -397,6 +289,7 @@ pub struct Workspace {
     /// What `rows` were built from: the chat, its shape, whether a turn ran and the turn
     /// whose way is held open.
     pub rows_key: Option<(String, u64, bool, Option<usize>)>,
+    pub selection: crate::pages::chat::quote::Selection,
     pub navigator_open: bool,
     /// Fields for the settings a plugin lacks, in its detail window.
     pub secret_inputs: Vec<(String, Entity<InputState>)>,
@@ -425,6 +318,8 @@ pub struct Workspace {
     pub update_tried: Option<String>,
     /// The menu of the project folder in the right column is open.
     pub path_menu: bool,
+    pub usage_table: Option<dusk_protocol::system::UsageTable>,
+    pub usage_days: u32,
     pub system: Option<dusk_protocol::system::SystemReport>,
     pub update: Option<dusk_protocol::release::UpdateInfo>,
     /// When `update` was asked for, for the line that says how long ago.

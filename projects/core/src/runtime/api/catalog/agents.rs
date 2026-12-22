@@ -1,7 +1,7 @@
 //! Agents: switching them, stopping them, editing their files.
 
+use crate::agent::Input;
 use crate::runtime::Runtime;
-use crate::runtime::agent::Input;
 use crate::{
     catalog::agents::AgentTree,
     catalog::graph::{AGENT_FILE, NodeText, read_node_text, save_node_text},

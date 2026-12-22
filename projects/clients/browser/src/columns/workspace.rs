@@ -53,7 +53,7 @@ impl Drawer {
 #[component]
 pub fn Workspace(children: Children) -> impl IntoView {
     let app = state();
-    let temporary = Signal::derive(move || app.temporary_shown());
+    let temporary = Signal::derive(move || app.temporary_draft_in(None));
     let drawer = RwSignal::new(None::<Drawer>);
     let width = RwSignal::new(viewport_width());
     let resize = window_event_listener(ev::resize, move |_| {
@@ -108,6 +108,12 @@ pub fn Workspace(children: Children) -> impl IntoView {
             drawer.set(None);
             request_animation_frame(|| focus("subagent-close"));
         }
+    });
+    let working = Memo::new(move |_| match app.view.get() {
+        View::Chat(Some(id)) => app
+            .chat(&id)
+            .is_some_and(|chat| chat.with(|c| c.working || c.agents_working || c.compacting)),
+        _ => false,
     });
     let title = move || match app.view.get() {
         View::Chat(Some(id)) => app
@@ -191,7 +197,10 @@ pub fn Workspace(children: Children) -> impl IntoView {
     };
     view! {
         <div class="app" class:has-inspector=has_inspector on:keydown=keyboard>
-            <header class="workspace-header" inert=move || drawer.get().is_some()>
+            <header class="workspace-header"
+                class:working=move || working.get() && app.status.with(|s| s.as_ref().is_none_or(|s| s.sky != dusk_protocol::theme::SkyMode::Off))
+                class:minimalist=move || app.status.with(|s| s.as_ref().is_some_and(|s| s.sky == dusk_protocol::theme::SkyMode::Minimalist))
+                inert=move || drawer.get().is_some()>
                 <button id="navigation-toggle" class="icon navigation-toggle" aria-label="Open navigation"
                     aria-controls="workspace-navigation"
                     aria-expanded=move || if navigation_open() { "true" } else { "false" }
@@ -235,8 +244,8 @@ pub fn Workspace(children: Children) -> impl IntoView {
                     <RailButton label="Artifacts" ui="rail.artifacts" icon=IconName::LayoutDashboard target=View::Artifacts />
                     <div class="grow"></div>
                     <button class="icon" class:active=temporary aria-pressed=move || temporary.get().to_string()
-                        title="Temporary chat" aria-label="Temporary chat"
-                        data-ui="rail.temporary_chat" on:click=move |_| app.toggle_temporary_chat()>
+                        title="Temporary chat outside projects · Gone when duskcode stops" aria-label="Temporary chat"
+                        data-ui="rail.temporary_chat" on:click=move |_| app.toggle_temporary_chat(None)>
                         <Icon name=IconName::Temporary filled=temporary />
                     </button>
                     <RailButton label="Settings" ui="rail.settings" icon=IconName::Settings target=View::Settings(Page::Appearance) />

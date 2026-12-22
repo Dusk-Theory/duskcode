@@ -1,8 +1,9 @@
 //! Removing a project with its chats.
 
 use crate::{
+    agent::Input,
     project::{self, removal},
-    runtime::{Runtime, agent::Input},
+    runtime::Runtime,
 };
 use anyhow::Result;
 use dusk_protocol::project::ProjectRemoval;

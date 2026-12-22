@@ -174,7 +174,7 @@ impl App {
                 return Action::Command(dusk_protocol::client::Command::Settings);
             }
             let plain = |text: &str| text.to_lowercase().replace([' ', '-'], "");
-            return match dusk_protocol::theme::THEMES
+            return match dusk_client_ui::theme::THEMES
                 .iter()
                 .find(|theme| plain(theme.id) == plain(name) || plain(theme.name) == plain(name))
             {

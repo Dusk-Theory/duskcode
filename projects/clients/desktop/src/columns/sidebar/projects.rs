@@ -51,24 +51,20 @@ impl Reveal {
 struct Tools {
     shown: f32,
     hovered: Entity<bool>,
-    focus: (FocusHandle, FocusHandle),
+    focus: [FocusHandle; 3],
 }
 
 impl Tools {
     fn of(id: &str, window: &mut Window, cx: &mut Context<Workspace>) -> Self {
         let key = |part: &str| SharedString::from(format!("project-tools-{part}-{id}"));
         let hovered = window.use_keyed_state(key("hovered"), cx, |_, _| false);
-        let focus = (
+        let focus = ["temporary", "new", "edit"].map(|part| {
             window
-                .use_keyed_state(key("new"), cx, |_, cx| cx.focus_handle())
+                .use_keyed_state(key(part), cx, |_, cx| cx.focus_handle())
                 .read(cx)
-                .clone(),
-            window
-                .use_keyed_state(key("edit"), cx, |_, cx| cx.focus_handle())
-                .read(cx)
-                .clone(),
-        );
-        let live = *hovered.read(cx) || focus.0.is_focused(window) || focus.1.is_focused(window);
+                .clone()
+        });
+        let live = *hovered.read(cx) || focus.iter().any(|handle| handle.is_focused(window));
         let shown = motion::linger(
             key("shown"),
             live.then_some(()),
@@ -123,11 +119,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
         let open = !ws.collapsed.contains(&project.id);
         let id = project.id.clone();
         let tools = Tools::of(&id, window, cx);
-        let chevron = if open {
-            IconName::ChevronDown
-        } else {
-            IconName::ChevronRight
-        };
+        let temporary = ws.temporary_draft_in(Some(&id));
         let header = div()
             .id(SharedString::from(format!("project-{}", project.id)))
             .flex()
@@ -142,8 +134,14 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
             .cursor_pointer()
             .child(crate::ui::hover::wash(hover).rounded(px(crate::ui::radius::S)))
             .press(hover, cx)
-            .child(widgets::icon(chevron, muted))
-            .child(widgets::icon(IconName::Folder, muted))
+            .child(widgets::icon(
+                if open {
+                    IconName::FolderOpen
+                } else {
+                    IconName::Folder
+                },
+                muted,
+            ))
             .child(
                 div()
                     .flex_1()
@@ -157,14 +155,47 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                     .flex()
                     .flex_row()
                     .items_center()
+                    // Give long names the row back while the tools are hidden.
+                    .flex_none()
+                    .ml(px(-3.
+                        * crate::ui::size::CONTROL_COMPACT
+                        * (1. - tools.shown)))
                     .opacity(tools.shown)
+                    .child(
+                        Button::new(SharedString::from(format!("temporary-chat-{id}")))
+                            .ghost()
+                            .small()
+                            .icon(crate::ui::icons::filled(
+                                crate::ui::icons::TEMPORARY,
+                                temporary,
+                            ))
+                            .tooltip(if temporary {
+                                "Keep this chat in the project"
+                            } else {
+                                "Temporary chat in this project"
+                            })
+                            .track_focus(&tools.focus[0])
+                            .on_press(
+                                "sidebar.project_temporary_chat",
+                                cx.listener({
+                                    let id = id.clone();
+                                    move |ws, _, window, cx| {
+                                        cx.stop_propagation();
+                                        if ws.collapsed.remove(&id) {
+                                            ws.keep_collapsed(cx);
+                                        }
+                                        ws.toggle_temporary_chat(Some(&id), window, cx);
+                                    }
+                                }),
+                            ),
+                    )
                     .child(
                         Button::new(SharedString::from(format!("new-chat-{id}")))
                             .ghost()
                             .small()
                             .icon(IconName::Plus)
                             .tooltip("New chat in this project")
-                            .track_focus(&tools.focus.0)
+                            .track_focus(&tools.focus[1])
                             .on_press(
                                 "sidebar.new_project_chat",
                                 cx.listener({
@@ -182,7 +213,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                             .small()
                             .icon(Icon::default().path(crate::ui::icons::PENCIL))
                             .tooltip("Edit the project")
-                            .track_focus(&tools.focus.1)
+                            .track_focus(&tools.focus[2])
                             .on_press(
                                 "sidebar.edit_project",
                                 cx.listener({
@@ -273,7 +304,9 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
         for thread in &grouped.loose {
             rows = rows.child(threads::chat_row(ws, thread, None, cx));
         }
-        list = list.child(widgets::caption("No project", cx)).child(rows);
+        list = list
+            .child(widgets::caption("Recent", cx).px_3().pt_3())
+            .child(rows);
     }
     list
 }

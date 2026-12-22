@@ -4,7 +4,7 @@
 # pre-release that only the dev channel offers, and so is a tag with a suffix
 # (`vX.Y.Z-beta.N`, `vX.Y.Z-rc.N`, `vX.Y.Z-nightly...`).
 # The desktop client also ships: as Duskcode.app in a disk image on macOS, and as an AppImage
-# on Linux amd64 and arm64. Every release carries a CycloneDX SBOM of each shipped program.
+# on Linux amd64 and arm64, plus a portable ZIP on Windows amd64. Every release carries a CycloneDX SBOM of each shipped program.
 # Every release builds every program, except a `-nightly` one, which builds only the
 # programs whose code changed since the previous tag (scripts/release-plan.sh) and says
 # so in its notes. Started by hand, it only builds everything, to check the build before a tag.
@@ -248,6 +248,15 @@ jobs:
   # The desktop client for Linux as an AppImage, built on the oldest runner that is still
   # supported, so it runs on the libraries of most desktops. The window's libraries are the
   # machine's own; see scripts/package-linux.sh.
+  desktop-windows:
+    needs: [plan, create]
+    if: always() && needs.plan.result == 'success' && (needs.create.result == 'success' || needs.create.result == 'skipped') && needs.plan.outputs.desktop == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/windows.yml
+    with:
+      publish: true
+
   desktop-linux:
     needs: [plan, create]
     if: always() && (needs.create.result == 'success' || needs.create.result == 'skipped') && needs.plan.outputs.desktop == 'true'

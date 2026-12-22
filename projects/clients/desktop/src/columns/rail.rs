@@ -190,13 +190,13 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         Part::Temporary => item(
             "rail-temporary",
             crate::ui::icons::TEMPORARY,
-            "Temporary chat: kept in memory, gone when the app closes".into(),
-            ws.center == Center::Chat && ws.shown.is_none() && ws.temporary_next,
+            "Temporary chat outside projects · Gone when the app closes".into(),
+            ws.temporary_draft_in(None),
             cx,
         )
         .on_press(
             "rail.temporary_chat",
-            cx.listener(|ws, _, window, cx| ws.toggle_temporary_chat(window, cx)),
+            cx.listener(|ws, _, window, cx| ws.toggle_temporary_chat(None, window, cx)),
         )
         .into_any_element(),
         Part::Quiet => item(

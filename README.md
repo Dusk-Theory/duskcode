@@ -13,7 +13,7 @@
   <a href="https://github.com/Dusk-Theory/duskcode/releases/latest"><img src="https://img.shields.io/github/v/release/Dusk-Theory/duskcode?label=release&color=8b5cf6" alt="Latest release"></a>
   <a href="https://github.com/Dusk-Theory/duskcode/actions/workflows/ci.yml"><img src="https://github.com/Dusk-Theory/duskcode/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8b5cf6" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux-8b5cf6" alt="macOS and Linux">
+  <img src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-8b5cf6" alt="macOS, Linux and Windows">
 </p>
 
 <p align="center">
@@ -68,9 +68,11 @@
 | Desktop | Terminal | Web |
 | --- | --- | --- |
 | <img src="docs/screenshots/desktop.png" alt="The native Duskcode desktop workspace" width="290"> | <img src="docs/screenshots/terminal.png" alt="The terminal client: the rail, the steps of a turn and the answer" width="290"> | <img src="docs/screenshots/web.png" alt="The Duskcode browser client" width="290"> |
-| `duskcode-gui` opens the native workspace with chats, projects, a terminal panel and dedicated subagent and arbiter windows. Other interfaces install as plugins from the Workshop. macOS and Linux. | `duskcode`: full screen in any terminal, 24-bit colour, keyboard and mouse. Runs on a server over SSH. | `duskcode --web`: the same chats in a browser, served by the core. `--global` opens it to other devices on your network. |
+| `duskcode-gui` opens the native workspace with chats, projects, a terminal panel and dedicated subagent and arbiter windows. Other interfaces install as plugins from the Workshop. macOS, Linux and Windows x64 (beta). | `duskcode`: full screen in any terminal, 24-bit colour, keyboard and mouse. Runs on a server over SSH. | `duskcode --web`: the same chats in a browser, served by the core. `--global` opens it to other devices on your network. |
 
 ## Install
+
+**Windows x64 (beta)** — Download the Windows AMD64 ZIP from [Releases](https://github.com/Dusk-Theory/duskcode/releases), extract the whole archive and open `Duskcode.exe`. Keep the resources folder beside it. Install Git for Windows for agent commands. The integrated terminal uses PowerShell.
 
 macOS arm64 and Linux x86_64 / arm64:
 
@@ -85,6 +87,12 @@ You can also take a build from the [releases page](https://github.com/Dusk-Theor
 or [build from source](#build-from-source).
 
 `/update` installs a newer release; `duskcode remove` uninstalls and asks first.
+
+On Linux the desktop app uses your system Vulkan driver. If X11 shows a blank
+window, try a Wayland session or update the graphics driver. In a Debian 12
+ARM64 virtual display test, switching Mesa software rendering from 22 to 25.0.7
+restored the X11 window. See the [Linux GUI smoke test](scripts/linux-gui-smoke.sh)
+to check both display backends on a development build.
 
 ## Quick start
 
@@ -147,7 +155,10 @@ account only in its own apps. Claude models work here with an API key.
   chat is kept in memory only and leaves nothing on disk.
 - **Long work**: task lists, goals with acceptance criteria (`/goal`), scheduled runs,
   context compaction (`/compact`), forks from a summary (`/fork`), undo to an earlier
-  message.
+  message. When the current context exceeds the selected model's limit, `/compact`
+  asks before sending any requests. Each batch uses an estimated 80% of the window
+  at most, including instructions and the previous summary. Multiple calls may incur
+  extra costs. Original messages stay in history even if a call fails.
 - **Voice**: dictation and reading aloud through servers you connect or models
   installed on the machine.
 - **Headless**: `duskcode run "prompt"` prints the answer; `--json` adds the usage.
@@ -262,7 +273,7 @@ that, `cargo sweep` when it is installed), or everything with `--all`.
   is a full release; a tag with a suffix (`-beta.N`, `-rc.N`, `-nightly...`) is a pre-release.
   A nightly builds only the programs (terminal, desktop) whose code changed since the
   previous tag (`scripts/release-plan.sh`); its notes name the previous tag for the rest.
-- Release builds are for macOS arm64 and Linux; there is no Windows build.
+- The Windows beta ships the desktop app only. Update by extracting a new archive. Separate plugin windows and sandboxed plugin programs are unavailable.
 - The macOS app is signed with the project's own certificate, not an Apple Developer
   ID, so the first start needs your confirmation.
 - What a model can do depends on the model. Requests to external providers and MCP

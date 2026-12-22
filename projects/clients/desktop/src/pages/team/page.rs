@@ -2,10 +2,8 @@
 //! steer it, the switch of layers, and the layers themselves.
 
 use crate::ui::Reported;
-use dusk_protocol::thread::{
-    Team, TeamEnd,
-    team_layout::{self, Related},
-};
+use dusk_client_ui::team_layout::{self, Related};
+use dusk_protocol::thread::{Team, TeamEnd};
 use gpui_kit::{
     component::{
         ActiveTheme, IconName,

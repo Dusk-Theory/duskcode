@@ -59,7 +59,15 @@ fn line(now: chrono::DateTime<chrono::Local>) -> &'static str {
 
 pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let hint = if ws.temporary_next {
-        "A temporary chat: kept in memory only, gone when the app closes.".to_owned()
+        ws.selected_project().map_or_else(
+            || "Temporary chat outside projects · Gone when the app closes".to_owned(),
+            |project| {
+                format!(
+                    "Temporary chat in {} · Gone when the app closes",
+                    project.name
+                )
+            },
+        )
     } else if ws.projects.is_empty() {
         "A project is a folder the agents work in. Add one to start.".to_owned()
     } else if let Some(project) = ws.selected_project() {
@@ -102,7 +110,7 @@ pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .flex()
                 .flex_col()
                 .items_center()
-                .children(crate::ui::theme::prefs(cx).sky.then(|| dusk(cx)))
+                .children(crate::effects::sky::chosen(ws, cx).0.then(|| dusk(cx)))
                 .child(greeting),
         )
         .child(

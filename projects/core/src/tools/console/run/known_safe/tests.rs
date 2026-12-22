@@ -210,7 +210,6 @@ async fn ask_mode_asks_the_rest_and_full_access_asks_nothing() {
     assert!(ask.approve_command("echo x > src/b.rs", dir).await.is_ok());
     assert!(ask.approve_command(&outside, dir).await.is_err());
     assert!(ask.approve_command("cargo build", dir).await.is_err());
-    assert!(ask.ask_always("merge branch a into main").await.is_err());
 
     let full = context("full_access");
     assert!(full.approve_command(&outside, dir).await.is_ok());
@@ -220,7 +219,79 @@ async fn ask_mode_asks_the_rest_and_full_access_asks_nothing() {
             .is_ok()
     );
     let path = root.join("outside/file");
-    assert!(full.approve_write(&path, None).await.is_ok());
     assert!(full.resolve(&path.to_string_lossy(), true).await.is_ok());
-    assert!(full.ask_always("merge branch a into main").await.is_ok());
+}
+
+#[tokio::test]
+async fn nested_agents_follow_live_chat_access_without_sharing_grants() {
+    use crate::{
+        config::ApprovalPolicy::{Ask, FullAccess},
+        testing::{temp_state, tool_context_with},
+        tools::approvals::Approvals,
+    };
+    use std::sync::Arc;
+    let (scope, _) = project("agent_access");
+    let state = Arc::new(temp_state("agent_access").await);
+    for id in ["chat", "other"] {
+        state.create_thread(id, "test").await.unwrap();
+    }
+    state
+        .create_agent_thread("a", "chat", "general", "Ada")
+        .await
+        .unwrap();
+    state
+        .create_agent_thread("b", "a", "general", "Ben")
+        .await
+        .unwrap();
+    let context = |id: &str| ToolContext {
+        state: Some(state.clone()),
+        thread_id: id.to_owned(),
+        approvals: Some(Arc::new(Approvals::default())),
+        ..tool_context_with(&scope, "approvals: ask\n")
+    };
+    let agent = context("b");
+    let dir = scope.cwd();
+    state
+        .set_thread_approvals("chat", Some(FullAccess))
+        .await
+        .unwrap();
+    agent.approve_command("cargo build", dir).await.unwrap();
+    assert!(
+        context("other")
+            .approve_command("cargo build", dir)
+            .await
+            .is_err()
+    );
+    state.set_thread_approvals("a", Some(Ask)).await.unwrap();
+    assert!(agent.approve_command("cargo build", dir).await.is_err());
+    state.set_thread_approvals("a", None).await.unwrap();
+    agent.approve_command("cargo build", dir).await.unwrap();
+    state.set_thread_approvals("chat", None).await.unwrap();
+    assert!(agent.approve_command("cargo build", dir).await.is_err());
+}
+
+#[test]
+fn parallel_readers_cannot_move_the_shell_or_write() {
+    for c in [
+        "pwd",
+        "ls -la",
+        "cat file | head -10",
+        "rg -n foo src",
+        "sed -n '1,10p' a",
+    ] {
+        assert!(super::parallel_read(c), "{c}");
+    }
+    for c in [
+        "cd src",
+        "sed -i s/a/b/ a",
+        "cat a > b",
+        "ls && pwd",
+        "rg --pre=script foo",
+        "cat $(pwd)",
+        "echo x",
+        "make",
+        "git checkout work",
+    ] {
+        assert!(!super::parallel_read(c), "{c}");
+    }
 }

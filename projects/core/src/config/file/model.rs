@@ -13,7 +13,7 @@ impl Config {
         self.model = Some(name);
     }
 
-    /// What the settings name for each subagent tier; `runtime::tiers` resolves them.
+    /// What the settings name for each subagent tier; `agent::model::tiers` resolves them.
     pub fn model_tiers(&self) -> &ModelTiers {
         &self.models
     }

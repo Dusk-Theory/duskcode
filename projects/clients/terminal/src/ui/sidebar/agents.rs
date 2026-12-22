@@ -1,10 +1,10 @@
-//! The subagents, grouped by the zone of their work, each with its loader, name, time,
+//! The subagents, grouped by role, each with its loader, name, time,
 //! state and task.
 
 use dusk_protocol::thread::clock_words;
 use unicode_width::UnicodeWidthStr;
 
-use dusk_protocol::agent::Zone;
+use dusk_client_ui::agents::RoleGroup;
 use ratatui::{
     Frame,
     layout::Rect,
@@ -29,34 +29,36 @@ impl Sidebar<'_> {
         let width = area.width.saturating_sub(8 + 2 * PAD) as usize;
         // When every agent does not fit in full, each takes two rows, so the last ones
         // still show what they work on. A blank row parts any two, or they run together.
-        let zones = Zone::ALL
+        let groups = RoleGroup::ALL
             .iter()
-            .filter(|zone| {
+            .filter(|group| {
                 self.app
                     .subagents
                     .iter()
-                    .any(|a| Zone::of(&a.agent) == **zone)
+                    .any(|a| RoleGroup::of(&a.agent) == **group)
             })
             .count();
-        let full_rows = self.app.subagents.len() * 4 - 1 + zones;
+        let full_rows = self.app.subagents.len() * 4 - 1 + groups;
         let compact = full_rows > area.height.saturating_sub(1) as usize;
-        // Agents stand in the zone of their work, those at work first.
+        // Sort by role, with active agents first.
         let mut order: Vec<&_> = self.app.subagents.iter().collect();
         order.sort_by_key(|a| {
             (
-                Zone::ALL.iter().position(|z| *z == Zone::of(&a.agent)),
+                RoleGroup::ALL
+                    .iter()
+                    .position(|group| *group == RoleGroup::of(&a.agent)),
                 !a.is_working(),
                 a.started_at,
             )
         });
-        let mut last_zone = None;
+        let mut last_group = None;
         for (index, agent) in order.iter().copied().enumerate() {
-            let zone = Zone::of(&agent.agent);
-            if last_zone != Some(zone) {
-                last_zone = Some(zone);
+            let group = RoleGroup::of(&agent.agent);
+            if last_group != Some(group) {
+                last_group = Some(group);
                 let at_work = order
                     .iter()
-                    .filter(|a| Zone::of(&a.agent) == zone && a.is_working())
+                    .filter(|a| RoleGroup::of(&a.agent) == group && a.is_working())
                     .count();
                 let note = if at_work > 0 {
                     format!(" \u{00B7} {at_work} at work")
@@ -64,7 +66,7 @@ impl Sidebar<'_> {
                     String::new()
                 };
                 lines.push(Line::from(Span::styled(
-                    format!(" {}{note}", zone.name()),
+                    format!(" {}{note}", group.name()),
                     bold(TEXT_SOFT),
                 )));
             }

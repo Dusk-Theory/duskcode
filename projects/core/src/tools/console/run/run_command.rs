@@ -27,7 +27,6 @@ use crate::tools::{
     scope::{Place, ToolScope},
     tool::{Tool, ToolContext, ToolKind},
 };
-use dusk_protocol::tools::EDIT_FILE;
 
 use super::super::shape::Shaped;
 use super::process::{CommandEnv, Running, exit_line, report};
@@ -36,15 +35,7 @@ use crate::runtime::jobs::Launch;
 
 const DEFAULT_TIMEOUT_SECONDS: u64 = 120;
 const MAX_TIMEOUT_SECONDS: u64 = 600;
-/// Added while old results are sent as stubs, so a model reads one back instead of
-/// running the command again.
-/// How the shell is told to handle files: with the edit tools while they are on, else
-/// by commands alone, as the shell-first default has it.
-fn files_sentence(config: &crate::config::Config) -> &'static str {
-    if config.mode_tool_enabled(config.mode(), EDIT_FILE, ToolKind::Files) {
-        return "Change files with edit_file and write_file when you have them, not with sed \
-                or a heredoc; move and delete files here.";
-    }
+fn files_sentence() -> &'static str {
     "Read, search and change files here too: `sed -n` or `cat` to read, `rg` to search, \
      `sed -i`, a heredoc or a short script to write; move and delete files here."
 }
@@ -102,7 +93,7 @@ impl RunCommand {
             .jobs
             .as_ref()
             .context("background jobs require a running thread")?;
-        if let Some(closed) = crate::runtime::team::closed_checkouts(context).await
+        if let Some(closed) = crate::modes::team::closed_checkouts(context).await
             && let Some(why) = closed.refusal(command, &self.start_dir(&context.scope))
         {
             bail!("{why}");
@@ -136,7 +127,7 @@ impl RunCommand {
         context: &ToolContext,
     ) -> Result<crate::tools::ToolResult> {
         let scope = &*context.scope;
-        let closed = crate::runtime::team::closed_checkouts(context).await;
+        let closed = crate::modes::team::closed_checkouts(context).await;
         if let Some(why) = closed
             .as_ref()
             .and_then(|closed| closed.refusal(command, &self.start_dir(scope)))
@@ -160,8 +151,10 @@ impl RunCommand {
         tokio::fs::write(&marker, "")
             .await
             .context("cannot prepare the command")?;
+        // Git Bash's pwd -W returns a drive path that Windows can open.
+        let pwd = if cfg!(windows) { "pwd -W" } else { "pwd -P" };
         let script = format!(
-            "trap '[ -f \"$DUSK_CWD_FILE\" ] && pwd -P >| \"$DUSK_CWD_FILE\" 2>/dev/null' EXIT\n{command}"
+            "trap '[ -f \"$DUSK_CWD_FILE\" ] && {pwd} >| \"$DUSK_CWD_FILE\" 2>/dev/null' EXIT\n{command}"
         );
         // The user may send this command to the background while it runs.
         let call_id = context
@@ -302,11 +295,11 @@ impl Tool for RunCommand {
     fn description(&self, context: &ToolContext) -> String {
         let scope = &*context.scope;
         format!(
-            "Run a command with sh -c. The first starts in {}; the folder a command ends in \
+            "Run a command with sh -c. Use POSIX syntax. For Bash-only features (pipefail, [[, arrays), check for bash and invoke it explicitly. The first starts in {}; the folder a command ends in \
              carries over to the next, so `cd` once, not in every command. Stdin is empty. \
              Returns the exit code, stdout and stderr; a long stream keeps its first 8 KiB \
              and last 24 KiB. A non-zero exit code is a failed result. Put temporary and \
-             downloaded files in {}. {} Do more \
+             downloaded files in {}. {} Issue independent read commands as separate calls in one step for parallel execution. Do more \
              per call: join commands with `&&` or `;`, and keep output small with `head`, \
              `tail` or `grep`; never dump whole logs or files. Never wait with `sleep`. \
              The project may hold environment variables the user set, such as API tokens: \
@@ -314,7 +307,7 @@ impl Tool for RunCommand {
              or copy a value.",
             scope.cwd().display(),
             scope.workspace().display(),
-            files_sentence(&context.config)
+            files_sentence()
         ) + if self.jobs.is_some() {
             " Set background=true with a `name` to start a long command and go on at once: it returns a job_id, and the result comes to you on its own, even after this turn ends; stop it with jobs(action=cancel). At most 8 jobs per thread and 64 per runtime; commands are limited to 16 KiB."
         } else {
@@ -408,12 +401,24 @@ async fn run(
         () = detached => return Ok(Ran::Detached(running)),
     };
     let (stdout, stderr, failure) = running.collect().await;
-    let output = report(
+    let mut output = report(
         exit_line(status.code()),
         &stdout,
         &stderr,
         failure.as_deref(),
     );
+    if !status.success()
+        && (stderr.contains("Illegal option -o pipefail")
+            || stderr.contains("[[: not found")
+            || stderr.contains("source: not found"))
+    {
+        output.push_str("\n[This command used sh. Use POSIX syntax (e.g. . instead of source), or explicitly invoke bash if installed. Check which steps already ran before retrying.]");
+    }
+    if status.code() == Some(127)
+        && (stderr.contains("rg: not found") || stderr.contains("rg: command not found"))
+    {
+        output.push_str("\n[ripgrep is missing from this shell's PATH. Use git grep for tracked files or find and grep for other files.]");
+    }
     Ok(Ran::Done(crate::tools::ToolResult {
         content: output,
         is_error: !status.success(),
@@ -501,7 +506,7 @@ pub async fn confinement(context: &ToolContext) -> Option<Confined> {
 async fn policy(context: &ToolContext) -> Option<CommandPolicy> {
     let scope = &*context.scope;
     if context.approvals_policy().await != ApprovalPolicy::Sandbox {
-        let closed = crate::runtime::team::closed_checkouts(context).await?;
+        let closed = crate::modes::team::closed_checkouts(context).await?;
         return closed.guard(scope);
     }
     let mut policy = CommandPolicy::around(scope.cwd(), scope.workspace(), scope.protected());
@@ -518,7 +523,10 @@ pub(super) fn shell_command(
 ) -> Result<Command> {
     let mut shell = match confinement {
         Some(confined) => confined.shell(command)?,
+        #[cfg(not(windows))]
         None => platform::shell(command),
+        #[cfg(windows)]
+        None => platform::shell(command)?,
     };
     if let Some(path) = platform::login_path::get() {
         shell.env("PATH", path);
@@ -528,8 +536,11 @@ pub(super) fn shell_command(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .process_group(0)
         .kill_on_drop(true);
+    #[cfg(unix)]
+    shell.process_group(0);
+    #[cfg(windows)]
+    shell.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     Ok(shell)
 }
 
@@ -580,32 +591,26 @@ mod tests {
         );
     }
 
-    /// The shell is the way to files until the user switches the edit tools on.
     #[test]
-    fn the_description_names_the_edit_tools_only_when_they_are_on() {
+    fn legacy_switches_do_not_advertise_redundant_edit_tools() {
         let scope = scope("shell-description-edit");
-        let tool = RunCommand::default();
         let edit = tool_context_with(
             &scope,
             "limits:\n  stub_results: false\ntools:\n  edit_file: true\n",
         );
         assert_eq!(
-            tool.description(&edit),
-            described(
-                &scope,
-                "Change files with edit_file and write_file when you have them, not with sed \
-                 or a heredoc; move and delete files here.",
-            )
+            RunCommand::default().description(&edit),
+            described(&scope, super::files_sentence())
         );
     }
 
     fn described(scope: &ToolScope, files: &str) -> String {
         format!(
-            "Run a command with sh -c. The first starts in {}; the folder a command ends in \
+            "Run a command with sh -c. Use POSIX syntax. For Bash-only features (pipefail, [[, arrays), check for bash and invoke it explicitly. The first starts in {}; the folder a command ends in \
              carries over to the next, so `cd` once, not in every command. Stdin is empty. \
              Returns the exit code, stdout and stderr; a long stream keeps its first 8 KiB \
              and last 24 KiB. A non-zero exit code is a failed result. Put temporary and \
-             downloaded files in {}. {files} Do more \
+             downloaded files in {}. {files} Issue independent read commands as separate calls in one step for parallel execution. Do more \
              per call: join commands with `&&` or `;`, and keep output small with `head`, \
              `tail` or `grep`; never dump whole logs or files. Never wait with `sleep`. \
              The project may hold environment variables the user set, such as API tokens: \
@@ -670,6 +675,15 @@ mod tests {
             .unwrap();
         assert_eq!(result.exit_code, Some(0));
         assert!(!result.is_error);
+    }
+
+    #[tokio::test]
+    async fn missing_search_tool_suggests_a_portable_alternative() {
+        let scope = scope("shell-no-rg");
+        let text = run_tool(&scope, json!({"command":"PATH=/nonexistent rg example"}))
+            .await
+            .unwrap();
+        assert!(text.contains("git grep"), "{text}");
     }
 
     #[tokio::test]

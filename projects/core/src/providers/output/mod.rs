@@ -49,6 +49,19 @@ impl ModelOutput {
         !self.text.trim().is_empty() || !self.calls.is_empty()
     }
 
+    /// A clean stop with explicit usage. A disconnected stream or hidden
+    /// reasoning may still succeed on retry.
+    pub(crate) fn zero_completion(&self) -> bool {
+        self.finish == Some(FinishReason::Stop)
+            && !self.answered()
+            && self.reasoning.trim().is_empty()
+            && self.usage.is_some_and(|usage| {
+                usage.prompt_tokens > 0
+                    && usage.completion_tokens == 0
+                    && usage.reasoning_tokens == 0
+            })
+    }
+
     pub fn apply(&mut self, event: &ModelEvent) -> Result<()> {
         match event {
             ModelEvent::Reasoning(text) => self.grow(text, |output| &mut output.reasoning)?,

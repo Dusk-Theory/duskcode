@@ -61,6 +61,7 @@ pub fn Approvals(chat: Chat, id: Option<String>) -> impl IntoView {
 fn ApprovalCard(request: ApprovalRequest, who: String, thread: String) -> impl IntoView {
     let app = state();
     let id = request.id;
+    let compact = matches!(request.request, Request::Compact { .. });
     let thread = StoredValue::new(thread);
     let lines: Vec<String> = request.steps.iter().map(|step| step.line()).collect();
     let session = request.session.is_some();
@@ -98,12 +99,12 @@ fn ApprovalCard(request: ApprovalRequest, who: String, thread: String) -> impl I
                 </div>
             })}
             <div class="approval-actions">
-                <button class="primary" data-ui="approval.allow" on:click=move |_| answer(Decision::Once)>"Allow once"</button>
+                <button class="primary" data-ui="approval.allow" on:click=move |_| answer(Decision::Once)>{if compact { "Compact" } else { "Allow once" }}</button>
                 // Only what the core can keep for the session is offered, as the other clients do.
                 {session.then(|| view! {
                     <button class="ghost" data-ui="approval.allow_chat" on:click=move |_| answer(Decision::Session)>"Allow for this chat"</button>
                 })}
-                <button class="ghost danger" data-ui="approval.deny" on:click=move |_| answer(Decision::Deny)>"Deny"</button>
+                <button class="ghost danger" data-ui="approval.deny" on:click=move |_| answer(Decision::Deny)>{if compact { "Cancel" } else { "Deny" }}</button>
             </div>
         </div>
     }

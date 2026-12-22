@@ -15,7 +15,7 @@ use tokio::sync::{mpsc, watch};
 
 use super::{Center, Right, Workspace};
 use crate::{
-    core::Core,
+    connection::Core,
     pages::{customize::Shelf, settings::SettingsPage},
 };
 
@@ -105,7 +105,7 @@ impl Workspace {
                 match event {
                     InputEvent::PressEnter { shift: false, .. } => this.send(window, cx),
                     // An `@` word lists what it may name above the box.
-                    InputEvent::Change => cx.notify(),
+                    InputEvent::Change => this.completion_changed(cx),
                     _ => {}
                 }
             },
@@ -164,11 +164,14 @@ impl Workspace {
             right_moves: 0,
             right_scroll: ScrollHandle::new(),
             chats_scroll: ScrollHandle::new(),
+            hovered_chat: None,
             reveal: None,
             modal: None,
             modal_leaving: None,
             settings_page: SettingsPage::Models,
             settings_find,
+            shaders: crate::effects::shaders::Studio::new(window, cx),
+            show_all_themes: false,
             font_search,
             fonts: crate::ui::theme::font_families(cx),
             model_input,
@@ -180,6 +183,7 @@ impl Workspace {
             found: Default::default(),
             jump: None,
             temporary_next: false,
+            mode_next: None,
             access_next: None,
             composer,
             fill_composer: Vec::new(),
@@ -220,6 +224,7 @@ impl Workspace {
             voice_polling: false,
             web: None,
             web_busy: false,
+            web_writable: true,
             web_global: false,
             voice_form: crate::pages::settings::ai::voice::VoiceForm::new(window, cx),
             workshop: Default::default(),
@@ -245,6 +250,7 @@ impl Workspace {
             jobs: Vec::new(),
             chat_outputs: Vec::new(),
             chat_changes: None,
+            preview_diff: None,
             chat_files: Vec::new(),
             job_open: None,
             sources: Vec::new(),
@@ -273,9 +279,14 @@ impl Workspace {
             right_hidden: false,
             edge_drag: None,
             attachments: Vec::new(),
+            completion: Default::default(),
+            copying: Vec::new(),
+            checklist: HashSet::new(),
             pastes: Vec::new(),
+            quotes: Vec::new(),
             sent_rows: Vec::new(),
             rows_key: None,
+            selection: Default::default(),
             navigator_open: false,
             secret_inputs: Vec::new(),
             agent_path: Vec::new(),
@@ -290,6 +301,8 @@ impl Workspace {
             archive: crate::pages::archive::Archived::new(window, cx),
             born: Vec::new(),
             path_menu: false,
+            usage_table: None,
+            usage_days: 0,
             system: None,
             update: None,
             update_checked: None,

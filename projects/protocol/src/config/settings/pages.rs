@@ -138,7 +138,7 @@ impl SettingsPage {
             Self::Notifications => "Notifications",
             Self::Keyboard => "Keyboard",
             Self::Updates => "Updates",
-            Self::Usage => "System usage",
+            Self::Usage => "Usage",
             Self::Advanced => "Advanced",
         }
     }
@@ -183,7 +183,7 @@ impl SettingsPage {
             Self::Notifications => "How you hear that a chat needs you.",
             Self::Keyboard => "Shortcuts for the places you go most.",
             Self::Updates => "The version you run and the newest one.",
-            Self::Usage => "What duskcode takes from this machine.",
+            Self::Usage => "Model activity, memory, CPU and storage.",
             Self::Advanced => {
                 "Logs, what a chat records and where files open. The defaults suit most work."
             }

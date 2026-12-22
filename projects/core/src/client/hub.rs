@@ -21,6 +21,7 @@ use crate::{plugins::interface::InterfaceSpec, runtime::Runtime};
 /// the open threads its scope covers; the core stops when the last client and the hub are
 /// gone, or when one of them asks it to shut down.
 pub struct Hub {
+    owner: std::sync::Weak<Runtime>,
     pub(super) calls: mpsc::UnboundedSender<Message>,
     subscribers: Subscribers,
     status: watch::Receiver<Status>,
@@ -43,8 +44,10 @@ impl Hub {
         let subscribers = Subscribers::default();
         let (server, status) = Server::new(runtime, Arc::clone(&subscribers));
         let busy = server.busy();
+        let owner = Arc::downgrade(&server.runtime);
         tokio::spawn(server.run(inbox));
         Arc::new(Self {
+            owner,
             config_root,
             plugins,
             calls,
@@ -56,6 +59,33 @@ impl Hub {
             handover: watch::channel(None).0,
             answer: Mutex::new(None),
         })
+    }
+
+    /// Local attachment storage. A new chat has no dated folder until its first send.
+    pub async fn attachment_folder(
+        &self,
+        thread: Option<&str>,
+        temporary: bool,
+    ) -> Result<std::path::PathBuf> {
+        let runtime = self
+            .owner
+            .upgrade()
+            .ok_or_else(|| anyhow!("the core stopped"))?;
+        let Some(id) = thread else {
+            return Ok(runtime.draft_root(temporary).join(".drafts"));
+        };
+        let (state, paths) = runtime.places_of(id).await;
+        ensure!(
+            state.load_thread(id).await?.is_some(),
+            "the chat was deleted"
+        );
+        let folder = crate::runtime::thread::start::workspace(state, paths, id).await?;
+        let mut base = paths.workspace_root().to_owned();
+        for part in folder.strip_prefix(paths.workspace_root())?.components() {
+            base.push(part);
+            ensure!(!base.is_symlink(), "the chat folder cannot be a symlink");
+        }
+        Ok(folder.join("attachments"))
     }
 
     /// Private configuration directory of this core, for host-side interface preferences.
@@ -199,5 +229,56 @@ impl Hub {
                 hub: Arc::clone(self),
             },
         })
+    }
+}
+
+#[cfg(test)]
+mod attachment_tests {
+    use super::*;
+    use crate::{init::paths::Paths, testing::temp_dir};
+
+    #[tokio::test]
+    async fn attachments_follow_the_real_dated_chat_and_temporary_workspaces() {
+        let root = temp_dir("attachment_folders");
+        let work = root.join("Documents/duskcode");
+        let runtime = Runtime::start(
+            Paths::new(root.join("config"), &work),
+            Some(root.join("state.db")),
+        )
+        .await
+        .unwrap();
+        let kept = runtime.new_thread("test", &work).await.unwrap();
+        let temp = runtime.new_temporary_thread("test", &work).await.unwrap();
+        let actual = runtime
+            .state()
+            .thread_folder(&kept.thread_id)
+            .await
+            .unwrap()
+            .unwrap();
+        let hub = Hub::start(runtime);
+        assert_eq!(
+            hub.attachment_folder(None, false).await.unwrap(),
+            work.join(".drafts")
+        );
+        assert!(
+            !hub.attachment_folder(None, true)
+                .await
+                .unwrap()
+                .starts_with(&work)
+        );
+        assert_eq!(
+            hub.attachment_folder(Some(&kept.thread_id), false)
+                .await
+                .unwrap(),
+            work.join(actual).join("attachments")
+        );
+        assert!(
+            !hub.attachment_folder(Some(&temp.thread_id), false)
+                .await
+                .unwrap()
+                .starts_with(&work)
+        );
+        assert!(hub.attachment_folder(Some("missing"), false).await.is_err());
+        hub.stop("test complete");
     }
 }

@@ -8,7 +8,7 @@
 
 use gpui_kit::{component::button::Button, *};
 
-use crate::{core::Core, ui::press::Pulsed};
+use crate::{connection::Core, ui::press::Pulsed};
 
 /// The core the presses go to; set once the window's core runs.
 struct Presses(Core);

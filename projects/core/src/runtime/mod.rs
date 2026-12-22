@@ -1,25 +1,31 @@
-//! The runtime: `Runtime` in `start`, what clients start, with its calls in `api`;
-//! `thread`, a thread from its launcher to its runner and lock and what the model reads of
-//! it; `agent`, the agent of one thread (its steps, model calls, compaction and the
-//! messages between agents); `team`, the core's run of a chat's plan by members; the models
-//! in `model`: the one each chat talks to (`model_choice`) and the strong, default and weak
-//! ones a subagent may be asked on (`tiers`); goals and the evaluator that judges them; the arbiter; temporary
-//! chats; and the background jobs.
+//! Runtime lifecycle and thread orchestration. Startup wires the services,
+//! thread owns launch and scheduling, jobs outlive a turn, and api exposes
+//! operations on the running instance.
 
-pub mod agent;
 mod api;
-pub mod arbiter;
-pub mod goal;
 pub mod jobs;
-mod model;
 mod notices;
 mod start;
-pub mod team;
 mod temporary;
 pub mod thread;
 
 pub use dusk_protocol::thread::ThreadEvent;
-pub use model::{model_choice, tiers};
 pub use start::{Runtime, ThreadHandle};
 pub use temporary::folders as temporary_folders;
+
+/// Exercise the same temporary workspace setup as startup in an isolated directory.
+pub fn check_temporary_workspace() -> anyhow::Result<()> {
+    temporary::check_workspace()
+}
 pub use thread::{Launcher, ThreadInput, ThreadLock, ThreadOutput, ThreadRunner, ThreadSetup};
+
+#[cfg(test)]
+impl Runtime {
+    pub(crate) fn test_launcher(&self) -> &Launcher {
+        &self.launcher
+    }
+
+    pub(crate) fn stop_team_timer(&self) {
+        self.team_tick.abort();
+    }
+}

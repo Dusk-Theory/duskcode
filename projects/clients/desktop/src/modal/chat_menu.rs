@@ -525,6 +525,7 @@ impl Workspace {
             self.select_project(project.as_deref(), cx);
             self.drafts.new_chat();
             self.shown = None;
+            self.mode_next = None;
             self.access_next = None;
         }
         theme::change(cx, |prefs| prefs.pinned.retain(|pinned| pinned != id));

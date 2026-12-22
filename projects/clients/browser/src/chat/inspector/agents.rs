@@ -4,8 +4,9 @@
 use crate::chat::subagent::state_text;
 use crate::state::state;
 use crate::{api, ui::run};
+use dusk_client_ui::agents::AgentActivity;
+use dusk_protocol::thread::AgentState;
 use dusk_protocol::thread::Subagent as Agent;
-use dusk_protocol::{agent::Doing, thread::AgentState};
 use leptos::prelude::*;
 
 #[component]
@@ -150,7 +151,7 @@ fn Sundown(state: AgentState, seed: String) -> impl IntoView {
     let doing = match &state {
         AgentState::Thinking => "thinking",
         AgentState::Writing => "writing",
-        AgentState::Tool(name) => Doing::of_tool(name).label(),
+        AgentState::Tool(name) => AgentActivity::of_tool(name).label(),
         AgentState::Done => "done",
         AgentState::Failed => "failed",
     };

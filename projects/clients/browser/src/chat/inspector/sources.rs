@@ -230,7 +230,7 @@ fn take(reading: RwSignal<Reading>, chunk: SourceChunk, thread: &str, source: &S
 }
 
 /// An object URL of a PNG or JPEG the core checked, typed by its first bytes.
-fn object_url(bytes: &[u8]) -> Option<String> {
+pub(crate) fn object_url(bytes: &[u8]) -> Option<String> {
     let kind = if bytes.starts_with(b"\x89PNG") {
         "image/png"
     } else {

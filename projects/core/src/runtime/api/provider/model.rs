@@ -2,15 +2,52 @@
 
 use crate::config::{ContextPolicy, Effort};
 use crate::runtime::ThreadEvent;
-use crate::runtime::{
-    Runtime,
-    model_choice::Choice,
-    tiers::{self, Tier},
+use crate::{
+    agent::model::selection::Choice,
+    agent::model::tiers::{self, Tier},
+    runtime::Runtime,
 };
 use anyhow::{Context, Result, ensure};
 use dusk_protocol::config::{TierStates, is_model_name};
 
 impl Runtime {
+    pub(crate) fn restore_selected_model(&self) -> Result<()> {
+        let config = self.config().current();
+        if let Some(choice) = Choice::configured(&config)? {
+            self.launcher.model.set(self.launcher.model.sized(choice));
+        } else if self
+            .model()
+            .is_some_and(|c| !config.all_providers().contains_key(&c.provider_name))
+        {
+            self.launcher.model.clear();
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn restore_chat_choice(
+        &self,
+        id: &str,
+        model: Option<&str>,
+        effort: Option<Option<Effort>>,
+    ) -> Result<()> {
+        let launcher = self.of(id).await;
+        if let Some(effort) = effort {
+            launcher.state.set_chat_effort(id, effort).await?;
+            if let Some(mailbox) = launcher.mailboxes.get(id).await {
+                mailbox.context.model.set_effort(Some(effort));
+            }
+        } else if let Some(name) = model
+            && let Some(choice) = launcher.named(name)
+        {
+            launcher.state.set_chat_model(id, name).await?;
+            if let Some(mailbox) = launcher.mailboxes.get(id).await {
+                mailbox.context.model.set(choice);
+            }
+        }
+        launcher.announce_models().await;
+        Ok(())
+    }
+
     /// The model threads talk to now, as `provider/model` and its details.
     pub fn model(&self) -> Option<Choice> {
         self.launcher.model.current()
@@ -82,8 +119,6 @@ impl Runtime {
             launcher.state.set_chat_model(thread_id, &name).await?;
             if let Some(mailbox) = launcher.mailboxes.get(thread_id).await {
                 mailbox.context.model.set(choice.clone());
-                // A provider slow to list its models leaves the sizes to come later.
-                launcher.learn_sizes(thread_id, &mailbox.context.model);
             }
         }
         self.launcher
@@ -91,6 +126,27 @@ impl Runtime {
             .update(|config| config.set_model(name))?;
         self.launcher.model.set(choice.clone());
         self.launcher.model.fill_empty(&choice);
+        // Give a fast provider time to fill missing metadata before announcing the
+        // fallback. Dropping the join handle on timeout leaves the refresh running.
+        if choice.model.context_window.is_none() {
+            let launcher = self.launcher.clone();
+            let refresh = tokio::spawn(async move {
+                if let Ok(model) = choice.refresh().await
+                    && model.context_window.is_some()
+                    && launcher.model.refresh_model(&choice, model).is_some()
+                {
+                    launcher.announce_models().await;
+                    return true;
+                }
+                false
+            });
+            if matches!(
+                tokio::time::timeout(std::time::Duration::from_millis(650), refresh).await,
+                Ok(Ok(true))
+            ) {
+                return Ok(());
+            }
+        }
         // The mailboxes are shared with temporary chats, which this reaches too.
         self.launcher.announce_models().await;
         Ok(())

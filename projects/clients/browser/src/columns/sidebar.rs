@@ -86,7 +86,7 @@ pub fn Sidebar() -> impl IntoView {
             .filter(|t| t.project.as_ref().is_none_or(|dir| !dirs.contains(dir)))
             .collect::<Vec<_>>()
     };
-    let temporary = Signal::derive(move || app.temporary_shown());
+    let temporary = Signal::derive(move || app.temporary_draft_in(None));
     let archive = Signal::derive(move || matches!(app.view.get(), View::Archive));
     view! {
         <aside class="sidebar">
@@ -95,7 +95,7 @@ pub fn Sidebar() -> impl IntoView {
                     <Icon name=IconName::Plus />"New chat"
                 </button>
                 <button class="icon" class:active=temporary aria-pressed=move || temporary.get().to_string()
-                    title="Temporary chat: kept in memory only; gone when duskcode stops" aria-label="Temporary chat" data-ui="sidebar.temporary_chat" on:click=move |_| app.toggle_temporary_chat()>
+                    title="Temporary chat outside projects · Gone when duskcode stops" aria-label="Temporary chat" data-ui="sidebar.temporary_chat" on:click=move |_| app.toggle_temporary_chat(None)>
                     <Icon name=IconName::Temporary filled=temporary />
                 </button>
                 <button class="icon" class:active=archive aria-current=move || archive.get().then_some("page")
@@ -138,7 +138,7 @@ pub fn Sidebar() -> impl IntoView {
                 <For each=move || app.projects.get() key=|p| p.id.clone() let:project>
                     {project_group(app, project, listed, editing, folded)}
                 </For>
-                <div class="group-head"><span>"Chats"</span></div>
+                <div class="group-head"><span>"Recent"</span></div>
                 <Show when=move || listed.with(|t| t.is_empty())><p class="sidebar-empty">{move || if search.get().is_empty() { "Your chats will appear here." } else { "No matching chats." }}</p></Show>
                 <For each=loose key=|t| (t.id.clone(), chat_title(t), t.unread) let:thread>
                     <ChatRow thread />
@@ -202,17 +202,31 @@ fn project_group(
             .filter(|t| t.project.as_deref() == Some(dir.as_str()))
             .collect::<Vec<_>>()
     };
+    let temporary_id = id.clone();
+    let temporary = {
+        let id = id.clone();
+        Signal::derive(move || app.temporary_draft_in(Some(&id)))
+    };
     let (new_id, edit_project) = (id.clone(), project.clone());
     view! {
         <div class="project" class:selected=selected>
             <div class="project-head">
                 <button class="icon fold" aria-label=label aria-expanded=move || expanded().to_string()
                     title=move || if open() { "Collapse" } else { "Expand" } data-ui="sidebar.fold_project" on:click=toggle>
-                    <Icon name=IconName::ChevronDown />
+                    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 5Q2 3 4 3H8L10 6H16Q18 6 18 8V15Q18 17 16 17H4Q2 17 2 15Z"/></svg>
                 </button>
                 <button class="project-name" title=project.description.clone()
                     data-ui="sidebar.open_project" on:click=move |_| { app.project.set(Some(id.clone())); crate::pages::project::open(id.clone()); }>
                     {project.name.clone()}
+                </button>
+                <button class="icon tool" class:active=temporary aria-pressed=move || temporary.get().to_string()
+                    title=move || if temporary.get() { "Keep this chat in the project" } else { "Temporary chat in this project" }
+                    aria-label="Temporary chat in this project" data-ui="sidebar.project_temporary_chat"
+                    on:click=move |_| {
+                        folded.update(|ids| { ids.remove(&temporary_id); });
+                        app.toggle_temporary_chat(Some(temporary_id.clone()));
+                    }>
+                    <Icon name=IconName::Temporary filled=temporary />
                 </button>
                 <button class="icon tool" title="New chat here" aria-label="New chat here"
                     data-ui="sidebar.project_new_chat" on:click=move |_| app.new_chat(Some(new_id.clone()))>
@@ -258,13 +272,13 @@ fn ChatRow(thread: Thread) -> impl IntoView {
     };
     view! {
         <div class="chat-row" class:active=active class:unread=unread>
-            <button class="chat-title" aria-current=move || current().then_some("page")
+            <button class="chat-title" title=title.clone() aria-current=move || current().then_some("page")
                 data-ui="sidebar.open_chat" on:click=move |_| app.open_chat(open_id.clone())>
-                {title}
+                {title.clone()}
             </button>
             <super::chat_pulls::ChatPulls id=thread.id.clone() />
             <Show when=working><span class="spinner" title="working"></span></Show>
-            <Show when=lit><span class="unread-dot" title="unread"></span></Show>
+            <Show when=lit><span class="sr-only">"Unread"</span></Show>
             // A temporary chat is never archived: it goes when the core stops.
             {(!temporary).then(|| view! {
                 <button class="icon hover" title="Archive chat" aria-label="Archive chat" data-ui="sidebar.archive_chat" on:click=move |_| {

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use dusk_protocol::thread::diagram::layout::{Estimate, Measure, TextStyle};
+use dusk_client_ui::diagram::{Estimate, Measure, TextStyle};
 use gpui_kit::{component::ActiveTheme, *};
 
 /// The theme's font at the three weights a diagram uses.

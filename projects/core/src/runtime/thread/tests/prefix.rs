@@ -7,11 +7,12 @@ use std::{path::Path, sync::Arc};
 use serde_json::json;
 
 use crate::{
+    agent::project_context as project,
     catalog::modes::{MAIN, Modes},
     config::Config,
     init::paths::Paths,
     providers::{ToolCall, ToolSpec},
-    runtime::{Runtime, thread::project},
+    runtime::Runtime,
     tools::{Progress, ToolRegistry, ToolScope},
 };
 

@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use super::lease::{JobLease, Owner};
 use crate::{
-    runtime::agent::{Input, Mailboxes},
+    agent::{Input, Mailboxes},
     state::{BackgroundJob, JobCall, JobSummary, State},
     tools::console::process::{CommandEnv, HeadTail, Running, exit_line, report},
 };

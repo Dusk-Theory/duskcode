@@ -12,7 +12,7 @@ use dusk_protocol::{
 
 use super::{
     actions::set_update_note,
-    run::{JOBS_PERIOD, OVERVIEW_PERIOD, SYSTEM_PERIOD},
+    event_loop::{JOBS_PERIOD, OVERVIEW_PERIOD, SYSTEM_PERIOD},
     thread::{OpenThread, close},
 };
 use crate::app::{
