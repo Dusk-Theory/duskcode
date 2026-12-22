@@ -139,7 +139,6 @@ pub fn render(
         .shown_chat()
         .is_some_and(|chat| chat.working || chat.agents.values().any(|agent| agent.working()));
     let attach = ws.attach_open.then(|| attach_menu(ws.shown.is_some(), cx));
-    let queued = super::queue::render(ws, cx);
     // Output speed while the agent writes, from the core's rate events.
     let rate = ws
         .shown
@@ -201,6 +200,7 @@ pub fn render(
     };
     let band = panel::panel(ws, edge, window, cx);
     let tab = panel::tab(ws, edge, window, cx);
+    let queued = super::queue::render(ws, tab.is_some(), window, cx);
     // One card: what goes with the message on top, the text under it across the whole
     // width, and a row of controls at the bottom. The card grows upward, as the box sits
     // at the foot of the chat.
