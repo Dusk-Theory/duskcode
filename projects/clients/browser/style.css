@@ -671,7 +671,7 @@ a { text-underline-offset: 3px; }
 
 /* Flow: layers of surface, an arrow in the 28 px gap, cards of raised in a grid. */
 .flow { display: flex; flex-direction: column; container-type: inline-size; }
-/* Diagram: an SVG drawn from the protocol's layout; colours by class, from the theme. */
+/* Diagram: an SVG drawn from the shared client layout; colours by class, from the theme. */
 .diagram { border: 1px solid var(--hair); border-radius: var(--r-lg); padding: 16px; background: var(--bg); display: flex; flex-direction: column; gap: 12px; }
 .diagram-title { font-weight: 600; font-size: var(--fs-small); color: var(--fg); }
 .diagram-body { overflow-x: auto; display: flex; }
@@ -1552,6 +1552,12 @@ button.icon.fold[aria-expanded="false"] .glyph { transform: rotate(-90deg); }
 .project-head .project-name { padding-left: var(--s1); }
 /* A project's own buttons fade in under the pointer or the keyboard, as in the app. */
 .project-head .tool { opacity: 0; transition: opacity 100ms ease-out; }
+@media (hover: hover) {
+  .project-head:not(:hover):not(:focus-within) .tool { margin-left: -34px; pointer-events: none; }
+}
+@media (hover: none) {
+  .project-head .tool { opacity: 1; }
+}
 .project-head:hover .tool, .project-head:focus-within .tool { opacity: 1; transition-duration: 60ms; }
 .project > .chat-row { margin-left: 30px; }
 .group-head .grow { flex: 1; }

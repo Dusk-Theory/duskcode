@@ -129,3 +129,22 @@ async fn no_note_when_switched_off() {
     .await;
     assert!(seen.iter().all(|(noted, _)| !noted), "{seen:?}");
 }
+
+#[tokio::test]
+async fn explicit_skill_feedback_can_reopen_a_review() {
+    let seen = chat(
+        "skill_nudge_repeat_explicit",
+        "",
+        &[
+            "no, sign the tag first",
+            "обнови скилл [skill: mine] и добавь проверку подписи",
+            "thanks",
+        ],
+    )
+    .await;
+    assert_eq!(
+        seen.iter().filter(|(noted, _)| *noted).count(),
+        2,
+        "{seen:?}"
+    );
+}

@@ -1,6 +1,6 @@
 //! duskcode-gui: the desktop client. It only draws and calls the core through the
 //! protocol, the same way the TUI does. The tree follows what the window is made of:
-//! - `core`: the bridge from the window to the core's client;
+//! - `connection`: the bridge from the window to the core's client;
 //! - `workspace`: the window's state, its three columns and the keyboard shortcuts;
 //! - `columns`: the side columns: the `sidebar` (projects, chats, search) and the
 //!   `inspector` (git, files, context, todo, agents, jobs);
@@ -9,6 +9,7 @@
 //!   changes and a `file` in full;
 //! - `modal`: what opens over the window: search, a new project, a file viewer, confirmations;
 //! - `plugins`: the parts plugins add: their icons, the menu of them, the docks they open in;
+//! - `effects`: sky, mist, fireflies and custom shaders;
 //! - `ui`: the design system: its scale and pieces, the `widgets` and the `theme`;
 //! - `interface`: which interface shows: the native window or a plugin's, and the list
 //!   it is chosen from;
@@ -18,9 +19,10 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod columns;
-mod core;
+mod connection;
 #[cfg(feature = "screenshot")]
 mod dev;
+mod effects;
 mod interface;
 mod modal;
 mod pages;
@@ -48,6 +50,7 @@ fn main() -> Result<()> {
     #[cfg(windows)]
     if std::env::args().nth(1).as_deref() == Some("--check-install") {
         app::resource_root()?;
+        app::check_temporary_workspace()?;
         return Ok(());
     }
     // The installer checks what it put in place with this.
@@ -69,7 +72,7 @@ fn main() -> Result<()> {
         .context("cannot start the async runtime")?;
     let paths = Paths::from_home()?;
     // Held while the window lives; given up only for the app's own removal.
-    let restore_guard = core::Hold::new(std::sync::Mutex::new(app::RestoreGuard::startup(
+    let restore_guard = connection::Hold::new(std::sync::Mutex::new(app::RestoreGuard::startup(
         &paths, None,
     )?));
     // The app runs without log files when they cannot be opened.
@@ -95,7 +98,7 @@ fn main() -> Result<()> {
         }
     };
     let client = hub.attach_owner(hello, dusk_core::client::Scope::full())?;
-    let (client, events, status) = core::split(client);
+    let (client, events, status) = connection::split(client);
     let shutdown = Arc::clone(&client);
     let quit_runtime = Arc::clone(&runtime);
 
@@ -113,7 +116,7 @@ fn main() -> Result<()> {
         platform::appimage::restart_from_image(cx);
         ui::theme::init(look_file, cx);
         cx.set_global(preference);
-        let core = core::Core::new(
+        let core = connection::Core::new(
             client,
             Arc::clone(&runtime),
             Arc::clone(&hub),

@@ -35,7 +35,7 @@ const CHOICES: [(Option<ApprovalPolicy>, &str, &str); 5] = [
     (
         Some(ApprovalPolicy::FullAccess),
         "Full access",
-        "No questions; only for trusted work",
+        "Runs commands without asking. Settings still require approval.",
     ),
 ];
 

@@ -73,7 +73,10 @@ impl Workspace {
         self.write_composer("", window, cx);
         match command {
             Command::New => self.new_chat(None, window, cx),
-            Command::Temporary => self.new_temporary_chat(window, cx),
+            Command::Temporary => {
+                let project = self.project_for_new_chat(cx);
+                self.new_temporary_chat(project.as_deref(), window, cx);
+            }
             Command::Resume { .. } => self.modal = Some(Modal::Search),
             Command::Model {
                 name: Some(name), ..

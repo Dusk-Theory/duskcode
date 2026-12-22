@@ -151,7 +151,7 @@ pub struct PlanTask {
     pub files: TaskFiles,
     pub owner_thread_id: Option<String>,
     /// The thread that held it when it was last lost or handed back: the next claim
-    /// gives it back to that member when it may (`runtime::team::member::give`).
+    /// gives it back to that member when it may (`modes::team::member::give`).
     pub last_owner_thread_id: Option<String>,
     /// How often it was given back to its last owner; names each resume note once.
     pub resumes: u32,

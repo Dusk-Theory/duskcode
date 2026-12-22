@@ -344,7 +344,7 @@ pub async fn set_idle_minutes(client: &Client, app: &mut App, minutes: u32) {
 pub async fn set_theme(client: &Client, app: &mut App, id: String) {
     match client.settings().config("appearance.theme", &id).await {
         Ok(_) => {
-            let theme = dusk_protocol::theme::find(&id);
+            let theme = dusk_client_ui::theme::find(&id);
             app.status.theme = theme.id.to_owned();
             if let Some(Panel::Settings(list)) = &mut app.panel {
                 list.theme = theme.id.to_owned();

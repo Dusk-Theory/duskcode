@@ -10,6 +10,12 @@ use crate::tools::WindowAccess;
 pub enum Request {
     /// A path outside the working directory and the workspace.
     Path { path: PathBuf, write: bool },
+    /// One manual compaction that needs multiple bounded requests.
+    Compact {
+        context: u64,
+        limit: u64,
+        budget: u64,
+    },
     /// A shell command line.
     Command { command: String },
     /// Seeing the screen and independent accessibility activation. This never grants
@@ -45,6 +51,13 @@ impl Request {
         match self {
             Self::Path { path, write: true } => format!("{who} wants to write {}", path.display()),
             Self::Path { path, write: false } => format!("{who} wants to read {}", path.display()),
+            Self::Compact {
+                context,
+                limit,
+                budget,
+            } => format!(
+                "This chat uses about {context} tokens, above the model limit of {limit}. Compact in batches of up to {budget} input tokens (80%)? This may require multiple calls. Original messages stay in history."
+            ),
             Self::Command { command } => format!("{who} wants to run: {command}"),
             Self::Screen { action } => format!("{who} wants to use the screen: {action}"),
             Self::SystemPointer { action } => {
@@ -66,6 +79,7 @@ impl Request {
         match self {
             Self::Path { path, write: true } => format!("writing {}", path.display()),
             Self::Path { path, write: false } => format!("reading {}", path.display()),
+            Self::Compact { .. } => "compacting an oversized chat".into(),
             Self::Command { command } => format!("running `{command}`"),
             Self::Screen { action } => format!("using the screen: {action}"),
             Self::SystemPointer { action } => format!("controlling the system pointer: {action}"),

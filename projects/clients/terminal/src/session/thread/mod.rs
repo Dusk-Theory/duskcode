@@ -42,7 +42,9 @@ impl OpenThread {
             .clone()
             .map_or_else(env::current_dir, |folder| Ok(folder.into()))?;
         let thread_id = threads.resume(thread_id, cwd).await?;
+        let access = threads.approvals(&thread_id).await?;
         app.open(Some(thread_id.clone()), title, &history);
+        app.chat_access = access;
         app.chat_dir = folder.map(Into::into);
         app.branch = branch;
         app.pulls = pulls;
@@ -162,7 +164,7 @@ pub async fn ensure_open(
         None => {
             let threads = client.threads();
             app.temporary = std::mem::take(&mut app.temporary_next);
-            let access = app.access_next.take();
+            let access = app.chat_access;
             let thread_id = match app.temporary {
                 true => threads.start_temporary(cwd, access).await?,
                 false => threads.start_with(cwd, access).await?,

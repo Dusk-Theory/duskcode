@@ -575,6 +575,7 @@ fn rest() -> Vec<R> {
         R::Permissions(Pe::Ask(Kind::Microphone)),
         R::Permissions(Pe::OpenSettings(Kind::Microphone)),
         R::Permissions(Pe::Test(Kind::ScreenRecording)),
+        R::ModelUsage { since_ms: 0 },
         R::UsageReport { since_ms: 0 },
         R::Pressed { control: word() },
         R::LinkPreview { url: word() },

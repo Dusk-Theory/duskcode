@@ -39,7 +39,7 @@ use ratatui::DefaultTerminal;
 
 use super::{
     answers::preview,
-    run::InstallingUpdate,
+    event_loop::InstallingUpdate,
     thread::{OpenThread, send},
 };
 use crate::app::{Action, App};

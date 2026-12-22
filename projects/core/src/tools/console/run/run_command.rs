@@ -93,7 +93,7 @@ impl RunCommand {
             .jobs
             .as_ref()
             .context("background jobs require a running thread")?;
-        if let Some(closed) = crate::runtime::team::closed_checkouts(context).await
+        if let Some(closed) = crate::modes::team::closed_checkouts(context).await
             && let Some(why) = closed.refusal(command, &self.start_dir(&context.scope))
         {
             bail!("{why}");
@@ -127,7 +127,7 @@ impl RunCommand {
         context: &ToolContext,
     ) -> Result<crate::tools::ToolResult> {
         let scope = &*context.scope;
-        let closed = crate::runtime::team::closed_checkouts(context).await;
+        let closed = crate::modes::team::closed_checkouts(context).await;
         if let Some(why) = closed
             .as_ref()
             .and_then(|closed| closed.refusal(command, &self.start_dir(scope)))
@@ -295,7 +295,7 @@ impl Tool for RunCommand {
     fn description(&self, context: &ToolContext) -> String {
         let scope = &*context.scope;
         format!(
-            "Run a command with sh -c. The first starts in {}; the folder a command ends in \
+            "Run a command with sh -c. Use POSIX syntax. For Bash-only features (pipefail, [[, arrays), check for bash and invoke it explicitly. The first starts in {}; the folder a command ends in \
              carries over to the next, so `cd` once, not in every command. Stdin is empty. \
              Returns the exit code, stdout and stderr; a long stream keeps its first 8 KiB \
              and last 24 KiB. A non-zero exit code is a failed result. Put temporary and \
@@ -401,12 +401,24 @@ async fn run(
         () = detached => return Ok(Ran::Detached(running)),
     };
     let (stdout, stderr, failure) = running.collect().await;
-    let output = report(
+    let mut output = report(
         exit_line(status.code()),
         &stdout,
         &stderr,
         failure.as_deref(),
     );
+    if !status.success()
+        && (stderr.contains("Illegal option -o pipefail")
+            || stderr.contains("[[: not found")
+            || stderr.contains("source: not found"))
+    {
+        output.push_str("\n[This command used sh. Use POSIX syntax (e.g. . instead of source), or explicitly invoke bash if installed. Check which steps already ran before retrying.]");
+    }
+    if status.code() == Some(127)
+        && (stderr.contains("rg: not found") || stderr.contains("rg: command not found"))
+    {
+        output.push_str("\n[ripgrep is missing from this shell's PATH. Use git grep for tracked files or find and grep for other files.]");
+    }
     Ok(Ran::Done(crate::tools::ToolResult {
         content: output,
         is_error: !status.success(),
@@ -494,7 +506,7 @@ pub async fn confinement(context: &ToolContext) -> Option<Confined> {
 async fn policy(context: &ToolContext) -> Option<CommandPolicy> {
     let scope = &*context.scope;
     if context.approvals_policy().await != ApprovalPolicy::Sandbox {
-        let closed = crate::runtime::team::closed_checkouts(context).await?;
+        let closed = crate::modes::team::closed_checkouts(context).await?;
         return closed.guard(scope);
     }
     let mut policy = CommandPolicy::around(scope.cwd(), scope.workspace(), scope.protected());
@@ -594,7 +606,7 @@ mod tests {
 
     fn described(scope: &ToolScope, files: &str) -> String {
         format!(
-            "Run a command with sh -c. The first starts in {}; the folder a command ends in \
+            "Run a command with sh -c. Use POSIX syntax. For Bash-only features (pipefail, [[, arrays), check for bash and invoke it explicitly. The first starts in {}; the folder a command ends in \
              carries over to the next, so `cd` once, not in every command. Stdin is empty. \
              Returns the exit code, stdout and stderr; a long stream keeps its first 8 KiB \
              and last 24 KiB. A non-zero exit code is a failed result. Put temporary and \
@@ -663,6 +675,15 @@ mod tests {
             .unwrap();
         assert_eq!(result.exit_code, Some(0));
         assert!(!result.is_error);
+    }
+
+    #[tokio::test]
+    async fn missing_search_tool_suggests_a_portable_alternative() {
+        let scope = scope("shell-no-rg");
+        let text = run_tool(&scope, json!({"command":"PATH=/nonexistent rg example"}))
+            .await
+            .unwrap();
+        assert!(text.contains("git grep"), "{text}");
     }
 
     #[tokio::test]

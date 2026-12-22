@@ -377,7 +377,11 @@ mod tests {
     /// and schema must agree, just as they did in those releases.
     async fn before_goal_verification(state: &State) {
         sqlx::raw_sql(
-            "DROP INDEX model_usage_date;
+            "DROP TRIGGER skill_activity_save;
+            DROP TRIGGER skill_activity_undo;
+            DROP TABLE skill_activity;
+            DELETE FROM _sqlx_migrations WHERE version = 75;
+            DROP INDEX model_usage_date;
             ALTER TABLE model_usage DROP COLUMN provider;
             DELETE FROM _sqlx_migrations WHERE version = 71;
             ALTER TABLE messages DROP COLUMN goal_verdict;

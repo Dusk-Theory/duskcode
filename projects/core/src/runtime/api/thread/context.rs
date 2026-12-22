@@ -1,6 +1,6 @@
 //! What the next request of a thread carries.
 
-use crate::runtime::{Runtime, thread::ContextSource};
+use crate::{agent::conversation::ContextSource, runtime::Runtime};
 use crate::{
     catalog::modes::Modes,
     catalog::skills::{self},

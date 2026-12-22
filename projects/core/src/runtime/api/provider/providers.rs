@@ -8,7 +8,7 @@ use crate::{
 use anyhow::{Context, Result, bail, ensure};
 use dusk_protocol::{client::ProviderTarget, model::ProviderStatus};
 
-use crate::runtime::{model_choice::check_provider, start::pick_if_empty};
+use crate::{agent::model::discovery::pick_if_empty, agent::model::selection::check_provider};
 use std::sync::Arc;
 
 /// A provider's name is this long at most; it shows in `provider/model`.
@@ -540,7 +540,7 @@ mod tests {
         // A model the provider itself lists under the name is still chosen.
         let config = runtime.config().current();
         assert!(
-            crate::runtime::model_choice::Choice::pick_named(
+            crate::agent::model::selection::Choice::pick_named(
                 &config,
                 &format!("{name}/custom"),
                 None
@@ -558,14 +558,15 @@ mod tests {
         )
         .unwrap();
         assert!(
-            crate::runtime::model_choice::Choice::pick_named(&old, "custom/a", None)
+            crate::agent::model::selection::Choice::pick_named(&old, "custom/a", None)
                 .await
                 .is_ok()
         );
-        let refused = crate::runtime::model_choice::Choice::pick_named(&old, "custom/Custom", None)
-            .await
-            .err()
-            .unwrap();
+        let refused =
+            crate::agent::model::selection::Choice::pick_named(&old, "custom/Custom", None)
+                .await
+                .err()
+                .unwrap();
         assert!(format!("{refused:#}").contains("reserved system name"));
     }
 

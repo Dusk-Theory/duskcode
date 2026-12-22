@@ -5,10 +5,9 @@ use crate::{
     state::state,
     ui::{Icon, IconName, Section, Switch, run},
 };
+use dusk_client_ui::theme::THEMES;
 use dusk_protocol::config::{SettingRow, TimeFormat};
-use dusk_protocol::{
-    client::SettingsRequest, config::bounds::MAX_IDLE_SCREEN_MINUTES, theme::THEMES,
-};
+use dusk_protocol::{client::SettingsRequest, config::bounds::MAX_IDLE_SCREEN_MINUTES};
 use leptos::prelude::*;
 
 use crate::pages::settings::{Setting, marks::Marks, number_row};

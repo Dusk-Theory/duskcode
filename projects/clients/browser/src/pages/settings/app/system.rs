@@ -91,6 +91,8 @@ pub fn Updates(
 pub fn Usage() -> impl IntoView {
     let app = state();
     let report = RwSignal::new(None);
+    let skills = RwSignal::new(None);
+    run(api::skill_activity(), move |rows| skills.set(Some(rows)));
     let measure = move || run(api::system_report(), move |r| report.set(Some(r)));
     measure();
     let clear = move || {
@@ -112,6 +114,15 @@ pub fn Usage() -> impl IntoView {
                 <button class="ghost" disabled=r.logs_bytes == 0 data-ui="settings.clear_logs" on:click=move |_| clear()>"Clear logs"</button>
             </Row>
             <Row name="Chats" hint=""><span>{format!("{} threads, {} messages", r.threads, r.messages)}</span></Row>
+        })}
+        {move || skills.get().map(|rows| view!{
+            <h3>"Skill activity · All time"</h3>
+            <p>"Passed and failed count turns with checks after a load. Fixed means a failed check later passed. Each save and undo counts on its own date."</p>
+            {rows.into_iter().map(|s|view!{
+              <Row name=s.name hint=format!("{} chats · {} loads · {} load errors · {} created · {} edits · {} deleted · {} undone",s.chats,s.loads,s.load_errors,s.created,s.edits,s.deleted,s.undos)>
+                <span>{format!("{} turns · {} passed · {} failed · {} fixed",s.turns,s.passed,s.failed,s.recovered)}</span>
+              </Row>
+            }).collect_view()}
         })}
     }
 }

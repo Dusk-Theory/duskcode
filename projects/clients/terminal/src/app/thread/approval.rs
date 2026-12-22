@@ -32,6 +32,12 @@ pub const SETTLE: Duration = Duration::from_millis(600);
 impl Asked {
     /// The answers offered, in order; the session one only when the core can keep it.
     pub fn choices(&self) -> Vec<(Decision, String)> {
+        if matches!(self.request.request, Request::Compact { .. }) {
+            return vec![
+                (Decision::Once, "compact".into()),
+                (Decision::Deny, "cancel".into()),
+            ];
+        }
         let mut choices = vec![(Decision::Once, "allow once".to_owned())];
         if let Some(grant) = &self.request.session {
             let what = match self.request.request {
@@ -40,9 +46,10 @@ impl Asked {
                 Request::Command { .. } => format!("allow `{grant}` commands"),
                 Request::Screen { .. } => "allow the screen".into(),
                 Request::SystemPointer { .. } => "allow control of the system pointer".into(),
-                Request::Keyboard { .. } | Request::Settings { .. } | Request::Terminal { .. } => {
-                    String::new()
-                }
+                Request::Keyboard { .. }
+                | Request::Compact { .. }
+                | Request::Settings { .. }
+                | Request::Terminal { .. } => String::new(),
                 Request::Window { .. } => format!("allow {grant}"),
                 Request::Git { .. } => format!("allow {grant}"),
             };

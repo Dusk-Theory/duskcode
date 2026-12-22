@@ -6,7 +6,7 @@
 //! - `message`: a thread's messages and their parts;
 //! - `run`: turns, what a thread is doing now and its background commands;
 //! - `plan`: the task board, the plan a team runs and the standing goal;
-//! - `team`, `team_layout`: the team that runs the plan, and its page laid out;
+//! - `team`, `task_dependencies`: the team and its dependency waves;
 //! - `context`: what a request carries and the token counts;
 //! - `offer`: the session the agent proposes and the next message it suggests;
 //! - `block`: the blocks a message shows, diagrams among them;
@@ -26,8 +26,9 @@ mod pin;
 mod plan;
 mod run;
 mod summary;
+mod task_dependencies;
 mod team;
-pub mod team_layout;
+pub use task_dependencies::depths_of;
 pub mod transcript;
 
 pub use block::diagram;

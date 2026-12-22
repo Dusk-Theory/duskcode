@@ -4,19 +4,22 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::providers::{ModelEvent, ToolCall};
-use crate::runtime::{ThreadEvent, ThreadLock, model_choice::ModelChoice};
 use crate::state::artifacts::ArtifactStore;
 use crate::state::{Goal, GoalStatus, Turn};
 use crate::{
     BoxFuture,
+    agent::model::selection::Choice,
     providers::{
         ChatMessage, ChatRequest, ChatStream, FinishReason, Model, ModelProvider, ProviderError,
         ProviderErrorKind,
     },
-    runtime::model_choice::Choice,
     state::{MessageRole, TurnStatus},
     testing::{temp_dir, temp_live_config, temp_live_config_with, temp_state},
     tools::{Tool, ToolContext},
+};
+use crate::{
+    agent::model::selection::ModelChoice,
+    runtime::{ThreadEvent, ThreadLock},
 };
 use crate::{
     config::live::LiveConfig,

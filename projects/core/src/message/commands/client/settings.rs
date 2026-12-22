@@ -36,7 +36,7 @@ pub async fn run(runtime: &Runtime) -> Result<Settings> {
         version_control: config.version_control().clone(),
         arbiter: config.arbiter().clone(),
         // Only shown; a missing resource must not take the whole settings page with it.
-        arbiter_default_prompt: crate::runtime::arbiter::default_prompt().unwrap_or_default(),
+        arbiter_default_prompt: crate::modes::access::arbiter::default_prompt().unwrap_or_default(),
         notifications: config.notifications(),
         sound_notifications: config.sound_notifications(),
         sandbox: config.command_wrapper().is_some(),

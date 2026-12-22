@@ -21,7 +21,7 @@ pub use suggest::{PLACEHOLDER, show_suggestion};
 
 use crate::ui::Type;
 use crate::ui::elevation::{Level, shadows};
-use dusk_protocol::text::ListKey;
+use dusk_client_ui::composer::ListKey;
 use gpui_kit::{
     component::{
         ActiveTheme,
@@ -128,13 +128,17 @@ pub fn show_draft(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Work
     }
 }
 
-pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Div {
+pub fn render(
+    ws: &Workspace,
+    dropping: bool,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> Div {
     // Subagents may go on after the chat's own turn is over; Stop ends them too.
     let working = ws
         .shown_chat()
         .is_some_and(|chat| chat.working || chat.agents.values().any(|agent| agent.working()));
     let attach = ws.attach_open.then(|| attach_menu(ws.shown.is_some(), cx));
-    let queued = super::queue::render(ws, cx);
     // Output speed while the agent writes, from the core's rate events.
     let rate = ws
         .shown
@@ -179,9 +183,24 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
     } else {
         0.
     };
-    let edge = cx.theme().border;
+    let drag = crate::ui::motion::toward(
+        "composer-file-drag",
+        if dropping { 1. } else { 0. },
+        LIGHT,
+        window,
+        cx,
+    );
+    let edge = if drag > 0. {
+        cx.theme()
+            .muted
+            .blend(cx.theme().border)
+            .blend(accent.opacity(0.65 * drag))
+    } else {
+        cx.theme().border
+    };
     let band = panel::panel(ws, edge, window, cx);
     let tab = panel::tab(ws, edge, window, cx);
+    let queued = super::queue::render(ws, tab.is_some(), window, cx);
     // One card: what goes with the message on top, the text under it across the whole
     // width, and a row of controls at the bottom. The card grows upward, as the box sits
     // at the foot of the chat.
@@ -191,9 +210,10 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
         lift.retain(|shadow| !shadow.inset);
     }
     // The glow is the user's to switch off (`appearance.composer_glow`).
-    if lit > 0. {
+    let glow = lit.max(1.8 * drag);
+    if glow > 0. {
         lift.push(BoxShadow {
-            color: accent.opacity(0.14 * lit),
+            color: accent.opacity(0.14 * glow),
             offset: point(px(0.), px(0.)),
             blur_radius: px(18.),
             spread_radius: px(0.),
@@ -232,7 +252,10 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
             crate::ui::smooth::Shape::Composer {
                 joined: band.is_some(),
             }
-            .surface(cx.theme().muted, cx.theme().muted.blend(edge)),
+            .surface(
+                cx.theme().muted.blend(accent.opacity(0.05 * drag)),
+                cx.theme().muted.blend(edge),
+            ),
         )
         // Menus fade in and settle as they open.
         .children(mentions.map(|menu| {

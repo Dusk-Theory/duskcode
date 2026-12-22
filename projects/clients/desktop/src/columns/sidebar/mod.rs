@@ -44,7 +44,11 @@ pub fn render(ws: &Workspace, width: f32, window: &mut Window, cx: &mut Context<
         .flex()
         .flex_col()
         .pt_2()
-        .bg(panel)
+        .bg(linear_gradient(
+            165.,
+            linear_color_stop(panel.blend(theme.foreground.opacity(0.026)), 0.),
+            linear_color_stop(panel, 0.64),
+        ))
         .child(head(ws, cx))
         .child(
             div()
@@ -66,7 +70,7 @@ pub fn render(ws: &Workspace, width: f32, window: &mut Window, cx: &mut Context<
 /// The sidebar's head: a chat of its own, outside every project, which works in the
 /// workspace folder; beside it the chat that leaves nothing behind, and the archive.
 fn head(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
-    let temporary = ws.center == Center::Chat && ws.shown.is_none() && ws.temporary_next;
+    let temporary = ws.temporary_draft_in(None);
     let archive = ws.center == Center::Archive;
     let archived = match ws.archive.list.len() {
         0 => "Archive".to_owned(),
@@ -109,14 +113,14 @@ fn head(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 if temporary {
                     "Back to a chat that is kept"
                 } else {
-                    "Temporary chat: kept in memory, gone when the app closes"
+                    "Temporary chat outside projects · Gone when the app closes"
                 },
                 temporary,
                 cx,
             )
             .on_press(
                 "sidebar.temporary_chat",
-                cx.listener(|ws, _, window, cx| ws.toggle_temporary_chat(window, cx)),
+                cx.listener(|ws, _, window, cx| ws.toggle_temporary_chat(None, window, cx)),
             ),
         )
         .child(

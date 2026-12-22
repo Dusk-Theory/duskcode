@@ -1,10 +1,10 @@
 //! `ThreadRunner`: the loop of one thread, taking its messages in and running its turns.
 
+use crate::agent::goals::STOPPED;
+use crate::agent::{Agent, Inbox, Input, Mailbox, Mailboxes, Stop};
 use crate::runtime::ThreadEvent;
-use crate::runtime::agent::{Agent, Inbox, Input, Mailbox, Mailboxes, Stop};
-use crate::runtime::goal::STOPPED;
-use crate::runtime::{ThreadLock, model_choice::ModelChoice};
 use crate::state::artifacts::ArtifactStore;
+use crate::{agent::model::selection::ModelChoice, runtime::ThreadLock};
 use crate::{
     config::live::LiveConfig,
     state::{State, Turn, TurnStatus},

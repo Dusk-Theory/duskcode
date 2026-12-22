@@ -3,7 +3,7 @@
 //! differs from a thread that never had it.
 
 use super::*;
-use crate::runtime::thread::Conversation;
+use crate::agent::conversation::Conversation;
 use crate::state::{Message, estimate_tokens};
 use crate::tools::{RunCommand, ToolResult};
 

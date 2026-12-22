@@ -172,6 +172,13 @@ impl Client {
         }
     }
 
+    pub async fn model_usage(&self, since_ms: i64) -> Result<dusk_protocol::system::UsageTable> {
+        match self.call(Request::ModelUsage { since_ms }).await? {
+            Response::ModelUsage(report) => Ok(report),
+            other => Err(unexpected(other)),
+        }
+    }
+
     pub async fn system_report(&self) -> Result<SystemReport> {
         match self.call(Request::SystemReport).await? {
             Response::System(report) => Ok(report),

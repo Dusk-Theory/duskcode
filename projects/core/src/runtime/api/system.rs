@@ -22,6 +22,62 @@ const PERMISSION_TEST_EDGE: u32 = 480;
 use std::path::{Path, PathBuf};
 
 impl Runtime {
+    pub(crate) async fn model_usage(
+        &self,
+        since_ms: i64,
+    ) -> Result<dusk_protocol::system::UsageTable> {
+        use dusk_protocol::system::{ModelUsage, UsageTable};
+        let mut models = std::collections::BTreeMap::new();
+        let mut skills = std::collections::BTreeMap::new();
+        let mut chats = 0;
+        for state in self.states() {
+            let table = state.model_usage(since_ms).await?;
+            chats += table.chats;
+            for s in table.skills {
+                let total = skills.entry(s.name.clone()).or_insert_with(|| {
+                    dusk_protocol::system::SkillUsage {
+                        name: s.name,
+                        ..Default::default()
+                    }
+                });
+                total.chats += s.chats;
+                total.turns += s.turns;
+                total.loads += s.loads;
+                total.load_errors += s.load_errors;
+                total.passed += s.passed;
+                total.failed += s.failed;
+                total.recovered += s.recovered;
+                total.created += s.created;
+                total.edits += s.edits;
+                total.deleted += s.deleted;
+                total.undos += s.undos;
+                total.last_ms = total.last_ms.max(s.last_ms);
+            }
+            for m in table.models {
+                let total = models
+                    .entry((m.provider.clone(), m.model.clone()))
+                    .or_insert_with(|| ModelUsage {
+                        provider: m.provider,
+                        model: m.model,
+                        ..Default::default()
+                    });
+                total.calls += m.calls;
+                total.input += m.input;
+                total.output += m.output;
+                total.chats += m.chats;
+            }
+        }
+        let mut models: Vec<_> = models.into_values().collect();
+        models.sort_by_key(|m| std::cmp::Reverse(m.input + m.output));
+        let mut skills: Vec<_> = skills.into_values().collect();
+        skills.sort_by_key(|s| std::cmp::Reverse((s.turns, s.last_ms)));
+        Ok(UsageTable {
+            chats,
+            models,
+            skills,
+        })
+    }
+
     /// Aggregate the persisted database and this process's temporary chats.
     pub async fn usage_report(
         &self,

@@ -1,10 +1,8 @@
 //! The strokes of a diagram on one canvas: edges and their heads, the masks under edge
 //! labels, guides, and the figures a box cannot draw (diamond, cylinder, dots).
 
-use dusk_protocol::thread::diagram::{
-    EdgeStyle,
-    layout::{Figure, GuideKind, HEAD_HALF, Layout, NodeBox, Point as At, Seg},
-};
+use dusk_client_ui::diagram::{Figure, GuideKind, HEAD_HALF, Layout, NodeBox, Point as At, Seg};
+use dusk_protocol::thread::diagram::EdgeStyle;
 use gpui_kit::*;
 
 use super::Palette;
@@ -160,11 +158,10 @@ fn figure(
                     .rev()
                     .map(reverse),
             );
-            let outline_points: Vec<Point<Pixels>> =
-                dusk_protocol::thread::diagram::layout::polyline(&body)
-                    .into_iter()
-                    .map(at)
-                    .collect();
+            let outline_points: Vec<Point<Pixels>> = dusk_client_ui::diagram::polyline(&body)
+                .into_iter()
+                .map(at)
+                .collect();
             fill(window, &outline_points, fade(palette.background));
             fill(window, &outline_points, fade(fill_color));
             stroke(window, &body, at, fade(border), 1., None);
@@ -243,7 +240,7 @@ fn ellipse(cx: f32, cy: f32, rx: f32, ry: f32) -> Vec<Seg> {
 
 fn circle(window: &mut Window, center: At, r: f32, at: &dyn Fn(At) -> Point<Pixels>, color: Hsla) {
     let points: Vec<Point<Pixels>> =
-        dusk_protocol::thread::diagram::layout::polyline(&ellipse(center.x, center.y, r, r))
+        dusk_client_ui::diagram::polyline(&ellipse(center.x, center.y, r, r))
             .into_iter()
             .map(at)
             .collect();

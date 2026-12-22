@@ -7,4 +7,4 @@ mod nodes;
 mod prompts;
 
 pub use self::nodes::{agents, graph, packs, skills};
-pub use self::prompts::{mentions, modes};
+pub use self::prompts::{mentions, modes, read_prompt};

@@ -557,7 +557,7 @@ async fn the_user_sets_members_at_once_only_to_the_setting() {
         thread_id: "lead".into(),
         at_once,
     };
-    let ceiling = crate::runtime::team::at_once_setting(&Limits::default());
+    let ceiling = crate::modes::team::at_once_setting(&Limits::default());
     let none = rig.ask(set(1)).await.unwrap_err();
     assert!(none.contains("no team has run"), "{none}");
     start_team(&rig, 1).await;

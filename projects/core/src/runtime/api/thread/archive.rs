@@ -4,9 +4,10 @@
 //! `may_lead` all read it); then what runs is stopped and what waits is cleared.
 
 use crate::{
+    agent::Input,
     client::Shown,
     project,
-    runtime::{Launcher, Runtime, agent::Input},
+    runtime::{Launcher, Runtime},
     state::{TeamError, TurnStatus},
 };
 use anyhow::{Result, bail};

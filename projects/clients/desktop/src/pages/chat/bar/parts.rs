@@ -57,7 +57,7 @@ fn place(
             .into_any_element(),
         Part::Agents => super::super::composer::agents_button(ws, cx)?.into_any_element(),
         Part::Plugins => crate::plugins::place::composer(ws, cx)?,
-        Part::Context => super::ring::context(ws, window, cx).into_any_element(),
+        Part::Context => super::ring::context(ws, window, cx),
         _ => return None,
     })
 }

@@ -13,6 +13,7 @@ use crate::tools::{ApprovalRequest, Question, ToolResult};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ThreadEvent {
     ModeSelected(String),
+    AccessSelected(Option<crate::config::ApprovalPolicy>),
     /// The model this chat answers on, its own: told when the chat opens, and when it
     /// changes or is discovered. A choice made in another chat never sends it here.
     ModelSelected {

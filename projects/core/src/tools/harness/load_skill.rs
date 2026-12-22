@@ -38,9 +38,7 @@ const MAX_LISTED_CHARS: usize = 400;
 
 /// The skill that edits skills; its name is all the reminder needs.
 const EVOLVE: &str = "skill-evolve";
-const REMINDER: &str = "When the task is done: if the user corrected you on what this skill \
-                        covers, or what worked differs from these steps or beats them, make \
-                        a small fix to it with skill-evolve before you answer.";
+const REMINDER: &str = "Only with a system [skill check], use skill-evolve after the task to fix a verified gap in these steps.";
 
 pub struct LoadSkill {
     directory: PathBuf,
@@ -212,6 +210,8 @@ fn wants_reminder(graph: &Graph, name: &str, config: &Config, builtin: Option<&P
     // own switch and the pack's decide.
     name != EVOLVE
         && name != "skill-creator"
+        && config.limits().skill_nudges
+        && graph.get(name).is_some_and(|node| node.source.is_none())
         && config.skill_switch(EVOLVE)
         && config.pack_enabled(BUILTIN_PACK)
         && graph.get(EVOLVE).is_some()

@@ -548,7 +548,7 @@ fn ordinary_text_survives_and_the_known_costs_are_these() {
     for kept in [
         "error(E0308): mismatched types --> src/a.rs:12:5",
         "cargo +1.99.1 test -p dusk_core --features=a,b",
-        "projects/core/src/runtime/agent/agent/stubs/text.rs:142",
+        "projects/core/src/agent/execution/context/stubs/text.rs:142",
         "the tokenizer failed and the secrets are gone; passwords differ",
         "token-based auth, task-runner, risk-free, sk-learn",
         "https://example.com/a@b and git@github.com:org/repo.git",

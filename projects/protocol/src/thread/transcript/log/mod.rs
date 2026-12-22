@@ -890,6 +890,7 @@ impl<L> ChatLog<L> {
             }
             // The window it brings comes with the `Tokens` event the core sends after it,
             // so the context is told in one place.
+            ThreadEvent::AccessSelected(_) => {}
             ThreadEvent::ModeSelected(mode) => self.mode = Some(mode),
             ThreadEvent::ModelSelected { name, effort, .. } => {
                 self.model = Some(name);

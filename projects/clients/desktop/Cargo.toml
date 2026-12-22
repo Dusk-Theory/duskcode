@@ -11,7 +11,7 @@ path = "src/main.rs"
 
 [features]
 # A development tool: the window can save pictures of its pages from a script, with no
-# screen-recording permission. See `dev/screenshot.rs`.
+# screen-recording permission. See `dev/screenshot/mod.rs`.
 screenshot = ["dep:gpui_pre", "dep:gpui_pre_platform"]
 
 [dependencies]
@@ -20,11 +20,15 @@ chrono.workspace = true
 anyhow.workspace = true
 # Decodes plugins' screens; gpui-kit already builds it.
 image.workspace = true
+wgpu = { version = "=30.0.2", default-features = false, features = ["std", "wgsl", "metal", "vulkan", "dx12"] }
+naga = { version = "=30.0.2", features = ["wgsl-in","glsl-in","wgsl-out"] }
+pollster = "=0.4.0"
 # Only for the screenshot tool: the same versions gpui-kit uses, with the in-memory renderer.
 gpui_pre = { package = "gpui-pre", version = "=0.3.16", features = ["test-support"], optional = true }
 gpui_pre_platform = { package = "gpui-pre-platform", version = "=0.3.16", features = ["test-support"], optional = true }
 dusk_core.workspace = true
 dusk_server.workspace = true
+dusk_client_ui.workspace = true
 dusk_protocol.workspace = true
 gpui-kit = { version = "=0.13.0", features = ["syntect"] }
 reqwest_client = { package = "gpui-pre-reqwest-client", version = "=0.3.16" }

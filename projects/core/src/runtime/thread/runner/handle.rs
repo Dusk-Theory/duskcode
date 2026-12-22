@@ -1,10 +1,10 @@
 //! What a client holds of a running thread: the input that feeds it and the output that tells it.
 
+use crate::agent::goals::{STOPPED, command::GoalAction};
+use crate::agent::model::selection::ModelChoice;
+use crate::agent::{Decision, Input};
 use crate::message::commands;
 use crate::runtime::ThreadEvent;
-use crate::runtime::agent::{Decision, Input};
-use crate::runtime::goal::{STOPPED, command::GoalAction};
-use crate::runtime::model_choice::ModelChoice;
 use crate::{
     config::live::LiveConfig,
     state::{GoalStatus, State},

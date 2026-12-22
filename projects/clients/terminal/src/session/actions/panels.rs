@@ -6,7 +6,7 @@ use dusk_protocol::{client::Command, release::InstallProgress};
 use ratatui::DefaultTerminal;
 
 use crate::app::{App, ModelList, Panel};
-use crate::session::{answers::answer, run::InstallingUpdate, thread::OpenThread};
+use crate::session::{answers::answer, event_loop::InstallingUpdate, thread::OpenThread};
 use crate::ui;
 
 pub async fn command(

@@ -295,6 +295,13 @@ impl Server {
                     .await
                     .set_thread_approvals(&thread_id, policy)
                     .await?;
+                publish(
+                    &self.subscribers,
+                    Event::Thread {
+                        thread_id,
+                        event: Box::new(ThreadEvent::AccessSelected(policy)),
+                    },
+                );
                 Response::Done
             }
             ThreadRequest::GetApprovals { thread_id } => {

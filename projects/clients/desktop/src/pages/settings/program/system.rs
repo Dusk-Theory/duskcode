@@ -24,12 +24,16 @@ use crate::{
     workspace::Workspace,
 };
 
+mod usage;
 const RELEASES: &str = "https://github.com/Dusk-Theory/duskcode/releases/tag/";
 
 pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -> Div {
     let muted = cx.theme().muted_foreground;
     let body = div().flex().flex_col().gap_6();
     if page == SettingsPage::Usage {
+        let body = body
+            .child(usage::render(ws, cx))
+            .child(div().title().child("This device"));
         let Some(report) = &ws.system else {
             return body.child(widgets::muted("Measuring...", cx).px_0());
         };
@@ -334,17 +338,20 @@ impl Workspace {
     /// Asks the core for what a settings page shows.
     pub fn load_page(&mut self, page: SettingsPage, cx: &mut Context<Self>) {
         match page {
-            SettingsPage::Usage => self.core.call(
-                cx,
-                |client| async move { client.system_report().await },
-                |ws, result, cx| match result {
-                    Ok(report) => {
-                        ws.system = Some(report);
-                        cx.notify();
-                    }
-                    Err(error) => ws.fail(error, cx),
-                },
-            ),
+            SettingsPage::Usage => {
+                self.fetch_usage(cx);
+                self.core.call(
+                    cx,
+                    |client| async move { client.system_report().await },
+                    |ws, result, cx| match result {
+                        Ok(report) => {
+                            ws.system = Some(report);
+                            cx.notify();
+                        }
+                        Err(error) => ws.fail(error, cx),
+                    },
+                )
+            }
             SettingsPage::Updates => self.core.call(
                 cx,
                 |client| async move { client.command(Command::Update { channel: None }).await },

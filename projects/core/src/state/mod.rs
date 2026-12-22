@@ -11,6 +11,8 @@ pub mod artifacts;
 mod db;
 mod project;
 mod skill_changes;
+mod skill_usage;
+pub(crate) use skill_usage::is_skill_check;
 mod thread;
 mod usage;
 

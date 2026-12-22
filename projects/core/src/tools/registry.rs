@@ -308,6 +308,9 @@ impl ToolRegistry {
         progress: Progress,
     ) -> ToolResult {
         let Some(tool) = self.tools.get(call.name.as_str()) else {
+            if call.name == super::catalog::LOAD && config.limits().stable_prefix {
+                return super::catalog::load(call, &self.specs(scope, config));
+            }
             return error_result(format!("unknown tool {}", call.name));
         };
         if !self.enabled(tool.as_ref(), config) {

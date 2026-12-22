@@ -34,7 +34,7 @@ fn format(bytes: &[u8]) -> Option<ImageFormat> {
 
 /// Asks the core once for each picture of a message not yet asked for.
 pub fn load_sent_pictures(
-    core: &crate::core::Core,
+    core: &crate::connection::Core,
     cache: &mut std::collections::HashMap<(String, String), SentPicture>,
     thread_id: &str,
     names: &[&str],

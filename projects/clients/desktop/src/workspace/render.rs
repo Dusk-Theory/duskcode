@@ -224,7 +224,7 @@ impl Render for Workspace {
             .children(plugins_menu)
             .children(super::toast::render(self, window, cx))
             .children(crate::pages::archive::undo(self, cx))
-            .children(crate::columns::fog::render(self, window, cx))
+            .children(crate::effects::fog::render(self, window, cx))
             // Keep the drag and its release above controls that occlude the workspace.
             .when(dragging, |root| {
                 root.child(

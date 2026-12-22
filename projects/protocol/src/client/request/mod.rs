@@ -14,6 +14,9 @@ pub enum Request {
     /// A slash command that does not run in a thread.
     Command(Command),
     SystemReport,
+    ModelUsage {
+        since_ms: i64,
+    },
     /// What the operating system lets the app do, and asking it for more.
     Permissions(crate::system::PermissionsRequest),
     /// Daily model usage from calls recorded at or after this Unix millisecond.

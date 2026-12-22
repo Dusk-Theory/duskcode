@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::stubs::Command;
 use super::*;
-use crate::runtime::thread::Conversation;
+use crate::agent::conversation::Conversation;
 use crate::state::{Message, NewStub, TurnAnswer, TurnOutcome};
 
 const TAIL: &str = "limits:\n  compact_tail: true\n  compact_tail_tokens: 2000\n  shrink_context: false\n  stub_results: false\n";
@@ -454,10 +454,8 @@ async fn a_message_sent_during_a_compaction_joins_the_turn_after_it() {
 const STUBS: &str = "limits:\n  compact_tail: true\n  compact_tail_tokens: 2000\n  \
 stub_results: true\n  stub_keep_steps: 2\n  stub_min_tokens: 50\n";
 /// Heads the index of stored results in a summary.
-const INDEX: &str = "Stored results, newest last";
-
 #[tokio::test]
-async fn with_stubs_the_tail_is_put_away_and_the_summary_lists_what_it_covers() {
+async fn with_stubs_the_tail_is_put_away_without_a_second_tool_catalogue() {
     let state = thread_state("tail_stubs").await;
     long_turn(&state, 35).await;
     // A command and an output that try to add lines of their own to the index.
@@ -485,26 +483,12 @@ async fn with_stubs_the_tail_is_put_away_and_the_summary_lists_what_it_covers() 
         .partition(|result| result.sequence <= through);
     assert!(covered.len() > 30);
 
-    // The summary ends with the 30 newest covered results, one line each.
-    let (written, index) = summary.split_once(&format!("\n\n{INDEX}")).unwrap();
-    assert_eq!(written, "summary");
-    let lines: Vec<&str> = index.lines().skip(1).collect();
-    let newest: Vec<u64> = covered[covered.len() - 30..]
-        .iter()
-        .map(|result| result.sequence)
-        .collect();
-    let listed: Vec<u64> = lines
-        .iter()
-        .map(|line| line.split(' ').next().unwrap().parse().unwrap())
-        .collect();
-    assert_eq!(listed, newest);
-    let evil = lines.iter().filter(|line| line.contains("evil")).count();
-    assert_eq!(evil, 1, "{index}");
+    // Even many large results must not append a transcript to every future request.
+    assert_eq!(summary, "summary");
     assert!(
-        lines
+        covered
             .iter()
-            .all(|line| line.ends_with(" succeeded, exit 0")),
-        "{index}"
+            .any(|result| result.content.contains("997 run_command"))
     );
 
     // Right after the compaction the tail's results go, all but the newest two steps'.
@@ -565,24 +549,10 @@ async fn the_summary_request_sends_the_stub_view() {
     assert!(!request.iter().any(tool(&first.content)));
 }
 
-/// The shipped summary prompt before the kept tail: with the switches off a compaction
-/// must send it unchanged.
-const COMPACT_ON_MAIN: &str = r#"Summarize the conversation above so that the work can go on from the summary alone:
-the earlier messages are about to leave your context. Keep facts, decisions, exact
-names, paths, commands, errors and numbers; drop small talk. Write in the language of
-the conversation. Do not call tools. This request is not part of the conversation:
-do not list it as a task.
-
-Use exactly these sections:
-
-1. Requested tasks: everything the user asked for, in order.
-2. Completed tasks: what is done and how it was checked.
-3. Open tasks: what is not done yet, with known problems.
-4. Current task: what was in progress at the end, and the next step.
-5. Paths and files: every file, directory, URL and command that matters, one line each
-   on why.
-6. Summary: everything else worth keeping, in a few sentences.
-"#;
+const COMPACT_ON_MAIN: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../resources/internal/COMPACT.md"
+));
 
 /// Each new section of the summary prompt is there exactly when its switch is on.
 #[tokio::test]
@@ -602,7 +572,7 @@ async fn the_new_sections_come_only_with_their_switches() {
             let prompt = last_text(&requests(&provider)[0]);
             assert!(prompt.starts_with(COMPACT_ON_MAIN), "{prompt}");
             let decisions = "- Decisions: what was chosen and why, so it is not reopened.";
-            let stored = "- Stored results worth reading (result N: what it holds), if any.";
+            let stored = "Unless explicitly requested, omit tool inventories";
             assert_eq!(prompt.matches(decisions).count(), usize::from(tail));
             assert_eq!(prompt.matches(stored).count(), usize::from(stubs));
         }
@@ -694,4 +664,172 @@ async fn compact_indexes_user_corrections_without_copying_their_text() {
     let (_, summary) = compactions(&state).await.remove(0);
     assert!(summary.contains("superseded): 2."), "{summary}");
     assert!(!summary.contains("smaller layout"));
+}
+
+#[tokio::test]
+async fn compaction_omits_large_reads_but_keeps_checks_and_the_original_history() {
+    let state = thread_state("compact_evidence").await;
+    let code = "source text only in history\n".repeat(200);
+    let log = format!(
+        "{}\ntest result: ok. 42 passed",
+        "checking crate\n".repeat(450)
+    );
+    add_turn(
+        &state,
+        vec![vec![
+            (json!({"command":"cat src/lib.rs"}), code.clone()),
+            (json!({"command":"cargo test"}), log.clone()),
+        ]],
+        "fixed the parser",
+    )
+    .await;
+    let (provider, _) = run(
+        &state,
+        "compact_evidence",
+        "limits:\n  stub_results: true\n",
+        None,
+        vec![answered("parser fixed")],
+        &["/compact"],
+    )
+    .await;
+    let request = &requests(&provider)[0];
+    pairs_intact(request);
+    let calls: Vec<_> = request
+        .iter()
+        .filter_map(|m| match m {
+            ChatMessage::Assistant { tool_calls, .. } => Some(tool_calls),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].arguments["command"], "cargo test");
+    let results: Vec<_> = request
+        .iter()
+        .filter_map(|m| match m {
+            ChatMessage::Tool { content, .. } => Some(content),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(results.len(), 1);
+    assert!(results[0].contains("42 passed") && results[0].len() < 600);
+    let stored = state.list_messages("thread").await.unwrap();
+    assert!(stored.iter().any(|m| m.content == code));
+    assert!(stored.iter().any(|m| m.content == log));
+    assert_eq!(compactions(&state).await[0].1, "parser fixed");
+}
+
+#[tokio::test]
+async fn explicit_compaction_instructions_can_request_original_details() {
+    let state = thread_state("compact_directed").await;
+    let code = "details requested by the user\n".repeat(100);
+    add_turn(
+        &state,
+        vec![vec![(json!({"command":"cat src/lib.rs"}), code.clone())]],
+        "done",
+    )
+    .await;
+    let (provider, _) = run(
+        &state,
+        "compact_directed",
+        "limits:\n  stub_results: true\n",
+        None,
+        vec![answered("details")],
+        &["/compact preserve the file contents"],
+    )
+    .await;
+    let request = &requests(&provider)[0];
+    assert!(
+        request
+            .iter()
+            .any(|m| matches!(m, ChatMessage::Tool {content,..} if content == &code))
+    );
+    assert!(last_text(request).contains("preserve the file contents"));
+}
+
+#[tokio::test]
+async fn oversized_manual_compaction_requires_consent_and_commits_only_the_final_summary() {
+    use crate::tools::{Approvals, Decision, Request};
+    for case in ["cancel", "changed", "failed", "confirmed"] {
+        let name = format!("manual_compact_{case}");
+        let state = thread_state(&name).await;
+        let body = format!("first{}last", "Я".repeat(12_000));
+        add_turn(&state, vec![], &body).await;
+        let config = live_config(&format!("{name}_config"));
+        let scripts = if case == "failed" {
+            vec![answered("rolling summary"), too_long()]
+        } else {
+            (0..12).map(|_| answered("rolling summary")).collect()
+        };
+        let provider = provider(scripts);
+        let (mut runner, input, mut output) = runner(&state, &provider, &config, model(Some(4000)));
+        let approvals = Arc::new(Approvals::default());
+        Arc::get_mut(&mut runner.agent.tools).unwrap().approvals = Some(approvals.clone());
+        let selection = runner.agent.model.clone();
+        input.send("/compact keep symbols").await.unwrap();
+        drop(input);
+        let running = tokio::spawn(runner.run());
+        let ask = tokio::time::timeout(std::time::Duration::from_secs(8), async {
+            while let Some(event) = output.next_event().await {
+                if let ThreadEvent::Approval(a) = event {
+                    return a;
+                }
+            }
+            panic!("no approval")
+        })
+        .await
+        .unwrap();
+        assert!(
+            matches!(ask.request, Request::Compact {context, limit:4000, budget:3200} if context>4000)
+        );
+        assert!(ask.session.is_none());
+        assert!(requests(&provider).is_empty());
+        if case == "changed" {
+            selection.set(selection.current().unwrap());
+        }
+        let decision = if case == "cancel" {
+            Decision::Deny
+        } else {
+            Decision::Once
+        };
+        assert!(approvals.answer(ask.id, decision));
+        running.await.unwrap();
+        let events = drain(&mut output).await;
+        let calls = requests(&provider);
+        let saved = compactions(&state).await;
+        if case != "confirmed" {
+            assert!(saved.is_empty());
+            assert_eq!(
+                calls.len(),
+                if case == "failed" { 2 } else { 0 },
+                "{case}: {events:?}"
+            );
+            continue;
+        }
+        assert!(calls.len() > 1, "{events:?}");
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].1, "rolling summary");
+        let mut fragments = String::new();
+        for (i, request) in calls.iter().enumerate() {
+            let tokens: u64 = request
+                .iter()
+                .map(|message| match message {
+                    ChatMessage::System(s) | ChatMessage::User(s) => {
+                        crate::state::estimate_tokens(s) + 4
+                    }
+                    _ => panic!("unexpected message"),
+                })
+                .sum();
+            assert!(tokens <= 3200);
+            assert!(last_text(request).contains("keep symbols"));
+            let ChatMessage::User(fragment) = &request[1] else {
+                panic!()
+            };
+            if i > 0 {
+                assert!(fragment.contains("rolling summary"));
+            }
+            fragments.push_str(fragment.split_once("Transcript fragment:\n").unwrap().1);
+        }
+        assert!(fragments.contains(&body));
+    }
 }

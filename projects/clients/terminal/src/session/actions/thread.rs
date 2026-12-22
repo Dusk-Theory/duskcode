@@ -41,7 +41,7 @@ pub async fn proposal(client: &Client, app: &mut App, proposal_id: &str, start: 
 
 pub async fn access(client: &Client, app: &mut App, name: Option<String>) {
     let Some(thread_id) = app.thread_id.clone() else {
-        access_next(app, name);
+        chat_access(app, name);
         return;
     };
     let Some(name) = name else {
@@ -60,6 +60,7 @@ pub async fn access(client: &Client, app: &mut App, name: Option<String>) {
     };
     match client.threads().set_approvals(&thread_id, policy).await {
         Ok(()) => {
+            app.chat_access = policy;
             app.flash = Some(match policy {
                 Some(policy) => format!("Access here: {}", policy.name()),
                 None => "Access here: back to the default".to_owned(),
@@ -70,14 +71,14 @@ pub async fn access(client: &Client, app: &mut App, name: Option<String>) {
 }
 
 /// /access before the first message: the choice waits for it and starts the chat with it.
-fn access_next(app: &mut App, name: Option<String>) {
+fn chat_access(app: &mut App, name: Option<String>) {
     if let Some(name) = name {
         let Some(policy) = policy_named(app, &name) else {
             return;
         };
-        app.access_next = policy;
+        app.chat_access = policy;
     }
-    app.flash = Some(match app.access_next {
+    app.flash = Some(match app.chat_access {
         Some(policy) => format!("Access for the new chat: {}", policy.name()),
         None => {
             let default = app.status.approvals.name();
