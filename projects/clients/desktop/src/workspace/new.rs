@@ -15,7 +15,7 @@ use tokio::sync::{mpsc, watch};
 
 use super::{Center, Right, Workspace};
 use crate::{
-    core::Core,
+    connection::Core,
     pages::{customize::Shelf, settings::SettingsPage},
 };
 
@@ -170,6 +170,8 @@ impl Workspace {
             modal_leaving: None,
             settings_page: SettingsPage::Models,
             settings_find,
+            shaders: crate::effects::shaders::Studio::new(window, cx),
+            show_all_themes: false,
             font_search,
             fonts: crate::ui::theme::font_families(cx),
             model_input,
@@ -299,6 +301,8 @@ impl Workspace {
             archive: crate::pages::archive::Archived::new(window, cx),
             born: Vec::new(),
             path_menu: false,
+            usage_table: None,
+            usage_days: 0,
             system: None,
             update: None,
             update_checked: None,

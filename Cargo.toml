@@ -4,6 +4,7 @@ members = [
     "projects/protocol",
     "projects/core",
     "projects/server",
+    "projects/clients/shared",
     "projects/clients/terminal",
     "projects/clients/desktop",
     "projects/clients/browser",
@@ -12,7 +13,7 @@ members = [
 default-members = ["projects/clients/terminal"]
 
 [workspace.package]
-version = "0.82.0-beta.2"
+version = "0.82.0"
 edition = "2024"
 publish = false
 license = "MIT"
@@ -65,6 +66,7 @@ subtle = "2.6"
 rust-embed = "8"
 dusk_server = { path = "projects/server" }
 dusk_core = { path = "projects/core" }
+dusk_client_ui = { path = "projects/clients/shared" }
 dusk_protocol = { path = "projects/protocol" }
 
 # Dependencies carry no debug info in dev builds: it was most of target/ and nobody steps

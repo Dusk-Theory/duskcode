@@ -13,10 +13,10 @@ use crate::ui::windows::{
     },
     wrap,
 };
+use dusk_client_ui::theme::THEMES;
 use dusk_protocol::{
     config::{ApprovalPolicy, ContextPolicy, ContextPreset, NO_SANDBOX, SearchHit, SettingRow},
     release::Channel,
-    theme::THEMES,
     thread::short_size,
 };
 use ratatui::{
@@ -27,7 +27,7 @@ use ratatui::{
 impl SettingsWindow<'_> {
     /// The theme worn, changed with left and right.
     fn theme_row(&self, width: usize) -> Row {
-        let worn = dusk_protocol::theme::find(&self.view.theme);
+        let worn = dusk_client_ui::theme::find(&self.view.theme);
         let line = right(
             vec![Span::raw("  theme")],
             Span::styled(format!("\u{2212} {} +  ", worn.name), fg(TEXT)),
@@ -46,8 +46,8 @@ impl SettingsWindow<'_> {
     }
 
     /// A theme of the list: a strip of its colours and its name, the one worn marked.
-    fn theme_choice(&self, theme: &dusk_protocol::theme::Theme) -> Row {
-        let worn = dusk_protocol::theme::find(&self.view.theme).id == theme.id;
+    fn theme_choice(&self, theme: &dusk_client_ui::theme::Theme) -> Row {
+        let worn = dusk_client_ui::theme::find(&self.view.theme).id == theme.id;
         let (mark, name) = if worn {
             (
                 Span::styled(ON, fg(ACCENT)),

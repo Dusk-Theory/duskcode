@@ -48,3 +48,7 @@ pub async fn install_update(tag: String) -> Res<String> {
         i.lines.into_iter().chain(i.left).collect::<Vec<_>>().join("; ")
     })
 }
+
+pub async fn skill_activity() -> Res<Vec<dusk_protocol::system::SkillUsage>> {
+    ask!(Request::ModelUsage {since_ms:0}, Response::ModelUsage(r) => r.skills)
+}

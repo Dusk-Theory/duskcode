@@ -53,7 +53,7 @@ impl Drawer {
 #[component]
 pub fn Workspace(children: Children) -> impl IntoView {
     let app = state();
-    let temporary = Signal::derive(move || app.temporary_shown());
+    let temporary = Signal::derive(move || app.temporary_draft_in(None));
     let drawer = RwSignal::new(None::<Drawer>);
     let width = RwSignal::new(viewport_width());
     let resize = window_event_listener(ev::resize, move |_| {
@@ -244,8 +244,8 @@ pub fn Workspace(children: Children) -> impl IntoView {
                     <RailButton label="Artifacts" ui="rail.artifacts" icon=IconName::LayoutDashboard target=View::Artifacts />
                     <div class="grow"></div>
                     <button class="icon" class:active=temporary aria-pressed=move || temporary.get().to_string()
-                        title="Temporary chat" aria-label="Temporary chat"
-                        data-ui="rail.temporary_chat" on:click=move |_| app.toggle_temporary_chat()>
+                        title="Temporary chat outside projects · Gone when duskcode stops" aria-label="Temporary chat"
+                        data-ui="rail.temporary_chat" on:click=move |_| app.toggle_temporary_chat(None)>
                         <Icon name=IconName::Temporary filled=temporary />
                     </button>
                     <RailButton label="Settings" ui="rail.settings" icon=IconName::Settings target=View::Settings(Page::Appearance) />

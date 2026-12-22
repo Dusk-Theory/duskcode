@@ -26,9 +26,7 @@ pub(super) fn read_status(runtime: &Runtime, install: Option<InstallProgress>) -
         mode: config.mode().to_owned(),
         approvals: config.approvals(),
         idle_screen_minutes: config.appearance().idle_screen_minutes,
-        theme: dusk_protocol::theme::find(&config.appearance().theme)
-            .id
-            .to_owned(),
+        theme: dusk_protocol::theme::known_id(&config.appearance().theme).to_owned(),
         edit_diffs: config.appearance().edit_diffs,
         answer_time: config.appearance().answer_time,
         message_time: config.appearance().message_time,

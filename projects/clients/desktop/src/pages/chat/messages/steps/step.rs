@@ -97,7 +97,7 @@ pub fn run(
 /// search, an edit, the web, another agent, a connector's tool. The tool's name says it;
 /// a connector's tool is named `server__tool`.
 fn step_icon(tool: &str) -> IconName {
-    use dusk_protocol::agent::Doing;
+    use dusk_client_ui::agents::AgentActivity;
     let has = |words: &[&str]| words.iter().any(|word| tool.contains(word));
     if dusk_protocol::tools::is_agent_tool(tool) {
         IconName::Bot
@@ -112,10 +112,10 @@ fn step_icon(tool: &str) -> IconName {
     } else if has(&["remember", "memory"]) {
         IconName::MemoryStick
     } else {
-        match Doing::of_tool(tool) {
-            Doing::Searching => IconName::Search,
-            Doing::Reading => IconName::FileText,
-            Doing::Planning => IconName::Replace,
+        match AgentActivity::of_tool(tool) {
+            AgentActivity::Searching => IconName::Search,
+            AgentActivity::Reading => IconName::FileText,
+            AgentActivity::Planning => IconName::Replace,
             _ => IconName::SquareTerminal,
         }
     }

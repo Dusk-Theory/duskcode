@@ -9,12 +9,15 @@
 //! - `catalog`: what the user edits as files: skills, agents and mode prompts;
 //! - `release`: shipped resources, their sync into the config, and updates;
 //! - `providers`, `mcp`, `tools`: what the agents talk to and act with;
+//! - `agent`: turn execution, context, model selection, communication and goals;
+//! - `modes`: team coordination and tool approval policies;
 //! - `runtime`, `message`, `state`: running threads, what messages carry, and the records;
 //! - `project`: named folders, their git state and files, read only inside them;
 //! - `terminal`: the user's own shell for a client that draws it, out of the agents' reach;
 //! - `plugins`: what the community adds without changing this code;
 //! - `backup`: `/migrate` archives, their restore, and the guard of an uninstall.
 
+mod agent;
 pub mod app;
 mod backup;
 mod catalog;
@@ -23,6 +26,7 @@ mod config;
 mod init;
 mod mcp;
 mod message;
+mod modes;
 mod net;
 mod platform;
 mod plugins;

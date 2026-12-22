@@ -1,18 +1,17 @@
 //! The Team page: the team that runs the shown chat's plan, drawn as two layers that
 //! share one selection. **People** is the lead and its members with who gave what to
-//! whom; **Plan** is the tasks in waves by what they need. The layout is the protocol's
+//! whom; **Plan** is the tasks in waves by what they need. The shared client crate computes the layout
 //! (`team_layout`); this module only draws it, and the narrow module of the right column
-//! (`module`) shows the same team in rows.
+//! (`columns::inspector::team`) shows the same team in rows.
 //! - `page`: the page, its header, what the team used and the layers;
 //! - `graph`: what both layers draw with: a box at its place, the edges, a member's mark;
 //! - `people`, `plan`: the two layers;
 //! - `queue`: the merge queue strip and the card that delivers the team branch;
-//! - `module`: the right column's Team screen;
+//! - `columns::inspector::team`: the right column's Team screen;
 //! - `waves`: the plan in waves with a square a task, shared by the chat's plan card and
 //!   the Team screen.
 
 mod layers;
-pub mod module;
 mod page;
 mod queue;
 pub mod waves;
@@ -21,7 +20,7 @@ use layers::{graph, people, plan};
 pub use page::render;
 pub use queue::dock_strip as delivery_strip;
 
-use dusk_protocol::thread::team_layout::Pick;
+use dusk_client_ui::team_layout::Pick;
 use gpui_kit::*;
 
 use crate::workspace::{Center, Workspace};

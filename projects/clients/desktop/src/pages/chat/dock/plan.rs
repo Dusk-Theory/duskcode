@@ -56,7 +56,7 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> O
         None => format!("{} min", team.used.minutes),
         Some(_) => team.progress_note(),
     });
-    let stop = running.then(|| crate::pages::team::module::stop("plan-stop", cx));
+    let stop = running.then(|| crate::columns::inspector::team::stop("plan-stop", cx));
     let room = crate::pages::chat::composer::lane_width(ws.chat_width(window, cx));
     let tight = room < ROOM_FOR_TIME;
     let elapsed = elapsed.filter(|_| !tight);
@@ -76,7 +76,7 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> O
                 .child(crate::pages::chat::activity::plan_label(planning, cx)),
         )
         .children(elapsed.map(|elapsed| div().flex_none().small().text_color(muted).child(elapsed)))
-        .children(crate::pages::team::module::open_link(
+        .children(crate::columns::inspector::team::open_link(
             team.is_some() && room >= ROOM_FOR_LINK,
             cx,
         ))

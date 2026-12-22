@@ -33,7 +33,7 @@ struct Choice {
     action: Action,
 }
 
-use dusk_protocol::client::completion::{expand_skills, skill_text, token};
+use dusk_client_ui::composer::{expand_skills, skill_text, token};
 impl Workspace {
     pub(super) fn expand_skill_names(&self, text: &str) -> String {
         let Some(settings) = &self.settings else {

@@ -108,7 +108,7 @@ pub fn agents_button(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div>
         .tooltip(move |window, cx| {
             gpui_kit::component::tooltip::Tooltip::new(label.clone()).build(window, cx)
         })
-        .child(crate::columns::inspector::mascot::render(
+        .child(crate::ui::mascot::render(
             "agents-lead",
             &lead.1.state,
             color,

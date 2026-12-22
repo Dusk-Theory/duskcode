@@ -88,6 +88,12 @@ or [build from source](#build-from-source).
 
 `/update` installs a newer release; `duskcode remove` uninstalls and asks first.
 
+On Linux the desktop app uses your system Vulkan driver. If X11 shows a blank
+window, try a Wayland session or update the graphics driver. In a Debian 12
+ARM64 virtual display test, switching Mesa software rendering from 22 to 25.0.7
+restored the X11 window. See the [Linux GUI smoke test](scripts/linux-gui-smoke.sh)
+to check both display backends on a development build.
+
 ## Quick start
 
 1. Open the desktop app, or run `duskcode` from a project folder. `duskcode --web` opens
@@ -149,7 +155,10 @@ account only in its own apps. Claude models work here with an API key.
   chat is kept in memory only and leaves nothing on disk.
 - **Long work**: task lists, goals with acceptance criteria (`/goal`), scheduled runs,
   context compaction (`/compact`), forks from a summary (`/fork`), undo to an earlier
-  message.
+  message. When the current context exceeds the selected model's limit, `/compact`
+  asks before sending any requests. Each batch uses an estimated 80% of the window
+  at most, including instructions and the previous summary. Multiple calls may incur
+  extra costs. Original messages stay in history even if a call fails.
 - **Voice**: dictation and reading aloud through servers you connect or models
   installed on the machine.
 - **Headless**: `duskcode run "prompt"` prints the answer; `--json` adds the usage.

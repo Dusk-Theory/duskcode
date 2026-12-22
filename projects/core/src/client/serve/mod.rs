@@ -487,6 +487,9 @@ impl Server {
             Request::Terminal(request) => self.terminal(request).await,
             Request::SystemReport => Ok(Response::System(self.runtime.system_report().await?)),
             Request::Permissions(request) => self.permissions(request).await,
+            Request::ModelUsage { since_ms } => Ok(Response::ModelUsage(
+                self.runtime.model_usage(since_ms).await?,
+            )),
             Request::UsageReport { since_ms } => Ok(Response::UsageReport(
                 self.runtime.usage_report(since_ms).await?,
             )),

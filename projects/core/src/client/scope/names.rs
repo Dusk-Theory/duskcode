@@ -236,6 +236,7 @@ named! {
     R::Permissions(Pe::Ask(_)) => "permissions.ask",
     R::Permissions(Pe::OpenSettings(_)) => "permissions.open_settings",
     R::Permissions(Pe::Test(_)) => "permissions.test",
+    R::ModelUsage {..} => "model_usage",
     R::UsageReport { .. } => "usage_report",
     R::Pressed { .. } => "pressed",
     R::LinkPreview { .. } => "link_preview",

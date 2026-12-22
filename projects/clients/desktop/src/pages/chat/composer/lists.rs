@@ -1,8 +1,8 @@
 //! Lists in the box: Shift+Enter at the end of a list line starts the next item, Tab and
 //! Shift+Tab move an item a level, Backspace after a marker takes it away. The box stays
-//! plain text; the rule is `dusk_protocol::text::list_edit`, shared with the other clients.
+//! plain text; the rule is `dusk_client_ui::composer::list_edit`, shared with the other clients.
 
-use dusk_protocol::text::{ListKey, list_edit};
+use dusk_client_ui::composer::{ListKey, list_edit};
 use gpui_kit::*;
 
 use crate::workspace::Workspace;

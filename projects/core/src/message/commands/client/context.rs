@@ -11,8 +11,8 @@ use anyhow::Result;
 pub use dusk_protocol::thread::{ContextItemDetail, ContextReport, ContextSection, ContextSource};
 
 use crate::{
+    agent::conversation::{Conversation, spec_tokens},
     providers::ToolSpec,
-    runtime::thread::{Conversation, spec_tokens},
     state::{MessageRole, State, estimate_tokens},
 };
 

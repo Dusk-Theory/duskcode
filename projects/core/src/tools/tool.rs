@@ -41,8 +41,8 @@ pub struct ToolContext {
 }
 
 impl ToolContext {
-    /// The policy that decides a request: the thread's own mode when it has one, the
-    /// default in the settings otherwise. A failed read falls back to the settings.
+    /// The policy that decides a request: the closest override in this chat or
+    /// the configured default. A failed lookup must not widen access.
     /// Sandbox without a plugin that confines commands asks as Ask does: nothing would
     /// keep a command it let through to the project.
     pub async fn approvals_policy(&self) -> ApprovalPolicy {
@@ -58,12 +58,12 @@ impl ToolContext {
         let Some(state) = &self.state else {
             return self.config.approvals();
         };
-        match state.thread_approvals(&self.thread_id).await {
+        match state.tool_approvals(&self.thread_id).await {
             Ok(Some(policy)) => policy,
             Ok(None) => self.config.approvals(),
             Err(error) => {
                 tracing::warn!("cannot read the thread's approval mode: {error:#}");
-                self.config.approvals()
+                ApprovalPolicy::Ask
             }
         }
     }

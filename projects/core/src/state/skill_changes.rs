@@ -124,6 +124,16 @@ impl State {
         Ok(id)
     }
 
+    /// Review only needs the names. Avoid reading up to two full documents per save.
+    pub(crate) async fn changed_skill_names(&self, thread_id: &str) -> Result<Vec<String>> {
+        Ok(
+            sqlx::query_scalar("SELECT DISTINCT skill FROM skill_changes WHERE thread_id = ?")
+                .bind(thread_id)
+                .fetch_all(&self.pool)
+                .await?,
+        )
+    }
+
     /// The changes a thread made, oldest first.
     pub async fn skill_changes(&self, thread_id: &str) -> Result<Vec<StoredSkillChange>> {
         let rows = sqlx::query(
@@ -182,6 +192,30 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn upgrading_backfills_retained_edits_and_undos_once() {
+        let path = crate::testing::temp_dir("skill_backfill").join("state.db");
+        let state = State::open(&path).await.unwrap();
+        sqlx::raw_sql(
+            "DROP TRIGGER skill_activity_save;
+                       DROP TRIGGER skill_activity_undo;
+                       DROP TABLE skill_activity;
+                       DELETE FROM _sqlx_migrations WHERE version = 75;",
+        )
+        .execute(&state.pool)
+        .await
+        .unwrap();
+        let id = state.record_skill_change(change("a", 0)).await.unwrap();
+        state.mark_skill_change_undone(id).await.unwrap();
+        state.close().await;
+        for _ in 0..2 {
+            let state = State::open(&path).await.unwrap();
+            let usage = state.skill_usage(0).await.unwrap().remove(0);
+            assert_eq!((usage.edits, usage.undos), (1, 1));
+            state.close().await;
+        }
+    }
+
+    #[tokio::test]
     async fn history_keeps_twenty_per_skill() {
         let state = crate::testing::temp_state("skill_changes_cap").await;
         let mut ids = Vec::new();
@@ -196,6 +230,7 @@ mod tests {
             assert!(state.skill_change(*id).await.unwrap().is_none());
         }
         assert_eq!(a[0].id, ids[5]);
+        assert_eq!(state.skill_usage(0).await.unwrap()[0].edits, 25);
         assert_eq!(rows.iter().filter(|row| row.skill == "b").count(), 1);
     }
 
@@ -209,6 +244,53 @@ mod tests {
         let mut huge = change("a", 1);
         huge.after = "x".repeat(MAX_TEXT_BYTES + 1);
         assert!(state.record_skill_change(huge).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn activity_counts_undo_in_its_own_window_once() {
+        let state = crate::testing::temp_state("skill_events").await;
+        for (i, action) in [
+            SkillSaveAction::Created,
+            SkillSaveAction::Updated,
+            SkillSaveAction::Deleted,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let id = state
+                .record_skill_change(NewSkillChange {
+                    action,
+                    ..change("a", i)
+                })
+                .await
+                .unwrap();
+            if i == 2 {
+                let cutoff = state.skill_change(id).await.unwrap().unwrap().changed_at_ms + 1;
+                sqlx::query("UPDATE skill_changes SET undone_at_ms=? WHERE id=?")
+                    .bind(cutoff)
+                    .bind(id)
+                    .execute(&state.pool)
+                    .await
+                    .unwrap();
+                state.mark_skill_change_undone(id).await.unwrap();
+                let recent = state.skill_usage(cutoff).await.unwrap().remove(0);
+                assert_eq!(
+                    (
+                        recent.edits,
+                        recent.created,
+                        recent.deleted,
+                        recent.undos,
+                        recent.last_ms
+                    ),
+                    (0, 0, 0, 1, cutoff)
+                );
+            }
+        }
+        let all = state.skill_usage(0).await.unwrap().remove(0);
+        assert_eq!(
+            (all.created, all.edits, all.deleted, all.undos),
+            (1, 1, 1, 1)
+        );
     }
 
     #[tokio::test]

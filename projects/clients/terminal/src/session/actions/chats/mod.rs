@@ -13,8 +13,8 @@ use dusk_protocol::client::{Answer, Command, Switch};
 use crate::app::{App, ChatAction, Panel, ThreadList, sheet::Sheet};
 use crate::session::{
     answers::preview,
+    code_blocks,
     prefs::Prefs,
-    runs,
     thread::{self, OpenThread, close, show_skill_changes},
     welcome,
 };
@@ -50,13 +50,13 @@ pub async fn apply(
             let Some(thread_id) = app.thread_id.clone() else {
                 return;
             };
-            if let Err(error) = runs::run(thread_id, command, run) {
+            if let Err(error) = code_blocks::run(thread_id, command, run) {
                 app.transcript.finish_run(run, Err(error));
             }
         }
         ChatAction::StopRun(run) => {
             if let Some(thread_id) = app.thread_id.clone() {
-                runs::stop(thread_id, run);
+                code_blocks::stop(thread_id, run);
             }
         }
         ChatAction::SkillDiff(id) => skill_diff(client, app, id).await,

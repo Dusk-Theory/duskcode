@@ -26,6 +26,49 @@ pub const KIND_MCP_TOOL: &str = "mcp tool";
 const KINDS: [&str; 2] = [KIND_SKILL, KIND_MCP_TOOL];
 
 impl State {
+    pub(crate) async fn model_usage(
+        &self,
+        since_ms: i64,
+    ) -> Result<dusk_protocol::system::UsageTable> {
+        use dusk_protocol::system::{ModelUsage, UsageTable};
+        // Count each root chat once per provider/model and once across all models.
+        let rows = sqlx::query(
+            "WITH RECURSIVE tree(id,chat) AS (
+          SELECT id,id FROM threads WHERE parent_thread_id IS NULL UNION ALL
+          SELECT t.id,tree.chat FROM threads t JOIN tree ON t.parent_thread_id=tree.id
+        ), calls AS (
+          SELECT provider,model,chat,prompt_tokens,completion_tokens
+          FROM model_usage u JOIN tree ON tree.id=u.thread_id WHERE u.created_at>=?
+        )
+        SELECT provider,model,COUNT(DISTINCT chat) chats,COUNT(*) n,
+            SUM(prompt_tokens) input,SUM(completion_tokens) output
+            FROM calls GROUP BY provider,model
+        UNION ALL SELECT NULL,NULL,COUNT(DISTINCT chat),0,0,0 FROM calls",
+        )
+        .bind(since_ms)
+        .fetch_all(&self.pool)
+        .await
+        .context("read model totals")?;
+        let mut table = UsageTable::default();
+        for row in rows {
+            let chats = u64::try_from(row.try_get::<i64, _>("chats")?)?;
+            let Some(model) = row.try_get::<Option<String>, _>("model")? else {
+                table.chats = chats;
+                continue;
+            };
+            table.models.push(ModelUsage {
+                model,
+                provider: row.try_get("provider")?,
+                chats,
+                calls: u64::try_from(row.try_get::<i64, _>("n")?)?,
+                input: u64::try_from(row.try_get::<i64, _>("input")?)?,
+                output: u64::try_from(row.try_get::<i64, _>("output")?)?,
+            });
+        }
+        table.skills = self.skill_usage(since_ms).await?;
+        Ok(table)
+    }
+
     /// Model and cost as recorded when each call ran, including title and
     /// compaction calls. An archived chat's usage still counts.
     pub async fn usage_buckets(&self, since_ms: i64) -> Result<Vec<UsageBucket>> {
@@ -159,6 +202,22 @@ mod tests {
         }
         state.close().await;
         let reopened = State::open(&path).await.unwrap();
+        reopened
+            .create_agent_thread("child", "saved", "general", "A")
+            .await
+            .unwrap();
+        sqlx::query("UPDATE model_usage SET thread_id='child' WHERE created_at=2")
+            .execute(&reopened.pool)
+            .await
+            .unwrap();
+        let table = reopened.model_usage(0).await.unwrap();
+        assert_eq!((table.chats, table.models.len()), (1, 2));
+        let m = table.models.iter().find(|m| m.provider.is_none()).unwrap();
+        assert_eq!((m.chats, m.calls, m.input, m.output), (1, 2, 20, 8));
+        assert_eq!(
+            reopened.model_usage(86_400_000).await.unwrap().models.len(),
+            1
+        );
         let buckets = reopened.usage_buckets(0).await.unwrap();
         assert_eq!(buckets.len(), 2);
         let old = &buckets[0];

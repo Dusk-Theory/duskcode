@@ -18,9 +18,10 @@ use tokio::net::TcpListener;
 use tracing::{info, warn};
 
 use crate::{
+    agent::model::discovery::pick_if_empty,
     config::{ApiKey, Config, ProviderConfig, live::LiveConfig},
     providers::{Provider, plugged},
-    runtime::{Runtime, start::pick_if_empty},
+    runtime::Runtime,
 };
 
 const CALLBACK: &str = "/auth/callback";

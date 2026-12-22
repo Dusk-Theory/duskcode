@@ -10,6 +10,7 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 use parking_lot::RwLock;
 
 use anyhow::{Context, Result, ensure};
+use dusk_protocol::thread::fnv1a;
 use tracing::warn;
 
 use crate::{
@@ -19,7 +20,6 @@ use crate::{
     },
     config::Config,
     release::resources,
-    runtime::thread::start::fnv1a,
     state::{Identity, State},
 };
 

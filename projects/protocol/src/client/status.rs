@@ -68,7 +68,7 @@ pub struct Status {
     pub mode: String,
     pub approvals: ApprovalPolicy,
     pub idle_screen_minutes: u32,
-    /// The id of the chosen theme, from `theme::THEMES`; an unknown one is the default.
+    /// The id of the chosen theme, from `theme::IDS`; an unknown one is the default.
     #[serde(default)]
     pub theme: String,
     /// Whether the graphical clients draw what each edit changed under its step

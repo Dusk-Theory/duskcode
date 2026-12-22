@@ -3,7 +3,7 @@
 //! are and the tools of that place.
 
 pub mod history;
-pub(crate) mod sky;
+use crate::effects::sky;
 
 use crate::ui::Reported;
 use gpui_kit::{
@@ -80,7 +80,10 @@ pub fn render(
                         .relative()
                         .overflow_hidden()
                         .when_some(field, |slot, f| {
-                            slot.opacity(f.t).child(sky::stars(ws, f.value, window, cx))
+                            slot.opacity(f.t).child(
+                                crate::effects::shaders::layer(ws, "Sky", window, cx)
+                                    .unwrap_or_else(|| sky::stars(ws, f.value, window, cx)),
+                            )
                         }),
                 )
                 .when_some(status, |bar, (label, color)| {

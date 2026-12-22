@@ -21,6 +21,29 @@ impl State {
             .transpose()
     }
 
+    /// Tools follow the closest explicit policy in this chat. Stop at an override,
+    /// including a more restrictive policy on an agent. UNION terminates cycles.
+    pub(crate) async fn tool_approvals(&self, id: &str) -> Result<Option<ApprovalPolicy>> {
+        let policy: Option<String> = sqlx::query_scalar(
+            "WITH RECURSIVE lineage(id, parent, policy) AS (
+                SELECT t.id, t.parent_thread_id, a.policy FROM threads t
+                LEFT JOIN thread_approvals a ON a.thread_id = t.id WHERE t.id = ?
+                UNION
+                SELECT t.id, t.parent_thread_id, a.policy FROM lineage l
+                JOIN threads t ON t.id = l.parent
+                LEFT JOIN thread_approvals a ON a.thread_id = t.id WHERE l.policy IS NULL
+             ) SELECT policy FROM lineage WHERE policy IS NOT NULL",
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .context("read tool approval policy")?;
+        policy
+            .as_deref()
+            .map(ApprovalPolicy::parse_stored)
+            .transpose()
+    }
+
     /// Sets the thread's own approval mode; `None` goes back to the default in settings.
     pub async fn set_thread_approvals(
         &self,

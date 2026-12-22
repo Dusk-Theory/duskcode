@@ -5933,6 +5933,48 @@
         }
       ]
     },
+    "ModelUsage": {
+      "description": "Aggregated across days and agent threads. No conversation IDs leave the core.",
+      "properties": {
+        "calls": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "chats": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "input": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "output": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "model",
+        "chats",
+        "calls",
+        "input",
+        "output"
+      ],
+      "type": "object"
+    },
     "NodeText": {
       "description": "A skill's or an agent's file as a client edits it.",
       "properties": {
@@ -9141,6 +9183,27 @@
         },
         {
           "additionalProperties": false,
+          "properties": {
+            "ModelUsage": {
+              "properties": {
+                "since_ms": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "since_ms"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ModelUsage"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "What the operating system lets the app do, and asking it for more.",
           "properties": {
             "Permissions": {
@@ -9349,6 +9412,41 @@
           },
           "required": [
             "Path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One manual compaction that needs multiple bounded requests.",
+          "properties": {
+            "Compact": {
+              "properties": {
+                "budget": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "context": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "limit": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "context",
+                "limit",
+                "budget"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Compact"
           ],
           "type": "object"
         },
@@ -10556,6 +10654,18 @@
           },
           "required": [
             "System"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ModelUsage": {
+              "$ref": "#/$defs/UsageTable"
+            }
+          },
+          "required": [
+            "ModelUsage"
           ],
           "type": "object"
         },
@@ -12467,6 +12577,88 @@
         }
       ]
     },
+    "SkillUsage": {
+      "properties": {
+        "chats": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "created": {
+          "default": 0,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "deleted": {
+          "default": 0,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "edits": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "last_ms": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "load_errors": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "loads": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "passed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "recovered": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "turns": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "undos": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "loads",
+        "load_errors",
+        "chats",
+        "turns",
+        "passed",
+        "failed",
+        "recovered",
+        "edits",
+        "undos",
+        "last_ms"
+      ],
+      "type": "object"
+    },
     "SkyMode": {
       "description": "Existing local desktop preferences apply until a shared style is selected.",
       "enum": [
@@ -12914,7 +13106,7 @@
         },
         "theme": {
           "default": "",
-          "description": "The id of the chosen theme, from `theme::THEMES`; an unknown one is the default.",
+          "description": "The id of the chosen theme, from `theme::IDS`; an unknown one is the default.",
           "type": "string"
         },
         "time_format": {
@@ -14492,6 +14684,25 @@
           },
           "required": [
             "ModeSelected"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "AccessSelected": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ApprovalPolicy"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "AccessSelected"
           ],
           "type": "object"
         },
@@ -17540,6 +17751,33 @@
         "completion_tokens",
         "cost_micro_usd",
         "unpriced_calls"
+      ],
+      "type": "object"
+    },
+    "UsageTable": {
+      "properties": {
+        "chats": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "models": {
+          "items": {
+            "$ref": "#/$defs/ModelUsage"
+          },
+          "type": "array"
+        },
+        "skills": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SkillUsage"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "chats",
+        "models"
       ],
       "type": "object"
     },

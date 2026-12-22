@@ -36,7 +36,7 @@ pub struct Draft {
 #[component]
 pub fn Composer(id: Option<String>, chat: Chat, selected: RwSignal<String>) -> impl IntoView {
     let app = state();
-    use dusk_protocol::client::completion::{expand_skills, skill_text, token};
+    use dusk_client_ui::composer::{expand_skills, skill_text, token};
     let modes = RwSignal::new(Vec::new());
     let skills = RwSignal::new(Vec::new());
     Effect::new(move |_| {

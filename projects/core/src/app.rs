@@ -9,6 +9,7 @@ use anyhow::Result;
 use dusk_protocol::client::Hello;
 
 pub use crate::plugins::ui::PhoneDependency;
+pub use crate::runtime::check_temporary_workspace;
 #[cfg(target_os = "macos")]
 pub use crate::tools::run_overlay_if_asked;
 pub use crate::{

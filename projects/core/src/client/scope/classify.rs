@@ -99,7 +99,9 @@ pub fn classify(request: &Request) -> Access<'_> {
             | Store::AddSource { .. }
             | Store::RemoveSource { .. },
         ) => apart(Area::StoreInstall),
-        Request::SystemReport | Request::UsageReport { .. } => apart(Area::System),
+        Request::SystemReport | Request::ModelUsage { .. } | Request::UsageReport { .. } => {
+            apart(Area::System)
+        }
         // Neither reads nor changes anything of the user's: a press is passed on as its id
         // alone, and a preview reads a public page.
         Request::Pressed { .. } | Request::LinkPreview { .. } => apart(Area::System),

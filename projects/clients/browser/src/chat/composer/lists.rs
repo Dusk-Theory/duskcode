@@ -1,9 +1,9 @@
 //! Lists in the box: Shift+Enter at the end of a list line starts the next item, Tab and
 //! Shift+Tab move an item a level, Backspace after a marker takes it away. The rule is
-//! `dusk_protocol::text::list_edit`, shared with the other clients; here it is typed into
+//! `dusk_client_ui::composer::list_edit`, shared with the other clients; here it is typed into
 //! the box as the user would, so the browser's own undo takes it back in one step.
 
-use dusk_protocol::text::{ListKey, list_edit};
+use dusk_client_ui::composer::{ListKey, list_edit};
 use wasm_bindgen::JsCast;
 
 /// Offset in UTF-16 units, which is what the box counts in, of a byte offset of `text`.

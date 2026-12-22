@@ -11,9 +11,7 @@ use std::{
 
 use anyhow::Result;
 
-use crate::{
-    init::paths::is_plain_folder_name, runtime::thread::start::read_prompt, tools::ToolKind,
-};
+use crate::{catalog::read_prompt, init::paths::is_plain_folder_name, tools::ToolKind};
 
 pub const MAIN: &str = "MAIN";
 pub const PLAN: &str = "PLAN";

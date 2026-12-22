@@ -12,10 +12,8 @@
 
 use std::sync::OnceLock;
 
-use dusk_protocol::{
-    theme::{self as themes, Theme},
-    thread::Tone,
-};
+use dusk_client_ui::theme::{self as themes, Theme};
+use dusk_protocol::thread::Tone;
 use ratatui::{
     buffer::Buffer,
     style::{Color, Modifier, Style},
@@ -333,7 +331,7 @@ mod tests {
             assert_eq!(buffer.content[0].bg, Color::Reset);
             return;
         }
-        let github = dusk_protocol::theme::find("github-light");
+        let github = dusk_client_ui::theme::find("github-light");
         let expect = |value: &str| super::rgb(value);
         // Indexed on a test machine without COLORTERM, so compare after the same step.
         let same = |a: Color, b: Color| a == b || a == indexed(b);

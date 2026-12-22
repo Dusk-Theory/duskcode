@@ -142,8 +142,8 @@ async fn with_shrink_context_a_summary_too_large_covers_the_older_half() {
         let (state, first) = thread_with_a_step(&name).await;
         let text = format!("limits:\n  shrink_context: {shrink}\n");
         let config = Arc::new(temp_live_config_with(&format!("{name}_config"), &text));
-        // A summary that fails is asked once more without tools, as any summary is.
-        let scripts = vec![too_long(), too_long(), answered("older half")];
+        // Ordinary compactions already omit tools. A rejected request is not repeated.
+        let scripts = vec![too_long(), answered("older half")];
         let provider = provider(scripts);
         let (runner, input, mut output) = runner(&state, &provider, &config, model(None));
         input.send("/compact").await.unwrap();
@@ -155,7 +155,7 @@ async fn with_shrink_context_a_summary_too_large_covers_the_older_half() {
         let requests = provider.requests.lock().unwrap().clone();
         if !shrink {
             assert!(compacted.is_none());
-            assert_eq!(requests.len(), 2);
+            assert_eq!(requests.len(), 1);
             let failed = |e: &ThreadEvent| matches!(e, ThreadEvent::CompactionFailed { .. });
             assert_eq!(count(&events, failed), 1);
             continue;
@@ -170,7 +170,7 @@ async fn with_shrink_context_a_summary_too_large_covers_the_older_half() {
             .unwrap();
         assert_ne!(after.role, MessageRole::Tool, "a step is not cut in two");
         // The request for the half no longer carries the step's long result.
-        assert_eq!(requests.len(), 3);
+        assert_eq!(requests.len(), 2);
         let long = "x".repeat(2000);
         let carries = |request: &Vec<ChatMessage>| {
             request.iter().any(|message| match message {
@@ -179,6 +179,6 @@ async fn with_shrink_context_a_summary_too_large_covers_the_older_half() {
             })
         };
         assert!(carries(&requests[0]));
-        assert!(!carries(&requests[2]));
+        assert!(!carries(&requests[1]));
     }
 }

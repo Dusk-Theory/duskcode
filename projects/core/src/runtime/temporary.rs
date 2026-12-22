@@ -11,7 +11,7 @@ use std::{
 use anyhow::{Context, Result};
 use uuid::Uuid;
 
-use crate::init::create_private_dir;
+use crate::init::files::new_private_dir;
 
 const PREFIX: &str = "duskcode-temp-";
 /// A folder takes its name only once its lock is held; until then it is made under this.
@@ -22,26 +22,33 @@ const BEING_MADE: Duration = Duration::from_secs(60);
 
 pub struct TemporaryRoot {
     pub path: PathBuf,
-    _alive: File,
+    alive: Option<File>,
 }
 
 impl TemporaryRoot {
     /// Removes the folders dead processes left, then makes this one's.
     ///
-    /// A sweep takes a mark it can lock for a dead owner's, so the folder must never be
-    /// seen with its mark not yet locked: another start in that moment removed it, and
-    /// this one failed on the missing folder. It is made under a name no sweep reads as
-    /// a temporary folder and renamed once the lock is held; the lock stays with the file.
+    /// Publish only once the mark is locked. Unix publishes with rename.
+    /// Windows cannot reliably rename a directory with an open child, so
+    /// publish a separate ready marker inside the final directory instead.
     pub fn make() -> Result<Self> {
         Self::make_in(&std::env::temp_dir())
     }
 
     fn make_in(base: &Path) -> Result<Self> {
-        sweep(base);
+        Self::create(base, cfg!(windows))
+    }
+
+    fn create(base: &Path, use_ready_file: bool) -> Result<Self> {
+        sweep(base, use_ready_file);
         let id = Uuid::now_v7();
-        let making = base.join(format!("{MAKING}{id}"));
         let path = base.join(format!("{PREFIX}{id}"));
-        create_private_dir(&making)?;
+        let making = if use_ready_file {
+            path.clone()
+        } else {
+            base.join(format!("{MAKING}{id}"))
+        };
+        new_private_dir(&making)?;
         let alive = OpenOptions::new()
             .create_new(true)
             .write(true)
@@ -51,7 +58,11 @@ impl TemporaryRoot {
                 alive
                     .try_lock()
                     .context("lock the temporary folder's mark")?;
-                fs::rename(&making, &path).context("name the temporary folder")?;
+                if use_ready_file {
+                    File::create_new(path.join("ready")).context("publish temporary folder")?;
+                } else {
+                    fs::rename(&making, &path).context("name the temporary folder")?;
+                }
                 Ok(alive)
             });
         let alive = match alive {
@@ -63,7 +74,7 @@ impl TemporaryRoot {
         };
         Ok(Self {
             path,
-            _alive: alive,
+            alive: Some(alive),
         })
     }
 
@@ -75,6 +86,7 @@ impl TemporaryRoot {
 
 impl Drop for TemporaryRoot {
     fn drop(&mut self) {
+        drop(self.alive.take());
         let _ = fs::remove_dir_all(&self.path);
     }
 }
@@ -95,7 +107,7 @@ pub fn folders() -> Vec<PathBuf> {
 
 /// A folder is abandoned when nobody holds its lock. The temporary folder may be shared
 /// with other users, so only real folders are touched, never a link to one.
-fn sweep(base: &Path) {
+fn sweep(base: &Path, use_ready_file: bool) {
     let Ok(entries) = fs::read_dir(base) else {
         return;
     };
@@ -120,17 +132,29 @@ fn sweep(base: &Path) {
                 .and_then(|made| made.elapsed().ok())
                 .is_some_and(|age| age > BEING_MADE)
         };
-        // A folder still being made is judged by its age alone: its mark may exist
-        // and not be locked yet.
+        // A concurrent creator may not have acquired its lock yet. Old
+        // installations and crashed creators can leave an unpublished root.
+        let unpublished = making || (use_ready_file && !path.join("ready").is_file());
+        if unpublished && !stale() {
+            continue;
+        }
         let abandoned = match File::open(path.join(ALIVE)) {
-            _ if making => stale(),
             Ok(alive) => alive.try_lock().is_ok(),
-            Err(_) => stale(),
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound && stale(),
         };
         if abandoned {
             let _ = fs::remove_dir_all(&path);
         }
     }
+}
+
+pub(super) fn check_workspace() -> Result<()> {
+    let base = std::env::temp_dir().join(format!("dusk-install-{}", Uuid::now_v7()));
+    new_private_dir(&base)?;
+    let result = TemporaryRoot::make_in(&base).map(drop);
+    let cleanup = fs::remove_dir(&base);
+    result?;
+    cleanup.context("clean up temporary workspace")
 }
 
 #[cfg(test)]
@@ -148,6 +172,38 @@ mod tests {
         drop(first);
         assert!(!kept.exists());
         drop(second);
+    }
+
+    #[test]
+    fn a_crash_releases_the_mark_for_the_next_sweep() {
+        let base = std::env::temp_dir().join(format!("dusk-test-{}", Uuid::now_v7()));
+        fs::create_dir(&base).unwrap();
+        let mut root = TemporaryRoot::make_in(&base).unwrap();
+        sweep(&base, cfg!(windows));
+        assert!(root.mark().exists());
+        drop(root.alive.take());
+        sweep(&base, cfg!(windows));
+        assert!(!root.path.exists());
+        fs::remove_dir(&base).unwrap();
+    }
+
+    #[test]
+    fn windows_publication_protects_unlocked_new_roots_and_live_owners() {
+        check_workspace().unwrap();
+        let base = std::env::temp_dir().join(format!("dusk-test-{}", Uuid::now_v7()));
+        fs::create_dir(&base).unwrap();
+        let pending = base.join(format!("{PREFIX}{}", Uuid::now_v7()));
+        fs::create_dir(&pending).unwrap();
+        File::create_new(pending.join(ALIVE)).unwrap();
+        let mut root = TemporaryRoot::create(&base, true).unwrap();
+        assert!(pending.join(ALIVE).exists());
+        assert!(root.path.join("ready").is_file());
+        sweep(&base, true);
+        assert!(root.mark().exists());
+        drop(root.alive.take());
+        sweep(&base, true);
+        assert!(!root.path.exists());
+        fs::remove_dir_all(&base).unwrap();
     }
 
     /// Starts at once sweep each other's folders: none may take one whose mark its

@@ -47,7 +47,7 @@ fn track(cx: &App) -> Hsla {
 /// in its middle; the counts and the cost on hover. Nearly full, it breathes: time to
 /// compact, said before the limit says it. The ring and its number run to a new share
 /// rather than jump; another chat's ring starts where that chat stands.
-pub fn context(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Stateful<Div> {
+pub fn context(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> AnyElement {
     let size = super::super::composer::SIDE_MARK;
     let muted = cx.theme().muted_foreground;
     let (used, limit) = ws
@@ -67,15 +67,16 @@ pub fn context(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>)
         window,
         cx,
     );
-    let mut tip = format!(
-        "Context: {} of {} tokens",
-        widgets::short(used),
-        widgets::short(limit)
-    );
-    if let Some(cost) = ws.shown_chat().and_then(|chat| chat.cost.clone()) {
-        tip.push_str(&format!(" \u{00B7} {cost}"));
-    }
-    let tip = SharedString::from(tip);
+    let cost = ws.shown_chat().and_then(|chat| chat.cost.clone());
+    // Reuse the inspector snapshot. Opening the card makes no core request.
+    let report = ws.context.as_ref();
+    let sources: Vec<_> = report
+        .into_iter()
+        .flat_map(|r| r.sources.iter())
+        .take(4)
+        .map(|s| (s.category.clone(), s.tokens))
+        .collect();
+    let saved = report.map_or(0, |r| r.saved_tokens);
     let ring =
         div()
             .absolute()
@@ -92,7 +93,7 @@ pub fn context(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>)
     } else {
         ring.into_any_element()
     };
-    div()
+    let trigger = div()
         .id("context-ring")
         .relative()
         .size(px(size))
@@ -106,11 +107,95 @@ pub fn context(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>)
                 .font_weight(FontWeight::MEDIUM)
                 .font_features(super::super::working::tabular())
                 .text_color(muted)
-                .child(format!("{:.0}", share * 100.)),
-        )
-        .tooltip(move |window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                .child(if limit == 0 {
+                    "–".to_owned()
+                } else {
+                    format!("{:.0}", share * 100.)
+                }),
+        );
+    HoverCard::new("context-usage-card")
+        .anchor(Anchor::BottomRight)
+        .open_delay(std::time::Duration::from_millis(180))
+        .trigger(trigger)
+        .content(move |_, _, cx| {
+            let muted = cx.theme().muted_foreground;
+            let row = |label: &str, value: String| {
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
+                    .small()
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_color(muted)
+                            .child(label.to_owned()),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .font_features(super::super::working::tabular())
+                            .child(value),
+                    )
+            };
+            let mut card = div().w(px(264.)).p_2().flex().flex_col().gap_1p5().child(
+                div()
+                    .small()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("Context window"),
+            );
+            if limit > 0 {
+                let fraction = (used as f32 / limit as f32).min(1.);
+                card = card
+                    .child(
+                        div()
+                            .h(px(5.))
+                            .rounded_full()
+                            .overflow_hidden()
+                            .bg(track(cx))
+                            .child(
+                                div()
+                                    .h_full()
+                                    .rounded_full()
+                                    .w(relative(fraction))
+                                    .bg(fullness(fraction, cx)),
+                            ),
+                    )
+                    .child(row(
+                        "Tokens used",
+                        format!("{} / {}", widgets::short(used), widgets::short(limit)),
+                    ))
+                    .child(row("Available", widgets::short(limit.saturating_sub(used))));
+            } else {
+                card = card.child(row("Capacity", "Unknown".into()));
+            }
+            if !sources.is_empty() {
+                card = card.child(
+                    div()
+                        .mt_1()
+                        .border_t_1()
+                        .border_color(cx.theme().border)
+                        .pt_2()
+                        .meta()
+                        .text_color(muted)
+                        .child("Largest sources · estimated tokens"),
+                );
+                for (category, tokens) in &sources {
+                    card = card.child(row(category, widgets::short(*tokens)));
+                }
+            }
+            if saved > 0 {
+                card = card.child(row("Estimated savings", widgets::short(saved)));
+            }
+            if let Some(cost) = &cost {
+                card = card.child(row("Chat cost", cost.clone()));
+            }
+            card
         })
+        .p_1()
+        .into_any_element()
 }
 
 /// The share the limits ring shows: the fullest of the plan's windows, so a week that is

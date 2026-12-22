@@ -280,28 +280,40 @@ impl Workspace {
         }
     }
 
-    /// A new chat that is never written to disk; like any new chat it is made when the
-    /// first message is sent. While the chats are listed by last activity it belongs to
-    /// no project.
-    pub fn new_temporary_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let project = self.project_for_new_chat(cx);
-        self.new_chat(project.as_deref(), window, cx);
+    /// Only the folder button supplies a project. The permanent controls
+    /// always start in the workspace, regardless of sorting or selection.
+    pub fn new_temporary_chat(
+        &mut self,
+        project: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.new_chat(project, window, cx);
         self.temporary_next = true;
         cx.notify();
     }
 
-    /// The temporary chat's button: a second press on a temporary chat not started yet
-    /// makes it a chat that is kept; anywhere else it opens a new temporary one. A chat
-    /// already begun stays what it is: the core holds a temporary chat in memory, apart
-    /// from the kept ones.
-    pub fn toggle_temporary_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.center == Center::Chat && self.shown.is_none() && self.temporary_next {
+    pub fn temporary_draft_in(&self, project: Option<&str>) -> bool {
+        self.center == Center::Chat
+            && self.shown.is_none()
+            && self.temporary_next
+            && self.project.as_deref() == project
+    }
+
+    /// A second press switches only the matching unsent draft back to kept.
+    pub fn toggle_temporary_chat(
+        &mut self,
+        project: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.temporary_draft_in(project) {
             self.temporary_next = false;
             self.composer
                 .update(cx, |composer, cx| composer.focus(window, cx));
             cx.notify();
         } else {
-            self.new_temporary_chat(window, cx);
+            self.new_temporary_chat(project, window, cx);
         }
     }
 

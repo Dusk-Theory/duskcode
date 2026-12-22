@@ -18,10 +18,10 @@ use tracing::info;
 
 use super::text::plain;
 use crate::{
+    agent::model::tiers::Tier as ModelTier,
     catalog::agents::{Agents, GENERAL_AGENT},
     config::Effort,
     project::{git, plain_relative},
-    runtime::tiers::Tier as ModelTier,
     state::{GoalCheck, MAX_FILES, NewTask, TaskEdit, TaskFiles, overlaps},
     tools::{ToolContext, ToolScope},
 };
@@ -695,7 +695,7 @@ mod tests {
             assert!(delivers(delivery, &into), "{delivery}");
         }
         for work in [
-            "Fix the merge queue in projects/core/src/runtime/team/queue.rs",
+            "Fix the merge queue in projects/core/src/modes/team/branches/queue.rs",
             "Merge the two config structs into main.rs",
             "Add a test for merges_cleanly in src/git/branches.rs",
             "Create a.txt with the single line alpha and commit it",

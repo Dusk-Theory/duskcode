@@ -19,7 +19,7 @@ use super::{
     Choice, Preference,
     carry::{self, Left},
 };
-use crate::{core::Core, platform, workspace::Workspace};
+use crate::{connection::Core, platform, workspace::Workspace};
 
 /// What the native window does once it is there.
 pub enum Then {

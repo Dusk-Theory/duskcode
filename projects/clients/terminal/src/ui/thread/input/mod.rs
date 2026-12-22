@@ -189,7 +189,7 @@ impl InputView<'_> {
         self.draw_queue(frame, queue);
         crate::ui::thread::agents::draw_strip(frame, strip, self.app);
         if !footer.is_empty() {
-            let approvals = self.app.status.approvals;
+            let approvals = self.app.effective_access();
             let folder = self.app.shown_folder();
             self.draw_footer(
                 frame,
@@ -348,13 +348,13 @@ impl InputView<'_> {
     fn rule(&self, frame: &mut Frame, area: Rect) -> Rect {
         let (mut doing, below) = status(self.app, true, area.width as usize);
         // The git line is not drawn here, and it is where a wide access mode is said.
-        let warned = match self.app.status.approvals {
+        let warned = match self.app.effective_access() {
             ApprovalPolicy::Ask => None,
             ApprovalPolicy::FullAccess => Some(NEGATIVE),
             _ => Some(ACCENT),
         };
         if let Some(color) = warned {
-            let label = format!("{} ", self.app.status.approvals.name());
+            let label = format!("{} ", self.app.effective_access().name());
             doing.push(Span::styled(label, bold(color)));
         }
         let width = area.width as usize;

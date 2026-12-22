@@ -5,8 +5,9 @@
 //! tools about the thread itself. MCP tools come from servers; `mcp` wraps them.
 
 mod agents;
-mod approvals;
+use crate::modes::access::approvals;
 mod builtin;
+pub(crate) mod catalog;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod computer;
 pub mod console;

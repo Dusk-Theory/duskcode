@@ -44,9 +44,8 @@ pub struct App {
     /// The chat about to start is a temporary one; and whether the open one is.
     pub temporary_next: bool,
     pub temporary: bool,
-    /// The access mode set by /access for the chat about to start; none keeps the
-    /// default. It goes to the core with the first message.
-    pub access_next: Option<dusk_protocol::config::ApprovalPolicy>,
+    /// Saved override for this tab, including its draft. None follows Settings.
+    pub chat_access: Option<dusk_protocol::config::ApprovalPolicy>,
     pub title: Option<String>,
     /// The open chat's pins, as the core last listed them.
     pub pins: Vec<dusk_protocol::thread::Pin>,
@@ -272,7 +271,7 @@ impl App {
             thread_id: None,
             temporary_next: false,
             temporary: false,
-            access_next: None,
+            chat_access: None,
             title: None,
             pins: Vec::new(),
             transcript: Transcript::default(),
@@ -396,6 +395,10 @@ impl App {
         }
     }
 
+    pub fn effective_access(&self) -> dusk_protocol::config::ApprovalPolicy {
+        self.chat_access.unwrap_or(self.status.approvals)
+    }
+
     /// Shows another thread: its history, or nothing for a new one.
     pub fn open(&mut self, thread_id: Option<String>, title: Option<String>, history: &[Message]) {
         if self.thread_id != thread_id {
@@ -408,7 +411,7 @@ impl App {
             self.input = self.drafts.remove(&thread_id).unwrap_or_default();
         }
         self.temporary = false;
-        self.access_next = None;
+        self.chat_access = None;
         self.chat_dir = None;
         self.git_stale = true;
         self.pins.clear();

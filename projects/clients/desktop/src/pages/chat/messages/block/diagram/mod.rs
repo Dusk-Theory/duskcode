@@ -1,5 +1,5 @@
 //! A diagram: a figure in a quiet frame, its title above and its legend below, the picture
-//! drawn where the protocol's layout puts each part. Boxes and words are elements, every
+//! drawn where the shared client layout puts each part. Boxes and words are elements, every
 //! line and the figures a box cannot draw are one canvas under them (`paint`); texts are
 //! measured in the window's own fonts (`measure`). The pointer on a node lights the edges
 //! that touch it and quiets the rest; nothing in a diagram can be pressed.
@@ -7,10 +7,8 @@
 mod measure;
 mod paint;
 
-use dusk_protocol::thread::diagram::{
-    Diagram, DiagramTone, EdgeStyle, LegendEntry,
-    layout::{Anchor, Figure, Owner, TextStyle, layout},
-};
+use dusk_client_ui::diagram::{Anchor, Figure, Owner, TextStyle, layout};
+use dusk_protocol::thread::diagram::{Diagram, DiagramTone, EdgeStyle, LegendEntry};
 use gpui_kit::{component::ActiveTheme, prelude::FluentBuilder, *};
 
 use crate::{ui::Type, workspace::Workspace};

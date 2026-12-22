@@ -8,7 +8,7 @@ mod bar;
 pub mod composer;
 pub mod dictation;
 pub mod dock;
-mod fireflies;
+use crate::effects::fireflies;
 mod markdown;
 pub mod messages;
 mod navigation;
@@ -123,7 +123,9 @@ pub fn render(
         ws.navigator_open = false;
     }
     let workspace = cx.entity();
-    let drop_tint = cx.theme().primary.opacity(0.06);
+    // Keep the entire chat as the hit target. The visual cue belongs to the
+    // composer, painted after the transcript fade.
+    let mut dropping = false;
     div()
         .id("chat-page")
         .size_full()
@@ -133,7 +135,10 @@ pub fn render(
         // with the next message, as pasted ones do.
         .takes_files(
             "chat-drop",
-            |page| page.bg(drop_tint),
+            |page| {
+                dropping = true;
+                page
+            },
             window,
             cx,
             move |paths, _, cx| {
@@ -158,6 +163,7 @@ pub fn render(
                 .min_h_0()
                 .mb(px(-UNDER))
                 .overflow_hidden()
+                .children(crate::effects::shaders::layer(ws, "Chat", window, cx))
                 .child(motion::enter(
                     div().size_full().child(body),
                     ws.history.entered_at,
@@ -173,7 +179,7 @@ pub fn render(
                     window,
                     cx,
                 ))
-                .children(fireflies::render(ws, cx))
+                .children(fireflies::render(ws, UNDER, cx))
                 .children(to_bottom(ws, window, cx))
                 .children(pins::drawer(ws, cx)),
         )
@@ -202,7 +208,7 @@ pub fn render(
                 })
                 .child(match crate::pages::archive::restore_bar(ws, cx) {
                     Some(bar) => bar.into_any_element(),
-                    None => composer::render(ws, window, cx).into_any_element(),
+                    None => composer::render(ws, dropping, window, cx).into_any_element(),
                 })
                 .child(div().h(px(12.))),
         )

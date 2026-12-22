@@ -1,6 +1,6 @@
 //! What every thread is built from: the database, the model, the config and the paths.
 //! The runtime builds chat threads with it, and agents build the threads of the agents
-//! they ask. The messages it carries between agents are in `runtime::agent::mail`.
+//! they ask. The messages it carries between agents are in `agent::mail`.
 
 use crate::runtime::jobs::{JobManager, JobOwner};
 use std::{path::Path, sync::Arc};
@@ -8,16 +8,16 @@ use std::{path::Path, sync::Arc};
 use anyhow::{Context, Result, ensure};
 use tracing::{info, warn};
 
+use crate::agent::Mailboxes;
+use crate::agent::project_context as project;
 use crate::init::create_private_dir;
+use crate::modes::team;
 use crate::platform::Platform;
 use crate::runtime::ThreadHandle;
-use crate::runtime::agent::Mailboxes;
-use crate::runtime::team;
-use crate::runtime::thread::project;
 use crate::runtime::thread::start::{self, project_dir, start_thread};
-use crate::runtime::{
-    ThreadLock, ThreadRunner, ThreadSetup,
-    model_choice::{Choice, ModelChoice},
+use crate::{
+    agent::model::selection::{Choice, ModelChoice},
+    runtime::{ThreadLock, ThreadRunner, ThreadSetup},
 };
 use crate::{
     catalog::agents::{Agents, MAX_AGENT_DEPTH},
@@ -61,7 +61,7 @@ pub struct Launcher {
     /// The main state, where skill changes are kept even for a temporary chat.
     pub skill_state: Arc<State>,
     /// What the teams that run plans keep in memory: a lock and caches.
-    pub(crate) team: Arc<crate::runtime::team::Teams>,
+    pub(crate) team: Arc<crate::modes::team::Teams>,
     /// Its chats leave nothing behind: the database is in memory, their files are in the
     /// system's temporary folder, and they write no memory.
     pub temporary: bool,

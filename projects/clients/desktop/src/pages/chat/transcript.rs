@@ -208,6 +208,7 @@ impl Transcript {
     pub fn apply(&mut self, event: ThreadEvent) {
         self.exchanges_of(&event);
         match &event {
+            ThreadEvent::AccessSelected(policy) => self.access = *policy,
             ThreadEvent::Question(question) => {
                 self.questions.ask(question.clone());
             }

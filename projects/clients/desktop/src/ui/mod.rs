@@ -16,6 +16,7 @@ pub mod elevation;
 pub mod file_drop;
 pub mod icons;
 pub mod layout;
+pub mod mascot;
 pub mod motion;
 pub mod reported;
 pub mod selection;
@@ -143,15 +144,15 @@ pub const ROW: f32 = size::CONTROL;
 pub trait Type: Styled + Sized {
     /// Counts, hints, timestamps.
     fn meta(self) -> Self {
-        self.text_size(rems(0.78))
+        self.text_size(rems(0.8))
     }
     /// Secondary lines and labels of groups.
     fn small(self) -> Self {
-        self.text_size(rems(0.86))
+        self.text_size(rems(0.89))
     }
     /// What people read and press.
     fn body(self) -> Self {
-        self.text_size(rems(0.95))
+        self.text_size(rems(1.0))
     }
     /// A page's or a window's title.
     fn title(self) -> Self {

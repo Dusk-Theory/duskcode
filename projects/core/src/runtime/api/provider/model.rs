@@ -2,10 +2,10 @@
 
 use crate::config::{ContextPolicy, Effort};
 use crate::runtime::ThreadEvent;
-use crate::runtime::{
-    Runtime,
-    model_choice::Choice,
-    tiers::{self, Tier},
+use crate::{
+    agent::model::selection::Choice,
+    agent::model::tiers::{self, Tier},
+    runtime::Runtime,
 };
 use anyhow::{Context, Result, ensure};
 use dusk_protocol::config::{TierStates, is_model_name};
