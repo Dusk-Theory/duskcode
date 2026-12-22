@@ -169,7 +169,7 @@ impl Attached {
 }
 
 pub struct Server {
-    runtime: Arc<Runtime>,
+    pub(super) runtime: Arc<Runtime>,
     clients: HashMap<ClientId, Attached>,
     /// The client whose request is being answered.
     caller: ClientId,
@@ -191,6 +191,8 @@ pub struct Server {
     /// Commands users run from code blocks, under way.
     user_runs: user_runs::UserRuns,
     /// The describe run of each project: the one under way, or the last.
+    web_locked: bool,
+    web_edits: std::collections::VecDeque<setup::settings::WebEdit>,
     graph_runs: graph_runs::Runs,
 }
 
@@ -217,6 +219,8 @@ impl Server {
             pulls: crate::project::forge::Tracker::default(),
             chat_pulls: thread_pulls::Syncs::default(),
             user_runs: user_runs::UserRuns::default(),
+            web_locked: false,
+            web_edits: Default::default(),
             graph_runs: graph_runs::Runs::default(),
         };
         (server, receiver)
@@ -472,6 +476,10 @@ impl Server {
                 self.graph_command(argument.as_deref(), thread_id.as_deref())
                     .await?,
             ))),
+            Request::Command(
+                cmd @ (Command::Model { name: Some(_), .. }
+                | Command::Effort { level: Some(_), .. }),
+            ) => self.select_model(cmd).await,
             Request::Command(command) => Ok(Response::Answer(Box::new(
                 commands::answer(command, &self.runtime).await?,
             ))),
@@ -479,6 +487,9 @@ impl Server {
             Request::Terminal(request) => self.terminal(request).await,
             Request::SystemReport => Ok(Response::System(self.runtime.system_report().await?)),
             Request::Permissions(request) => self.permissions(request).await,
+            Request::ModelUsage { since_ms } => Ok(Response::ModelUsage(
+                self.runtime.model_usage(since_ms).await?,
+            )),
             Request::UsageReport { since_ms } => Ok(Response::UsageReport(
                 self.runtime.usage_report(since_ms).await?,
             )),

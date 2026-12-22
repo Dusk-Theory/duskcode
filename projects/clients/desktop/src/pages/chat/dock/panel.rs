@@ -11,12 +11,12 @@ use gpui_kit::{
 
 use crate::{
     pages::chat::ring,
-    ui::{Type, widgets},
+    ui::{Type, motion},
     workspace::Workspace,
 };
 
 /// The tab's width and height; its lower pixel covers the edge it stands on.
-pub const TAB: (f32, f32) = (36., 14.);
+pub const TAB: (f32, f32) = (54., 15.);
 const RING: f32 = 16.;
 
 /// The band's color, the theme's: a shade beside the box's, so the two read as one piece.
@@ -25,7 +25,7 @@ pub fn surface(cx: &App) -> Hsla {
 }
 
 /// How long the tab takes to rise out of the edge and sink back into it.
-const TAB_SLIDE: std::time::Duration = std::time::Duration::from_millis(160);
+const TAB_SLIDE: std::time::Duration = std::time::Duration::from_millis(310);
 
 /// The tab over the upper edge of whatever stands on top, the band or the box, in the
 /// band's color: it is the band's handle. `border` is the edge's color. A later sibling
@@ -35,14 +35,27 @@ const TAB_SLIDE: std::time::Duration = std::time::Duration::from_millis(160);
 pub fn tab(
     ws: &Workspace,
     border: Hsla,
-    window: &Window,
+    window: &mut Window,
     cx: &mut Context<Workspace>,
 ) -> Option<Div> {
     ws.shown.as_ref()?;
     let open = ws.dock.panel_open;
-    let theme = cx.theme();
-    let (muted, ring) = (theme.muted_foreground, theme.ring);
+    let muted = cx.theme().muted_foreground;
     let focused = ws.dock.panel_focus.is_focused(window);
+    let shown = open || focused || ws.dock.box_hovered;
+    let progress = motion::toward(
+        "composer-tab-rise",
+        if shown { 1_f32 } else { 0. },
+        TAB_SLIDE,
+        window,
+        cx,
+    );
+    let fill = if ws.dock.panel_open {
+        surface(cx)
+    } else {
+        cx.theme().muted
+    };
+    let rim = fill.blend(border);
     let handle = div()
         .id("composer-tab")
         .track_focus(&ws.dock.panel_focus)
@@ -57,20 +70,63 @@ pub fn tab(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_t_md()
-        .border_1()
-        .border_b_0()
-        .border_color(if focused { ring } else { border })
-        .bg(surface(cx))
+        .relative()
+        .child(
+            canvas(
+                |_, _, _| (),
+                move |bounds, _, window, _| {
+                    if progress <= 0. {
+                        return;
+                    }
+                    // Horizontal tangents at the shoulders meet the composer's hairline.
+                    let at = |x: f32, y: f32| bounds.origin + point(px(x), px(y));
+                    let base = TAB.1 - 0.5;
+                    let peak = base - (TAB.1 - 1.) * progress;
+                    let profile = |mut path: PathBuilder| {
+                        path.move_to(at(0., base));
+                        path.cubic_bezier_to(at(20., peak), at(12., base), at(8., peak));
+                        path.line_to(at(TAB.0 - 20., peak));
+                        path.cubic_bezier_to(
+                            at(TAB.0, base),
+                            at(TAB.0 - 8., peak),
+                            at(TAB.0 - 12., base),
+                        );
+                        path
+                    };
+                    let mut inside = profile(PathBuilder::fill());
+                    inside.line_to(at(TAB.0, TAB.1));
+                    inside.line_to(at(0., TAB.1));
+                    inside.close();
+                    if let Ok(path) = inside.build() {
+                        window.paint_path(path, fill);
+                    }
+                    if let Ok(path) = profile(PathBuilder::stroke(px(1.))).build() {
+                        window.paint_path(path, rim);
+                    }
+                },
+            )
+            .absolute()
+            .inset_0(),
+        )
         .cursor_pointer()
         .child(
-            Icon::new(if open {
-                IconName::ChevronDown
-            } else {
-                IconName::ChevronUp
-            })
-            .xsmall()
-            .text_color(muted),
+            div()
+                .relative()
+                .top(px((1. - progress) * 7.))
+                .opacity(progress)
+                .child(
+                    Icon::new(if open {
+                        IconName::ChevronDown
+                    } else {
+                        IconName::ChevronUp
+                    })
+                    .xsmall()
+                    .text_color(if focused {
+                        cx.theme().primary
+                    } else {
+                        muted
+                    }),
+                ),
         )
         .on_key_down(cx.listener(|ws, event: &KeyDownEvent, _, cx| {
             if matches!(event.keystroke.key.as_str(), "enter" | "space") {
@@ -82,29 +138,6 @@ pub fn tab(
             "chat.fold_panel",
             cx.listener(|ws, _, _, cx| ws.toggle_panel(cx)),
         );
-    let shown = open || focused || ws.dock.box_hovered;
-    let seen = ws.dock.tab_seen;
-    // A new name each way, so the slide plays when the state turns and only then. Only
-    // the handle moves, inside a clip of fixed size, so the stack's layout (and with it
-    // the hover) never changes under the pointer.
-    let slide = div().relative().child(handle).with_animation(
-        if shown {
-            "composer-tab-in"
-        } else {
-            "composer-tab-out"
-        },
-        crate::ui::motion::once(TAB_SLIDE, crate::ui::motion::ease_in_out),
-        move |slide, delta| {
-            let sunk = match (shown, seen) {
-                (true, _) => 1. - delta,
-                (false, true) => delta,
-                // Never in sight yet: nothing to sink as the chat opens.
-                (false, false) => 1.,
-            };
-            // Sunk all the way it is wholly below the clip: not a pixel is left on the edge.
-            slide.top(px(TAB.1 * sunk))
-        },
-    );
     Some(
         div()
             .absolute()
@@ -115,7 +148,7 @@ pub fn tab(
             .overflow_hidden()
             .flex()
             .justify_center()
-            .child(slide),
+            .child(handle),
     )
 }
 
@@ -126,10 +159,14 @@ pub fn panel(
     border: Hsla,
     window: &mut Window,
     cx: &mut Context<Workspace>,
-) -> Option<AnimationElement<Div>> {
-    if !ws.dock.panel_open {
-        return None;
-    }
+) -> Option<Div> {
+    let transition = motion::linger(
+        "composer-panel",
+        ws.dock.panel_open.then_some(()),
+        (motion::OPEN_WINDOW, motion::CLOSE_WINDOW),
+        window,
+        cx,
+    )?;
     ws.shown.as_ref()?;
     let band = div()
         .flex()
@@ -147,7 +184,13 @@ pub fn panel(
         .child(folder(ws, cx))
         .child(div().flex_1())
         .children(ring::limits(ws, RING, window, cx));
-    Some(widgets::unfold("composer-panel-open", band))
+    Some(
+        div().overflow_hidden().child(
+            transition
+                .dress(band, 0.)
+                .mt(px(-28. * (1. - transition.t))),
+        ),
+    )
 }
 
 /// The chat's project folder, or the workspace root for a chat without a project; a
@@ -199,7 +242,7 @@ impl Workspace {
             return;
         }
         self.dock.panel_open = !self.dock.panel_open;
-        self.dock.tab_seen = true;
+
         cx.notify();
     }
 }

@@ -2,10 +2,8 @@
 //! into chips, and the edges between them with their words.
 
 use crate::ui::Reported;
-use dusk_protocol::thread::{
-    Team, Work, WorkKind,
-    team_layout::{EdgeTone, FoldChip, MemberNode, People, Pick, Related},
-};
+use dusk_client_ui::team_layout::{EdgeTone, FoldChip, MemberNode, People, Pick, Related};
+use dusk_protocol::thread::{Team, Work, WorkKind};
 use gpui_kit::{component::ActiveTheme, prelude::FluentBuilder, *};
 
 use super::graph;
@@ -122,7 +120,7 @@ fn lead(layout: &People, team: &Team, cx: &App) -> Div {
 /// its chat.
 fn node(
     member: &MemberNode,
-    lit: Option<dusk_protocol::thread::team_layout::Lit>,
+    lit: Option<dusk_client_ui::team_layout::Lit>,
     cx: &mut Context<Workspace>,
 ) -> Stateful<Div> {
     let theme = cx.theme();

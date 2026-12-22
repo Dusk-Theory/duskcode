@@ -82,11 +82,11 @@ impl MarkdownPlugin for Label {
         let (color, background) = colors(tone, cx);
         Some(InlineElement::new(
             div()
-                .px(px(6.))
-                .rounded(px(4.))
+                .px(px(7.))
+                .rounded_full()
                 .bg(background)
                 .text_color(color)
-                .text_size(context.font_size() * 0.86)
+                .text_size(context.font_size() * 0.81)
                 .font_weight(FontWeight::MEDIUM)
                 .child(SharedString::from(node.as_text().to_owned())),
         ))
@@ -95,7 +95,7 @@ impl MarkdownPlugin for Label {
 
 /// The text and the fill of a tone, as the browser has them: the tone mixed into the text
 /// color, on the tone at 14%; neutral is the secondary text on the raised surface.
-fn colors(tone: Tone, cx: &App) -> (Hsla, Hsla) {
+pub(crate) fn colors(tone: Tone, cx: &App) -> (Hsla, Hsla) {
     let palette = theme::palette(cx);
     let hex = |value: &str| -> Hsla {
         Rgba::try_from(value).map_or_else(|_| gpui::transparent_black(), Into::into)

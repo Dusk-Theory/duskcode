@@ -1,4 +1,4 @@
-//! The pictures a user's message carries, as thumbnails under its words. The bytes come
+//! The pictures a user's message carries, as thumbnails above its words. The bytes come
 //! from the core by the source's name, never from a path; a click opens one large.
 
 use crate::ui::elevation::{Elevation, Level};
@@ -11,8 +11,8 @@ use crate::{ui::Type, workspace::Workspace};
 
 /// A thumbnail keeps its size before its picture comes, so the list's cached row height
 /// stays right.
-const WIDTH: f32 = 168.;
-const HEIGHT: f32 = 120.;
+const WIDTH: f32 = 100.;
+const HEIGHT: f32 = 76.;
 
 /// A picture asked of the core.
 pub enum SentPicture {
@@ -20,25 +20,6 @@ pub enum SentPicture {
     Ready(Arc<Image>),
     /// Removed from the sources, or not a picture after all.
     Gone,
-}
-
-/// The sources a message names whose names look like pictures; the core checks the bytes.
-pub fn picture_names(parts: &[dusk_protocol::thread::Part<'_>]) -> Vec<String> {
-    use dusk_protocol::thread::Part;
-    parts
-        .iter()
-        .filter_map(|part| match part {
-            Part::Source(name) if is_picture_name(name) => Some((*name).to_owned()),
-            _ => None,
-        })
-        .collect()
-}
-
-pub fn is_picture_name(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    [".png", ".jpg", ".jpeg"]
-        .iter()
-        .any(|extension| lower.ends_with(extension))
 }
 
 fn format(bytes: &[u8]) -> Option<ImageFormat> {
@@ -51,23 +32,23 @@ fn format(bytes: &[u8]) -> Option<ImageFormat> {
     }
 }
 
-impl Workspace {
-    /// Asks the core once for each picture of a message not yet asked for.
-    pub fn load_sent_pictures(
-        &mut self,
-        thread_id: &str,
-        names: Vec<String>,
-        cx: &mut Context<Self>,
-    ) {
-        for name in names {
-            let slot = (thread_id.to_owned(), name.clone());
-            if self.sent_pictures.contains_key(&slot) {
-                continue;
-            }
-            self.sent_pictures
-                .insert(slot.clone(), SentPicture::Loading);
-            let thread_id = thread_id.to_owned();
-            self.core.call(
+/// Asks the core once for each picture of a message not yet asked for.
+pub fn load_sent_pictures(
+    core: &crate::connection::Core,
+    cache: &mut std::collections::HashMap<(String, String), SentPicture>,
+    thread_id: &str,
+    names: &[&str],
+    cx: &mut Context<Workspace>,
+) {
+    for &name in names {
+        let slot = (thread_id.to_owned(), name.to_owned());
+        if cache.contains_key(&slot) {
+            continue;
+        }
+        let name = name.to_owned();
+        cache.insert(slot.clone(), SentPicture::Loading);
+        let thread_id = thread_id.to_owned();
+        core.call(
                 cx,
                 move |client| async move { client.work().source_picture(&thread_id, &name, None).await },
                 move |ws, result, cx| {
@@ -85,7 +66,6 @@ impl Workspace {
                     cx.notify();
                 },
             );
-        }
     }
 }
 
@@ -94,7 +74,7 @@ pub fn sent_pictures(
     ws: &Workspace,
     thread_id: &str,
     key: &str,
-    names: Vec<String>,
+    names: &[&str],
     cx: &mut Context<Workspace>,
 ) -> Option<Div> {
     if names.is_empty() {
@@ -102,18 +82,24 @@ pub fn sent_pictures(
     }
     let theme = cx.theme();
     let muted = theme.muted_foreground;
-    let tiles = names.into_iter().enumerate().map(|(n, name)| {
+    let album: Arc<[(String, String)]> = names
+        .iter()
+        .map(|name| (thread_id.to_owned(), (*name).to_owned()))
+        .collect();
+    let tiles = album.iter().enumerate().map(|(n, slot)| {
+        let name = slot.1.clone();
         let tile = div()
             .id(SharedString::from(format!("{key}-picture-{n}")))
+            .relative()
             .w(px(WIDTH))
             .h(px(HEIGHT))
             .flex_none()
             .rounded(px(crate::ui::radius::M))
             .overflow_hidden()
             .elevation(Level::Raised, cx);
-        match ws.sent_pictures.get(&(thread_id.to_owned(), name.clone())) {
+        match ws.sent_pictures.get(slot) {
             Some(SentPicture::Ready(image)) => {
-                let large = image.clone();
+                let gallery = album.clone();
                 let tile = tile
                     .cursor_pointer()
                     .owns_press()
@@ -125,10 +111,22 @@ pub fn sent_pictures(
                             .rounded(px(crate::ui::radius::M))
                             .object_fit(ObjectFit::Cover),
                     )
+                    .children((n == 0 && album.len() > 1).then(|| {
+                        div()
+                            .absolute()
+                            .bottom(px(5.))
+                            .right(px(5.))
+                            .rounded_full()
+                            .bg(black().opacity(0.65))
+                            .px_2()
+                            .meta()
+                            .text_color(white())
+                            .child(format!("1 / {}", album.len()))
+                    }))
                     .on_press(
                         "chat.open_sent_picture",
                         cx.listener(move |ws, _, window, cx| {
-                            ws.open_picture(large.clone().into(), window, cx);
+                            ws.open_album(gallery.clone(), n, window, cx);
                         }),
                     );
                 super::menu::with_menu(tile, name, super::menu::Bytes::Held(image.clone()), cx)
@@ -146,13 +144,51 @@ pub fn sent_pictures(
             Some(SentPicture::Loading) | None => tile.into_any_element(),
         }
     });
-    Some(
+    Some(strip(
+        format!("{key}-photos"),
+        div().flex().gap_2().children(tiles),
+    ))
+}
+
+fn strip(id: String, content: Div) -> Div {
+    // Auto margin right-aligns short strips without making overflowing items unreachable.
+    div().w_full().min_w_0().child(
         div()
+            .id(SharedString::from(id))
+            .w_full()
+            .min_w_0()
             .flex()
-            .flex_row()
-            .flex_wrap()
-            .justify_end()
-            .gap_2()
-            .children(tiles),
+            .overflow_x_scroll()
+            .child(content.flex_none().ml_auto()),
     )
+}
+
+pub fn sent_files(key: &str, names: &[&str], cx: &App) -> Option<Div> {
+    if names.is_empty() {
+        return None;
+    }
+    let theme = cx.theme();
+    let chips = names.iter().map(|name| {
+        let label = crate::pages::chat::keys::mask(name, cx).into_owned();
+        div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap_2()
+            .rounded(px(crate::ui::radius::M))
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.muted)
+            .px_3()
+            .h(px(34.))
+            .child(crate::ui::widgets::icon(
+                gpui_kit::component::IconName::File,
+                theme.primary,
+            ))
+            .child(div().small().child(label))
+    });
+    Some(strip(
+        format!("{key}-files"),
+        div().flex().gap_2().children(chips),
+    ))
 }

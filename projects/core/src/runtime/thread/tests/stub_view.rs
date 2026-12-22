@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
-use super::super::Conversation;
+use crate::agent::conversation::Conversation;
 use crate::{
     providers::{ChatMessage, ToolCall, Usage},
     state::{

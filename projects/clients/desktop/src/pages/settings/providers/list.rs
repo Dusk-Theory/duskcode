@@ -87,6 +87,7 @@ fn provider_card(
         .unwrap_or_else(|| Check::of(provider));
     let running = matches!(check, Check::Running);
     let reconnecting = ws.providers_page.reconnecting.as_deref() == Some(name.as_str());
+    let proxy_name = name.clone();
     let (check_name, again_name, remove_name) = (name.clone(), name.clone(), name.clone());
     let (switch_name, enabled) = (name.clone(), provider.enabled);
     // The switch stands apart from the buttons: it changes state, they act once.
@@ -122,6 +123,19 @@ fn provider_card(
                 .on_press(
                     "settings.provider_check",
                     cx.listener(move |ws, _, _, cx| ws.check_provider(&check_name, cx)),
+                ),
+        )
+        .child(
+            Button::new(SharedString::from(format!("proxy-{name}")))
+                .fit(Height::Inline)
+                .ghost()
+                .label("Proxy")
+                .disabled(ws.providers_page.proxy_busy)
+                .on_press(
+                    "settings.proxy",
+                    cx.listener(move |ws, _, window, cx| {
+                        ws.edit_proxy(proxy_name.clone(), None, window, cx)
+                    }),
                 ),
         )
         .child(
@@ -197,6 +211,50 @@ fn provider_card(
     if let Some(models) = super::models::section(ws, provider, cx) {
         card = card.child(models);
     }
+    if let Some((owner, field)) = &ws.providers_page.proxy
+        && owner == &name
+    {
+        let owner = owner.clone();
+        let field = field.clone();
+        let save = Button::new("proxy-save")
+            .fit(Height::Form)
+            .label("Save proxies")
+            .disabled(ws.providers_page.proxy_busy)
+            .on_press(
+                "settings.proxy_save",
+                cx.listener({
+                    let field = field.clone();
+                    move |ws, _, window, cx| {
+                        let lines = field.read(cx).value().to_string();
+                        ws.edit_proxy(owner.clone(), Some(lines), window, cx);
+                    }
+                }),
+            );
+        let cancel = Button::new("proxy-close")
+            .fit(Height::Form)
+            .ghost()
+            .label("Cancel")
+            .disabled(ws.providers_page.proxy_busy)
+            .on_press(
+                "settings.proxy_close",
+                cx.listener(|ws, _, _, cx| {
+                    ws.providers_page.proxy = None;
+                    cx.notify();
+                }),
+            );
+        let hint = "HTTP, HTTPS, SOCKS5 or SOCKS5H · one URL per line. Multiple addresses rotate. \
+                    Clear all to reset. Credentials are stored in the private config. \
+                    Leave @ rows unchanged to keep passwords.";
+        card = card
+            .child("Proxy pool")
+            .child(widgets::muted(hint.to_owned(), cx))
+            .child(
+                gpui_kit::component::input::Textarea::new(&field)
+                    .large()
+                    .aria_label("Proxy pool"),
+            )
+            .child(div().flex().gap_2().child(save).child(cancel));
+    }
     if reconnecting {
         card = card
             .child(
@@ -238,6 +296,53 @@ fn provider_card(
 }
 
 impl Workspace {
+    fn edit_proxy(
+        &mut self,
+        name: String,
+        lines: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let saving = lines.is_some();
+        let asked = name.clone();
+        self.providers_page.proxy_busy = true;
+        self.core.call_in(
+            window,
+            cx,
+            move |client| async move { client.settings().provider_proxy(asked, lines).await },
+            move |ws, result, window, cx| {
+                ws.providers_page.proxy_busy = false;
+                match result {
+                    Err(e) => ws.fail(e, cx),
+                    Ok(masked) if saving => {
+                        ws.toast(
+                            match masked.lines().count() {
+                                0 => "Provider proxy cleared".to_owned(),
+                                1 => "Provider proxy saved".to_owned(),
+                                n => format!("Saved {n} proxies for {name}"),
+                            },
+                            cx,
+                        );
+                        ws.providers_page.proxy = None;
+                        ws.providers_page.checks.remove(&name);
+                        ws.reload_models(cx);
+                    }
+                    Ok(text) => {
+                        let field = cx.new(|cx| {
+                            gpui_kit::component::input::TextareaState::new(window, cx)
+                                .auto_grow(4, 10)
+                                .placeholder("socks5h://user:pass@host:1080")
+                        });
+                        field.update(cx, |field, cx| field.set_value(text, window, cx));
+                        ws.providers_page.proxy = Some((name, field));
+                    }
+                }
+                cx.notify()
+            },
+        );
+        cx.notify()
+    }
+
     /// Asks a saved provider whether it answers. What it answers replaces what the list
     /// was loaded with, so its models, balance and limits are fresh too.
     pub(super) fn check_provider(&mut self, name: &str, cx: &mut Context<Self>) {

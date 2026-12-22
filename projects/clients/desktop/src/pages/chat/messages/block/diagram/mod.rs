@@ -1,5 +1,5 @@
 //! A diagram: a figure in a quiet frame, its title above and its legend below, the picture
-//! drawn where the protocol's layout puts each part. Boxes and words are elements, every
+//! drawn where the shared client layout puts each part. Boxes and words are elements, every
 //! line and the figures a box cannot draw are one canvas under them (`paint`); texts are
 //! measured in the window's own fonts (`measure`). The pointer on a node lights the edges
 //! that touch it and quiets the rest; nothing in a diagram can be pressed.
@@ -7,10 +7,8 @@
 mod measure;
 mod paint;
 
-use dusk_protocol::thread::diagram::{
-    Diagram, DiagramTone, EdgeStyle, LegendEntry,
-    layout::{Anchor, Figure, Owner, TextStyle, layout},
-};
+use dusk_client_ui::diagram::{Anchor, Figure, Owner, TextStyle, layout};
+use dusk_protocol::thread::diagram::{Diagram, DiagramTone, EdgeStyle, LegendEntry};
 use gpui_kit::{component::ActiveTheme, prelude::FluentBuilder, *};
 
 use crate::{ui::Type, workspace::Workspace};
@@ -38,16 +36,18 @@ pub struct Palette {
 impl Palette {
     fn of(cx: &App) -> Self {
         let theme = cx.theme();
+        let blue =
+            crate::pages::chat::markdown::marks::colors(dusk_protocol::thread::Tone::Info, cx).0;
         Self {
             background: theme.background,
-            surface: theme.muted,
-            border: theme.foreground.opacity(0.16),
+            surface: theme.background.blend(blue.opacity(0.14)),
+            border: blue.opacity(0.32),
             text: theme.foreground,
             muted: theme.muted_foreground,
-            edge: theme.foreground.opacity(0.42),
+            edge: theme.foreground.opacity(0.56),
             hair: theme.foreground.opacity(0.16),
             accent: theme.primary,
-            info: theme.info,
+            info: blue,
             success: theme.success,
             warning: theme.warning,
             danger: theme.danger,
@@ -120,7 +120,7 @@ pub fn render(
                 let radius = if node.figure == Figure::Pill {
                     r.h / 2.
                 } else {
-                    8.
+                    11.
                 };
                 let face = place(r.x, r.y, r.w, r.h)
                     .rounded(px(radius))
@@ -202,16 +202,13 @@ pub fn render(
         .overflow_hidden()
         .flex()
         .flex_col()
-        .gap_3()
-        .p(px(PAD))
-        .rounded(px(crate::ui::radius::L))
-        .border_1()
-        .border_color(cx.theme().border)
+        .gap_4()
+        .py_3()
         .bg(palette.background);
     if let Some(title) = diagram.title() {
         frame = frame.child(
             div()
-                .small()
+                .text_size(rems(1.1))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(palette.text)
                 .child(SharedString::from(title.to_owned())),

@@ -59,6 +59,8 @@ impl App {
                 self.sent.push(content);
             }
             ThreadEvent::UserMessage(_) => {}
+            ThreadEvent::AccessSelected(policy) => self.chat_access = policy,
+            ThreadEvent::ModeSelected(mode) => self.mode = mode,
             ThreadEvent::ModelSelected {
                 name,
                 input_limit,

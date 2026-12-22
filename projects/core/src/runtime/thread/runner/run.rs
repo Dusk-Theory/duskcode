@@ -1,10 +1,10 @@
 //! `ThreadRunner`: the loop of one thread, taking its messages in and running its turns.
 
+use crate::agent::goals::STOPPED;
+use crate::agent::{Agent, Inbox, Input, Mailbox, Mailboxes, Stop};
 use crate::runtime::ThreadEvent;
-use crate::runtime::agent::{Agent, Inbox, Input, Mailbox, Mailboxes, Stop};
-use crate::runtime::goal::STOPPED;
-use crate::runtime::{ThreadLock, model_choice::ModelChoice};
 use crate::state::artifacts::ArtifactStore;
+use crate::{agent::model::selection::ModelChoice, runtime::ThreadLock};
 use crate::{
     config::live::LiveConfig,
     state::{State, Turn, TurnStatus},
@@ -164,6 +164,11 @@ impl ThreadRunner {
 
     async fn serve(&mut self) -> Result<()> {
         let recovered = self.agent.recover().await?;
+        if self.agent.depth == 0 {
+            self.agent.emit(ThreadEvent::ModeSelected(
+                self.agent.config_now().await.mode().to_owned(),
+            ));
+        }
         // The client shows the chat's own model, not the one new chats start with.
         if self.agent.depth == 0
             && let Some(choice) = self.agent.model.current()

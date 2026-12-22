@@ -10,10 +10,21 @@ use gpui_kit::*;
 pub fn top_right(child: impl IntoElement) -> Sticky {
     Sticky {
         child: child.into_any_element(),
+        clipped_block: false,
+    }
+}
+
+/// Markdown supplies a zero-size anchor inside an already clipped code block.
+/// Its visible mask, rather than the anchor, gives us the bottom of the block.
+pub fn code_actions(child: impl IntoElement) -> Sticky {
+    Sticky {
+        clipped_block: true,
+        ..top_right(child)
     }
 }
 
 pub struct Sticky {
+    clipped_block: bool,
     child: AnyElement,
 }
 
@@ -60,8 +71,12 @@ impl Element for Sticky {
             .child
             .layout_as_root(AvailableSpace::min_size(), window, cx);
         let visible = window.content_mask().bounds;
-        let lowest = (bounds.bottom() - size.height).max(bounds.top());
-        let y = visible.top().max(bounds.top()).min(lowest);
+        let (top, bottom) = if self.clipped_block {
+            (visible.top() + px(8.), visible.bottom() - px(8.))
+        } else {
+            (visible.top(), bounds.bottom())
+        };
+        let y = sticky_y(bounds.top(), top, bottom, size.height);
         let x = bounds.right() - size.width;
         self.child.prepaint_at(point(x, y), window, cx);
     }
@@ -77,5 +92,24 @@ impl Element for Sticky {
         cx: &mut App,
     ) {
         self.child.paint(window, cx);
+    }
+}
+
+fn sticky_y(anchor: Pixels, visible_top: Pixels, bottom: Pixels, height: Pixels) -> Pixels {
+    visible_top.clamp(anchor, (bottom - height).max(anchor))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{px, sticky_y};
+
+    #[test]
+    fn actions_follow_the_visible_top_and_leave_with_the_block() {
+        let y = |anchor, bottom| sticky_y(px(anchor), px(80.), px(bottom), px(24.));
+        assert_eq!(y(130., 450.), px(130.));
+        assert_eq!(y(-60., 250.), px(80.));
+        assert_eq!(y(-240., 90.), px(66.));
+        assert_eq!(y(-300., 30.), px(6.));
+        assert_eq!(y(440., 435.), px(440.));
     }
 }

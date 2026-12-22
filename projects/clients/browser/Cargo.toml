@@ -10,6 +10,7 @@ name = "dusk_browser"
 path = "src/main.rs"
 
 [dependencies]
+dusk_client_ui.workspace = true
 dusk_protocol.workspace = true
 leptos = { version = "=0.8.23", features = ["csr"] }
 futures = { workspace = true, features = ["std"] }
@@ -24,7 +25,7 @@ web-sys = { version = "=0.3.107", features = [
     "BinaryType", "CloseEvent", "Document", "Element", "Event", "EventTarget", "History",
     "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement", "KeyboardEvent", "Location",
     "MessageEvent", "Request", "RequestInit", "RequestCredentials", "Response", "Storage",
-    "Window", "WebSocket", "MediaDevices", "MediaStream", "MediaStreamTrack", "Navigator",
+    "Selection", "HtmlDialogElement", "Window", "WebSocket", "MediaDevices", "MediaStream", "MediaStreamTrack", "Navigator",
     "AudioContext", "AudioContextState", "MediaStreamAudioSourceNode", "ScriptProcessorNode",
     "AudioProcessingEvent", "AudioBuffer", "AudioDestinationNode", "AudioNode",
     "MediaStreamConstraints", "Headers", "Blob", "BlobPropertyBag", "Url", "HtmlAudioElement",

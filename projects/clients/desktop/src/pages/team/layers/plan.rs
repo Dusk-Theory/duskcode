@@ -2,10 +2,8 @@
 //! waves of a long plan folded into one column that a click unfolds.
 
 use crate::ui::Reported;
-use dusk_protocol::thread::{
-    TaskMerge, TaskStatus,
-    team_layout::{Folded, Lit, Pick, Plan, Related, TaskNode},
-};
+use dusk_client_ui::team_layout::{Folded, Lit, Pick, Plan, Related, TaskNode};
+use dusk_protocol::thread::{TaskMerge, TaskStatus};
 use gpui_kit::{component::ActiveTheme, prelude::FluentBuilder, *};
 
 use super::super::{graph, waves};

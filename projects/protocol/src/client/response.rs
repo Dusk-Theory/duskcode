@@ -117,6 +117,7 @@ pub enum Response {
     /// What a file is on disk after a write.
     Stamp(FileStamp),
     System(SystemReport),
+    ModelUsage(crate::system::UsageTable),
     Permissions(crate::system::PermissionsReport),
     UsageReport(Vec<crate::system::UsageBucket>),
     /// A web page's title and description; none when it has neither, cannot be read or

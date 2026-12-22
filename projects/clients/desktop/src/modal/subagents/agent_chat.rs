@@ -14,7 +14,6 @@ use gpui_kit::{
 
 use super::super::Modal;
 use crate::{
-    columns::inspector::mascot,
     pages::chat::{
         messages::{
             Row, Texts, activity_text, agent_report, notice, row_of, run, selectable, steps,
@@ -22,6 +21,7 @@ use crate::{
         },
         transcript::{Item, Log},
     },
+    ui::mascot,
     ui::{
         Type,
         controls::{Fit, Height},

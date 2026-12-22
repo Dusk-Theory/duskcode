@@ -1,64 +1,120 @@
-# How the code is laid out
+# Finding your way around Dusk Code
 
-The workspace is one core and thin clients over one protocol. This file says where a crate
-goes and how one is built inside, so a new file has an obvious home.
+Start with the behavior you want to change. Paths below are relative to [projects](../projects).
 
-## Workspace
+## Follow a chat request
 
-```text
-projects/
-  protocol/          the vocabulary of the system; depends on nothing
-  core/              the engine: all logic and state
-  server/            the way into the core from outside its process: browsers today,
-                     paired devices later
-  clients/           what a person sees; they draw and ask, nothing else
-    terminal/        `duskcode`
-    desktop/         `duskcode-gui`
-    browser/         the web page, built to wasm and embedded by the server
-  evals/             tasks that measure the engine, and their runner
-```
+1. A client edits the draft. Shared input rules live in [clients/shared/src/composer](../projects/clients/shared/src/composer). Each client owns its widgets and key bindings.
+2. [protocol/src/client](../projects/protocol/src/client) defines the request, reply and events. [server/src](../projects/server/src) transports them over a local socket or a web connection.
+3. [core/src/client](../projects/core/src/client) connects clients to the hub. The scope limits what a client can request. The handlers in `serve` dispatch the request.
+4. [core/src/runtime](../projects/core/src/runtime) selects the persistent or temporary workspace and launches or resumes a thread. Its `api` directory groups methods on the running instance by caller operation.
+5. [core/src/agent](../projects/core/src/agent) runs the turn, prepares context and calls models and tools. [core/src/modes](../projects/core/src/modes) coordinates team work and decides how approvals are handled.
+6. [core/src/state](../projects/core/src/state) records the result. Clients use the resulting events to update their views.
 
-Dependencies point one way, down this tree: `clients -> server -> core -> protocol`. A
-crate never reaches up it. A new client goes under `clients/`, a new program a plugin
-ships under `plugins/`; nothing new goes at the root of `projects/`.
+## Where a change belongs
 
-## Rules
+| Change | Directory under `projects/` |
+| --- | --- |
+| Startup, shutdown, temporary workspaces, long-running jobs | `core/src/runtime/{start.rs,temporary.rs,jobs}` |
+| Launch, lock, resume or stop a thread | `core/src/runtime/thread` |
+| Agent turn, inbox, model calls, retry and repetition checks | `core/src/agent/{execution,messages,model_call,repeats}` |
+| Context, compaction, project instructions, goals | `core/src/agent/{conversation,compaction,project_context,goals}` |
+| Model discovery, selection and sizes | `core/src/agent/model` |
+| Team coordination and tool approval decisions | `core/src/modes/{team,access}` |
+| Editable modes, agent definitions and skills | `core/src/catalog/{prompts,nodes}` |
+| Agent phase transitions | `core/src/state/agents/phases.rs` |
+| Plugin process isolation on Linux and macOS | `core/src/platform/isolation` |
+| Shell selection and login PATH | `core/src/platform/shell` |
+| Local sockets, browser sessions and plugin connections | `server/src/{local,web,interface}` |
+| Chat files used by web and plugin interfaces | `server/src/media` |
+| Shared palettes, role grouping and activity labels | `clients/shared/src/{theme,agents}` |
+| Diagram geometry and team page layout | `clients/shared/src/{diagram,team_layout}` |
+| Desktop connection and screens | `clients/desktop/src/{connection.rs,pages}` |
+| Browser chat, drafts, forks, sidebar and connection state | `clients/browser/src/state` |
+| Terminal event loop and runnable code blocks | `clients/terminal/src/session/{event_loop.rs,code_blocks.rs}` |
+| Evaluation runner and task fixtures | `evals/src/run` and `evals/tasks` |
 
-1. **A module is a place with a front door.** A directory module has a `mod.rs` that says in
-   its doc what the module is for, declares its submodules and re-exports the items others
-   use, flat. Callers write `dusk_protocol::thread::Message`, never the path of the file it
-   lives in. The files behind the door are free to move.
-2. **One reason to change per file.** When a file grows a second reason to change, it
-   becomes a directory with a file for each. A file past about 400 lines is a question; past
-   800 it is an answer. `impl` blocks of one type may be spread over files, one per area
-   (see `core/src/runtime/api`).
-3. **Domains over layers.** Group by what a thing is about (`thread`, `config`, `project`),
-   not by what it is (`types`, `utils`, `helpers`). A grab bag is a missing domain.
-4. **Top level is a map.** The root of a crate holds its modules and the few files that
-   start it (`lib.rs`, `main.rs`, `app.rs`). A feature does not add a file at the root: it
-   goes into the module it belongs to, or becomes a module with a reason to exist.
-5. **The protocol is a framework.** Its domains are the vocabulary of the whole system; the
-   core and every client use the same words. A new request goes into `client/request/`
-   under the area it belongs to, a new event field into the domain it is about.
-6. **Clients draw, the core decides.** The clients keep presentation only; anything that
-   decides, stores or checks lives in the core and reaches them through the protocol.
-7. **Moves are mechanical and checked.** A restructure changes paths and nothing else: no
-   behavior, no renames of types, one commit that builds and passes tests.
+### Access and process isolation
 
-## Map
+The arbiter in [modes/access](../projects/core/src/modes/access) decides whether a tool request can proceed.
+[Platform isolation](../projects/core/src/platform/isolation) applies operating system restrictions to plugin processes.
+Changing the approval policy must leave those process boundaries intact. The shell's `login_path`
+module recovers the executable search path from a login shell.
 
-Regenerate with `scripts/structure-map.sh` in the commit that changes the tree.
+### Protocol and presentation
+
+[Protocol domains](../projects/protocol/src/lib.rs) group data by what travels between processes.
+For example, `agent::AgentPhase` describes a value clients receive. The core controls phase transitions.
+Task dependency waves and diagram traversal have shared semantics for scheduling or transcripts.
+Pixel positions, colors, keyboard edits and activity labels belong to [dusk_client_ui](../projects/clients/shared/src/lib.rs).
+That crate depends on the protocol and works without a core runtime or window toolkit.
+
+Rust callers moving from the old layout should import `RoleGroup` and `AgentActivity` from
+`dusk_client_ui::agents` in place of `Zone` and `Doing`. Use `dusk_client_ui::composer` for
+list edits and skill completion, and `dusk_client_ui::theme` for palette lookup.
+
+### Adding a module
+
+Keep a single concept in one file. When it develops independent parts, give it a directory,
+describe its responsibility in `mod.rs`, and expose its public types there. Group tests with
+the code they exercise. A UI shared by two clients can reuse presentation rules without adding
+a dependency from the core or server to a client. A new wire field belongs in its protocol
+domain and needs a schema check.
+
+## Client guide
+
+### Desktop
+
+Follow the view that owns the interaction. Paths in this table start at
+[projects/clients/desktop/src](../projects/clients/desktop/src).
+
+| Task | Start here | Related parts |
+| --- | --- | --- |
+| Change where a page opens | [workspace/navigation.rs](../projects/clients/desktop/src/workspace/navigation.rs) | `render.rs` draws the frame, `keys.rs` dispatches shortcuts, `events.rs` receives changes |
+| Add a right panel section | [columns/inspector](../projects/clients/desktop/src/columns/inspector) | `sections.rs` supplies headings and summaries, `stack.rs` lays out rows, `navigation.rs` handles visibility and refresh |
+| Show a team | [columns/inspector/team.rs](../projects/clients/desktop/src/columns/inspector/team.rs) | The full page lives in `pages/team`. The chat and inspector share `waves` for progress and task details |
+| Change the terminal | [columns/terminal](../projects/clients/desktop/src/columns/terminal) | `sessions.rs` owns tabs and delivery, `input.rs` handles events, `keys.rs` encodes keys, `resize.rs` fits the grid |
+| Change how a message looks | [pages/chat/messages/row](../projects/clients/desktop/src/pages/chat/messages/row) | `bubble.rs` measures user text, `rollback.rs` handles reverting a turn. Dialogs live in `modal/message_actions.rs` |
+| Change folded work history | [pages/chat/messages/turn/activity](../projects/clients/desktop/src/pages/chat/messages/turn/activity) | `text.rs` renders reports and selectable text, `disclosure.rs` handles expansion |
+| Edit model settings | [pages/settings/models](../projects/clients/desktop/src/pages/settings/models) | Default model and agent tiers share the picker. The live chat menu lives in `pages/chat/bar/model_menu` |
+| Change browser access from desktop | [pages/settings/web.rs](../projects/clients/desktop/src/pages/settings/web.rs) | Start, stop, network visibility, write access and undo |
+| Edit a scheduled task | [pages/schedules/editor](../projects/clients/desktop/src/pages/schedules/editor) | `calendar.rs` and `pickers.rs` supply controls, `draft.rs` validates the result |
+| Change Workshop behavior | [pages/customize/plugins/workshop](../projects/clients/desktop/src/pages/customize/plugins/workshop) | `navigation.rs` loads and switches views, `install.rs` handles confirmations and writes, `reports.rs` renders results |
+| Change an installed item | [modal/detail](../projects/clients/desktop/src/modal/detail) | `skill.rs` renders instructions, `pentacore.rs` opens memory controls, `actions.rs` handles item operations |
+| Switch the desktop interface | [interface/picker](../projects/clients/desktop/src/interface/picker) | `view.rs` draws the choices and `selection.rs` applies them. Plugin-provided interactive screens live in `plugins/view/screen.rs` |
+| Tune visual effects | [effects](../projects/clients/desktop/src/effects) | Sky, fog, fireflies and shaders. The reusable agent mascot has its own animation and canvas drawing in [ui/mascot](../projects/clients/desktop/src/ui/mascot) |
+| Capture a development scenario | [dev/screenshot](../projects/clients/desktop/src/dev/screenshot) | Enable the `screenshot` feature. Script dispatch lives in `actions.rs`, chat fixtures in `dev/chat/fixtures`, and the offline catalog in `dev/store` |
+
+### Browser and terminal
+
+The [web transcript](../projects/clients/browser/src/chat/transcript/blocks) separates stable row
+grouping from DOM measurements and scroll anchoring. Change `grouping.rs` for which items
+belong to a turn, `folding.rs` for transitions, and `messages.rs`, `turns.rs` or `cards.rs`
+for the presentation of a specific row.
+
+The [terminal transcript](../projects/clients/terminal/src/app/thread/transcript) projects
+log changes into entries in `projection.rs`. Its `folding.rs` controls visibility and
+keyboard navigation. [Panel keys](../projects/clients/terminal/src/app/keys/panels) dispatch
+to separate connection, model and plugin handlers. The [terminal layout tests](../projects/clients/terminal/src/ui/tests)
+share a size matrix and screen fixtures across approval, agent and diff scenarios.
+
+Shared diagram geometry lives in [clients/shared/src/diagram/layered](../projects/clients/shared/src/diagram/layered).
+Node spacing belongs in `placement.rs` and edge paths and labels in `curves.rs`.
+
+## Directory map
+
+Run `scripts/structure-map.sh` to refresh this section or pass a crate path such as
+`clients/shared` for one subtree. Counts include Rust files in subdirectories.
 
 ### protocol
 
 ```
-agent/  (2)
 catalog/  (6)
-client/  (22)
+client/  (23)
   command/  (2)
   hello/  (3)
   request/  (10)
-config/  (22)
+config/  (23)
   extension/  (3)
   provider/  (4)
   settings/  (4)
@@ -67,41 +123,54 @@ model/  (11)
   provider/  (3)
   spend/  (3)
   stream/  (3)
-plugin/  (18)
-  contract/  (4)
+plugin/  (20)
+  contract/  (5)
   interface/  (5)
-  workshop/  (6)
+  workshop/  (7)
 project/  (16)
   changes/  (4)
   graph/  (3)
   repo/  (3)
 release/  (5)
-system/  (4)
+system/  (5)
 text/  (7)
   keys/  (3)
-theme/  (6)
-  catalog/  (4)
-thread/  (73)
-  block/  (18)
-    diagram/  (12)
+thread/  (67)
+  block/  (12)
+    diagram/  (5)
   context/  (3)
+  display/  (2)
   message/  (6)
   offer/  (3)
   plan/  (3)
-  run/  (4)
+  run/  (5)
   team/  (7)
-  team_layout/  (5)
   transcript/  (17)
     log/  (8)
-tools/  (11)
-  call/  (3)
+tools/  (12)
+  call/  (4)
   question/  (3)
 ```
-
 
 ### core
 
 ```
+agent/  (75)
+  compaction/  (1)
+  conversation/  (2)
+  execution/  (23)
+    checks/  (4)
+    context/  (6)
+    recovery/  (5)
+  goals/  (5)
+  messages/  (4)
+  model/  (6)
+  model_call/  (5)
+  project_context/  (2)
+  repeats/  (21)
+    errors/  (4)
+    tests/  (9)
+  skill_nudge/  (3)
 backup/  (15)
   archive/  (13)
     lock/  (4)
@@ -110,14 +179,14 @@ catalog/  (13)
   history/  (4)
   nodes/  (5)
   prompts/  (3)
-client/  (48)
+client/  (49)
   handle/  (9)
   scope/  (5)
-  serve/  (31)
+  serve/  (32)
     access/  (4)
     chat/  (7)
     project/  (6)
-    setup/  (4)
+    setup/  (5)
     tests/  (4)
     window/  (3)
 config/  (16)
@@ -131,26 +200,36 @@ message/  (22)
     client/  (5)
     thread/  (5)
   sources/  (7)
-net/  (3)
-platform/  (15)
-  linux/  (4)
-  macos/  (2)
+modes/  (43)
+  access/  (3)
+  team/  (39)
+    branches/  (5)
+    checks/  (6)
+    members/  (7)
+    messages/  (4)
+    tests/  (13)
+net/  (4)
+platform/  (18)
+  isolation/  (7)
+    linux/  (4)
+    macos/  (2)
   permissions/  (3)
-plugins/  (74)
+  shell/  (3)
+plugins/  (77)
   broker/  (5)
-  contract/  (6)
-  installed/  (4)
+  contract/  (7)
+  installed/  (5)
   interface/  (2)
   platform/  (5)
   process/  (3)
-  store/  (39)
+  store/  (40)
     connector/  (4)
     download/  (5)
     inspect/  (3)
     lists/  (5)
     provenance/  (3)
     skills/  (3)
-    tests/  (14)
+    tests/  (15)
   ui/  (7)
     phone/  (2)
 project/  (46)
@@ -173,36 +252,21 @@ providers/  (40)
   openai/  (4)
   output/  (3)
   transport/  (5)
-release/  (13)
-  files/  (4)
-  updates/  (7)
-runtime/  (182)
-  agent/  (55)
-    agent/  (23)
-    messages/  (4)
-    model_call/  (5)
-    repeats/  (18)
-    skill_nudge/  (3)
-  api/  (24)
+release/  (15)
+  files/  (5)
+  updates/  (8)
+runtime/  (76)
+  api/  (25)
     catalog/  (4)
     plugins/  (1)
     provider/  (4)
-    thread/  (6)
-  goal/  (5)
+    thread/  (7)
   jobs/  (3)
-  model/  (3)
-  team/  (39)
-    branches/  (5)
-    checks/  (6)
-    members/  (7)
-    messages/  (4)
-    tests/  (13)
-  thread/  (49)
-    context/  (2)
+  thread/  (44)
     runner/  (37)
     tests/  (3)
 secrets/  (6)
-state/  (92)
+state/  (93)
   agents/  (5)
   archive/  (2)
   db/  (4)
@@ -217,27 +281,26 @@ state/  (92)
     settings/  (4)
     work/  (36)
 terminal/  (5)
-tools/  (111)
+tools/  (108)
   agents/  (4)
   computer/  (23)
     actions/  (8)
     backend/  (5)
     overlay/  (3)
     screen/  (2)
-  console/  (21)
+  console/  (26)
     rerun/  (5)
-    run/  (5)
+    run/  (10)
     shape/  (7)
     terminal/  (2)
-  files/  (18)
-    change/  (4)
-    changes/  (2)
+  files/  (8)
     graph/  (7)
   git/  (5)
     tests/  (2)
-  harness/  (32)
+  harness/  (33)
     display/  (5)
     history/  (3)
+    load_skill/  (1)
     memory/  (4)
     tasks/  (7)
     user/  (5)
@@ -246,135 +309,47 @@ voice/  (15)
   local/  (7)
 ```
 
-### clients/desktop
-
-```
-columns/  (36)
-  inspector/  (18)
-    git/  (4)
-    overview/  (3)
-    plan/  (2)
-  sidebar/  (6)
-  terminal/  (4)
-  topbar/  (3)
-dev/  (14)
-  chat/  (7)
-  team/  (2)
-interface/  (6)
-modal/  (17)
-  arbiter/  (2)
-  subagents/  (5)
-  viewers/  (4)
-pages/  (177)
-  archive/  (2)
-  artifacts/  (3)
-  chat/  (82)
-    activity/  (4)
-    audio/  (4)
-    bar/  (10)
-    composer/  (8)
-    dictation/  (3)
-    dock/  (4)
-    markdown/  (7)
-    messages/  (28)
-    navigation/  (4)
-    waiting/  (4)
-  customize/  (26)
-    plugins/  (20)
-  file/  (2)
-  review/  (4)
-  schedules/  (3)
-  settings/  (36)
-    ai/  (6)
-    behavior/  (8)
-    permissions/  (3)
-    program/  (3)
-    providers/  (7)
-    search/  (3)
-  team/  (9)
-    layers/  (4)
-  welcome/  (8)
-platform/  (6)
-plugins/  (11)
-  view/  (4)
-ui/  (17)
-  motion/  (4)
-  theme/  (2)
-  widgets/  (6)
-workspace/  (7)
-```
-
-
 ### server
 
 ```
-auth/  (4)
-files/  (4)
 interface/  (6)
 local/  (9)
   version/  (2)
+media/  (3)
+web/  (8)
+  auth/  (4)
 ```
 
-The library the terminal and desktop clients link to serve browsers; it has no binary that is shipped and the
-built bundle is embedded in each of them. `auth` (token, sessions, limit), `files` (`assets`:
-the bundle embedded from `clients/browser/dist`; `cards`, `outputs`: pictures and sounds), `guard`
-(host, origin, security headers), `bridge` (one WebSocket per browser), `server` (routes,
-start, stop), `interface` (a plugin's desktop interface: `program` starts it confined,
-`hello` lets it in, `pipe` carries its frames over stdin and stdout, `host` answers its
-host lines). Everything else is the core's. Its one binary, `hello-interface`
-(`tests/fixtures/hello-interface`), is the example interface plugin the tests run; it is
-not shipped.
-
-### clients/browser
+### clients/shared
 
 ```
-api/  (10)
-auth/  (2)
-chat/  (41)
-  composer/  (6)
-  data/  (2)
-  inspector/  (9)
-  shown/  (5)
-  strips/  (5)
-  text/  (4)
-  transcript/  (6)
-columns/  (4)
-dev/  (1)
-pages/  (46)
-  customize/  (16)
-    workshop/  (8)
-  settings/  (20)
-    agent/  (4)
-    app/  (5)
-    safety/  (4)
-    workspace/  (4)
-  welcome/  (4)
-ui/  (8)
+agents/  (3)
+composer/  (3)
+diagram/  (10)
+  layered/  (3)
+team_layout/  (5)
+theme/  (6)
+  catalog/  (4)
 ```
-
-
-The Leptos client, built to wasm with trunk. `link` is the WebSocket, `api` the typed calls by domain,
-`state` what the whole page knows, `chat/data` the transcript as plain data (testable without a
-browser), `markdown` model output as DOM text only, `dev` made-up chats in debug builds only. It draws and
-calls; it decides nothing.
 
 ### clients/terminal
 
 ```
-app/  (71)
+app/  (79)
   composer/  (7)
-  keys/  (15)
+  keys/  (20)
     chats/  (4)
     folders/  (5)
+    panels/  (6)
   panels/  (27)
     agents/  (2)
     chats/  (4)
     folders/  (5)
     settings/  (10)
     workshop/  (2)
-  tabs/  (2)
-  thread/  (12)
-    transcript/  (6)
+  tabs/  (3)
+  thread/  (14)
+    transcript/  (8)
 cli/  (8)
 host/  (4)
 screensaver/  (12)
@@ -387,8 +362,9 @@ session/  (29)
     store/  (2)
   tabs/  (2)
   thread/  (2)
-ui/  (85)
+ui/  (90)
   sidebar/  (7)
+  tests/  (6)
   text/  (7)
   thread/  (23)
     input/  (9)
@@ -398,13 +374,109 @@ ui/  (85)
     settings/  (6)
 ```
 
+### clients/desktop
 
-A number is the count of Rust files in a directory. `evals` is small and keeps its own layout.
+```
+columns/  (41)
+  inspector/  (23)
+    git/  (4)
+    overview/  (3)
+    plan/  (2)
+  sidebar/  (5)
+  terminal/  (7)
+  topbar/  (2)
+dev/  (29)
+  chat/  (11)
+    fixtures/  (4)
+  screenshot/  (9)
+  store/  (4)
+  team/  (2)
+effects/  (7)
+  shaders/  (2)
+  sky/  (2)
+interface/  (9)
+  picker/  (4)
+modal/  (22)
+  arbiter/  (2)
+  detail/  (4)
+  subagents/  (5)
+  viewers/  (4)
+pages/  (214)
+  archive/  (2)
+  artifacts/  (3)
+  chat/  (100)
+    activity/  (4)
+    audio/  (4)
+    bar/  (11)
+    composer/  (11)
+    dictation/  (3)
+    dock/  (4)
+    markdown/  (7)
+    messages/  (40)
+    navigation/  (4)
+    transcript/  (1)
+    waiting/  (4)
+  customize/  (32)
+    plugins/  (26)
+  file/  (2)
+  review/  (4)
+  schedules/  (6)
+    editor/  (4)
+  settings/  (46)
+    about_me/  (3)
+    ai/  (6)
+    behavior/  (8)
+    models/  (3)
+    permissions/  (3)
+    program/  (4)
+    providers/  (10)
+    search/  (3)
+  team/  (10)
+    layers/  (4)
+    waves/  (3)
+  welcome/  (7)
+platform/  (8)
+plugins/  (12)
+  view/  (5)
+ui/  (27)
+  mascot/  (3)
+  motion/  (5)
+  theme/  (2)
+  widgets/  (7)
+workspace/  (8)
+```
 
-When a file grows past what one reason to change holds, split it the way the existing ones were: a type's `impl` blocks by area into files of a directory module that keeps the type's path (`runtime/api`, `config/file`, `runtime/agent/agent`), tests into a `tests` file or directory beside the code.
+### clients/browser
+
+```
+api/  (10)
+auth/  (2)
+chat/  (52)
+  composer/  (7)
+  data/  (2)
+  inspector/  (10)
+  shown/  (5)
+  strips/  (5)
+  text/  (5)
+  transcript/  (14)
+    blocks/  (9)
+columns/  (4)
+dev/  (1)
+pages/  (52)
+  customize/  (20)
+    workshop/  (12)
+  settings/  (22)
+    agent/  (6)
+    app/  (5)
+    safety/  (4)
+    workspace/  (4)
+  welcome/  (4)
+state/  (6)
+ui/  (9)
+```
 
 ### evals
 
-Flat: `args`, `overrides`, `task`, `sandbox`, `score` beside `main.rs`, and `run/`: the runner,
-the core it starts on a runtime of its own so a run can kill it (`core`), and where it kills
-(`kill`). The tasks are in `projects/evals/tasks/`.
+```
+run/  (3)
+```

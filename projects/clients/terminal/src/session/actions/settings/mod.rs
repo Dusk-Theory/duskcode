@@ -344,7 +344,7 @@ pub async fn set_idle_minutes(client: &Client, app: &mut App, minutes: u32) {
 pub async fn set_theme(client: &Client, app: &mut App, id: String) {
     match client.settings().config("appearance.theme", &id).await {
         Ok(_) => {
-            let theme = dusk_protocol::theme::find(&id);
+            let theme = dusk_client_ui::theme::find(&id);
             app.status.theme = theme.id.to_owned();
             if let Some(Panel::Settings(list)) = &mut app.panel {
                 list.theme = theme.id.to_owned();
@@ -501,7 +501,11 @@ pub async fn restart_mcp(
 }
 
 pub async fn next_mode(client: &Client, app: &mut App) {
-    match client.settings().next_mode().await {
+    let result = match &app.thread_id {
+        Some(id) => client.threads().set_mode(id, None).await,
+        None => client.settings().next_mode().await,
+    };
+    match result {
         Ok(mode) => app.mode = mode,
         Err(error) => app.error(format!("cannot switch the mode: {error:#}")),
     }

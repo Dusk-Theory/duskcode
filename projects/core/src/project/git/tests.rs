@@ -78,3 +78,20 @@ async fn only_the_repositories_right_inside_are_named() {
     let found = super::read::repositories_inside(&project.dir).await;
     assert_eq!(found, ["a", "b"]);
 }
+
+#[tokio::test]
+async fn branch_tracks_checkout_without_an_agent_tool() {
+    let (p, root) = project("branch-step");
+    assert_eq!(super::active_branch(&p.dir).await, None);
+    for name in ["main", "feature/chat"] {
+        super::run::git(&p.dir, &["init", "-q"]).await.unwrap();
+        super::run::git(
+            &p.dir,
+            &["symbolic-ref", "HEAD", &format!("refs/heads/{name}")],
+        )
+        .await
+        .unwrap();
+        assert_eq!(super::active_branch(&p.dir).await.as_deref(), Some(name));
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}

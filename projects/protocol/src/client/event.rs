@@ -6,21 +6,37 @@ use crate::thread::ThreadEvent;
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Event {
+    MessageDeleted {
+        thread_id: String,
+        message_id: String,
+    },
+    SettingsChanged,
     Thread {
         thread_id: String,
         event: Box<ThreadEvent>,
     },
     /// The thread's task ended; sending to it opens it again.
-    Ended { thread_id: String },
+    Ended {
+        thread_id: String,
+    },
     /// What a terminal printed, as raw bytes in the order they came; sent only to the
     /// client that opened it.
-    Terminal { id: String, data: Vec<u8> },
+    Terminal {
+        id: String,
+        data: Vec<u8>,
+    },
     /// The terminal's shell ended, by itself or because the terminal was closed. `code`
     /// is its exit code, or none when a signal ended it.
-    TerminalClosed { id: String, code: Option<i32> },
+    TerminalClosed {
+        id: String,
+        code: Option<i32>,
+    },
     /// A terminal the agent opened for this client, the app on this machine: the client
     /// shows it as a tab of its own. Its output follows as `Terminal`.
-    TerminalOpened { id: String, cwd: std::path::PathBuf },
+    TerminalOpened {
+        id: String,
+        cwd: std::path::PathBuf,
+    },
     /// The view of a plugin's part this client opened, replacing the one before.
     PluginView {
         plugin: String,
@@ -36,7 +52,9 @@ pub enum Event {
     },
     /// The repository of a saved project was changed through the core: open views of
     /// it read it again. Given to clients that may read projects.
-    GitChanged { project_id: String },
+    GitChanged {
+        project_id: String,
+    },
     /// A project's repository status changed: its pull requests or their checks, or
     /// the work tree. Given to clients that may read projects.
     RepositoryStatus {
@@ -55,7 +73,12 @@ pub enum Event {
     /// `ProjectRequest::GraphRun`. Given to clients that may read projects.
     GraphRun(Box<crate::project::GraphRun>),
     /// A plugin's short note, or why its interface stopped.
-    PluginNotice { plugin: String, text: String },
+    PluginNotice {
+        plugin: String,
+        text: String,
+    },
     /// The core is about to stop, for every client; sent before the events close.
-    CoreStopping { reason: String },
+    CoreStopping {
+        reason: String,
+    },
 }

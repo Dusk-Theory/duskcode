@@ -222,3 +222,52 @@ async fn a_provider_is_shown_failing_then_answering() {
     };
     tokio::join!(runner.run(), client);
 }
+
+#[tokio::test]
+async fn two_confirmed_empty_stops_save_the_next_request() {
+    let state = thread_state("empty_stops").await;
+    let config = Arc::new(temp_live_config_with(
+        "empty_stops_config",
+        "limits:\n  max_attempts: 4\n",
+    ));
+    let provider = provider(vec![
+        vec![Step::Usage(1500, 0, 0), Step::Done],
+        vec![Step::Usage(1500, 0, 0), Step::Done],
+        vec![Step::Text("unexpected"), Step::Done],
+    ]);
+    let (first, input, output) = runner(&state, &provider, &config, model(None));
+    input.send("hello").await.unwrap();
+    drop(input);
+    let events = events_of(first, output).await;
+    let failures = failures(&events);
+    assert_eq!(failures.len(), 1);
+    assert!(failures[0].error.contains("zero output tokens twice"));
+    assert_eq!(failures[0].provider.as_ref().unwrap().attempts, 2);
+}
+
+#[tokio::test]
+async fn missing_usage_between_empty_stops_preserves_retries() {
+    let state = thread_state("empty_missing_usage").await;
+    let config = Arc::new(temp_live_config_with(
+        "empty_missing_config",
+        "limits:\n  max_attempts: 4\n",
+    ));
+    let provider = provider(vec![
+        vec![Step::Usage(1500, 0, 0), Step::Done],
+        vec![Step::Done],
+        vec![Step::Usage(1500, 0, 0), Step::Done],
+        vec![Step::Text("recovered"), Step::Done],
+    ]);
+    let (first, input, output) = runner(&state, &provider, &config, model(None));
+    input.send("hello").await.unwrap();
+    drop(input);
+    let events = events_of(first, output).await;
+    assert!(failures(&events).is_empty());
+    assert_eq!(
+        events
+            .iter()
+            .filter(|e| matches!(e, ThreadEvent::Retrying { .. }))
+            .count(),
+        3
+    );
+}

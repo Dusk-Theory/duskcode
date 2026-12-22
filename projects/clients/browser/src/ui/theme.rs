@@ -3,7 +3,7 @@
 //! The id last shown is kept in this browser's storage, so the page opens in it before the
 //! core answers.
 
-use dusk_protocol::theme::{self, Theme};
+use dusk_client_ui::theme::{self, Theme};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 

@@ -1,14 +1,11 @@
-//! The Diagram block: an inline SVG the page builds from the protocol's layout of the
+//! The Diagram block: an inline SVG the page builds from the shared client layout of the
 //! diagram, never from markup the model wrote. Every word is an SVG text node; colours come
 //! from the theme's variables by class. The pointer on a node lights the edges touching it.
 
-use dusk_protocol::thread::diagram::{
-    Diagram, DiagramTone, EdgeStyle, LegendEntry,
-    layout::{
-        Anchor, Estimate, Figure, GuideKind, HEAD_HALF, Layout, NodeBox, Owner, Seg, TextStyle,
-        layout,
-    },
+use dusk_client_ui::diagram::{
+    Anchor, Estimate, Figure, GuideKind, HEAD_HALF, Layout, NodeBox, Owner, Seg, TextStyle, layout,
 };
+use dusk_protocol::thread::diagram::{Diagram, DiagramTone, EdgeStyle, LegendEntry};
 use leptos::{html, prelude::*};
 
 /// Width a diagram is laid out for before its frame is measured.

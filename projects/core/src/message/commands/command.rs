@@ -3,9 +3,9 @@
 use crate::{config::Effort, release::update::Channel};
 use anyhow::{Context, Result, bail};
 
-use crate::runtime::{
-    Runtime,
+use crate::{
     agent::{Agent, Inbox},
+    runtime::Runtime,
 };
 
 pub use dusk_protocol::client::{Answer, Command, parse};

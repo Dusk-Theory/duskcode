@@ -1,6 +1,6 @@
 //! Text that goes round in real turns: the stream is cut and the step taken again with
-//! a note, twice at most, then it streams whole; long answers that repeat by their
-//! nature (code, lists) stream whole.
+//! a note, twice at most, then a third loop ends the turn; long answers that repeat by their
+//! nature (code, lists) have a higher threshold.
 
 use super::*;
 use dusk_protocol::thread::RepeatRung;
@@ -89,15 +89,12 @@ async fn text_going_round_is_cut_and_the_step_taken_again_with_a_note() {
 }
 
 #[tokio::test]
-async fn after_two_cuts_the_text_streams_whole_and_the_turn_goes_on() {
-    // A rule may read healthy text as a loop: it never ends the turn or cuts its calls.
+async fn after_two_retries_another_loop_ends_the_turn() {
     let scripts = vec![going_round(), going_round(), going_round()];
     let (state, _, events, turn) = run("chant_always", "", scripts).await;
-    assert_eq!(turn.status, TurnStatus::Completed);
-    assert_eq!(notices(&events).len(), 2);
-    let kept = answer(&state).await;
-    assert!(kept.starts_with("First I read the parser."), "{kept}");
-    assert_eq!(kept.matches("once more").count(), 40, "{kept}");
+    assert_eq!(turn.status, TurnStatus::Failed);
+    assert_eq!(notices(&events).len(), 3);
+    assert!(answer(&state).await.is_empty());
 }
 
 #[tokio::test]

@@ -30,7 +30,12 @@ impl Tool for Show {
     fn description(&self, _context: &ToolContext) -> String {
         format!(
             "Show the user a block the chat draws, instead of drawing it in text. Give \
-             exactly one: `flow`, layers top to bottom joined by arrows, each with optional \
+             exactly one: `panel`, a title and items with name, optional detail and badge (tone optional). \
+             Pick layout cards or gallery (HTTPS image per gallery item), specs for key facts, \
+             checklist (optional done), ranking, bars, line or donut (give each data item a \
+             nonnegative integer value, optional panel unit or max except no max for donut). \
+             For bars or line, optional comparison names primary and secondary series and gives secondary values in item order. Keep items in display order. Use Markdown headings, lists and tables for prose. \
+             Or `flow`, layers top to bottom joined by arrows, each with optional \
              cards, for an architecture or a pipeline; `checks`, test and CI results by \
              state; `choices`, {MIN_CHOICES} to {MAX_CHOICES} reply buttons under your \
              answer: call it last and end your turn, a click comes as the user's next \
@@ -166,11 +171,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_panel_survives_the_registry_and_replay() {
+        let (call, result) = show(
+            json!({"panel":{"layout":"ranking","title":"Coverage","unit":"%","max":100,
+           "items":[{"name":"Cache","value":94,"badge":"Ready","tone":"success"}]}}),
+        )
+        .await;
+        assert!(!result.is_error, "{}", result.content);
+        let block = Block::shown(&call, &result.content).unwrap();
+        assert!(block.text().contains("94%"));
+    }
+
+    #[tokio::test]
     async fn a_wrong_call_says_what_to_fix_and_shows_nothing() {
         let layer = json!({ "title": "a" });
         let long = "x".repeat(25);
         for (arguments, said) in [
-            (json!({}), "exactly one of flow, checks and choices"),
+            (json!({}), "exactly one of flow, checks, choices or panel"),
             (
                 json!({ "flow": { "layers": vec![layer.clone(); MAX_LAYERS + 1] } }),
                 "/flow/layers",

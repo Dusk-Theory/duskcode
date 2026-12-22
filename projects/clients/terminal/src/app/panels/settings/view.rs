@@ -7,6 +7,7 @@ use super::types::{
     AgentRow, EditTarget, FileButton, McpRow, SettingCategory, SettingsHit, SwitchKind,
 };
 use crate::app::{Action, Input};
+use dusk_client_ui::theme::THEMES;
 use dusk_protocol::{
     catalog::{AgentTree, Problem, SkillInfo},
     client::{Command, Status},
@@ -23,7 +24,6 @@ use dusk_protocol::{
     model::Effort,
     release::Channel,
     system::SystemReport,
-    theme::THEMES,
 };
 use std::{collections::BTreeSet, time::Instant};
 

@@ -1,10 +1,9 @@
 //! A diagram the model shows: a flow, an architecture, a sequence, a timeline, a tree or a
 //! state machine, given as nodes and the edges between them (`spec`). It is data only: no
-//! drawing, colour or markup comes from the model. Every client draws it from the same
-//! layout (`layout`), which says where each part stands, so the pictures agree; the
-//! terminal, which has no pixels, draws its own text form.
+//! drawing, colour or markup comes from the model. The shared traversal in `order` keeps
+//! textual transcripts and client diagrams consistent.
 
-pub mod layout;
+pub mod order;
 mod spec;
 mod text;
 

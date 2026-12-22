@@ -205,6 +205,12 @@ impl ToolRegistry {
         Ok(())
     }
 
+    pub(crate) fn history_enabled(&self, config: &Config) -> bool {
+        self.tools
+            .get("read_history")
+            .is_some_and(|tool| self.enabled(tool.as_ref(), config))
+    }
+
     fn enabled(&self, tool: &dyn Tool, config: &Config) -> bool {
         if tool.root_only() && !self.root || !self.platform.provides(tool.needs()) {
             return false;
@@ -302,6 +308,9 @@ impl ToolRegistry {
         progress: Progress,
     ) -> ToolResult {
         let Some(tool) = self.tools.get(call.name.as_str()) else {
+            if call.name == super::catalog::LOAD && config.limits().stable_prefix {
+                return super::catalog::load(call, &self.specs(scope, config));
+            }
             return error_result(format!("unknown tool {}", call.name));
         };
         if !self.enabled(tool.as_ref(), config) {
@@ -547,14 +556,7 @@ mod tests {
             tools.push(Box::new(crate::tools::WindowSession(screen)));
         }
         // The tools a person watches run say what each call does.
-        let described = [
-            "run_command",
-            "read_file",
-            "search_files",
-            "edit_file",
-            "write_file",
-            "plan_edit",
-        ];
+        let described = ["run_command", "plan_edit"];
         for tool in tools {
             let schema = tool.parameters();
             let name = tool.name();

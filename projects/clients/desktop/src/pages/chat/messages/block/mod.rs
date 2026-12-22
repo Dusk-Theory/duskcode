@@ -16,6 +16,7 @@ mod choices;
 mod diagram;
 mod flow;
 mod glyph;
+mod panel;
 
 pub use choices::{Pick, pills};
 
@@ -29,6 +30,7 @@ pub fn render(
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
     match block {
+        Block::Panel(data) => panel::render(ws, shown, at, data, cx),
         Block::Flow(flow) => flow::render(ws, shown, at, flow, cx),
         Block::Checks(checks) => checks::render(checks, cx),
         Block::Choices(choices) => choices::render(ws, shown, at, choices, cx),

@@ -93,14 +93,7 @@ pub async fn merge(project: &Project, branch: &str) -> Result<GitOutcome> {
     merge_with(project, branch, &[]).await
 }
 
-/// `merge`, always as a merge commit (`--no-ff`), so the branch's work stays one unit
-/// in the history that can be found and reverted.
-pub async fn merge_recorded(project: &Project, branch: &str) -> Result<GitOutcome> {
-    merge_with(project, branch, &["--no-ff"]).await
-}
-
-/// `merge_recorded` with `message` as the merge commit's, such as one that names the
-/// task it lands.
+/// Merge as a single merge commit with the supplied title.
 pub async fn merge_titled(project: &Project, branch: &str, message: &str) -> Result<GitOutcome> {
     let message = format!("--message={}", check::message(message)?);
     merge_with(project, branch, &["--no-ff", &message]).await

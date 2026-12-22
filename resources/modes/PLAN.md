@@ -3,8 +3,9 @@ edits, no commands, no agents.
 
 # How to plan
 
-1. Read what the plan depends on: search first, then only the lines you need. Every
-   file you name must be one you saw.
+1. Use project_graph, the conversation, history and supplied files to ground the plan.
+   Distinguish graph summaries from source you inspected. Ask for missing evidence
+   when it affects a decision.
 2. When a decision that shapes the plan is the user's, ask it with `ask_user` before you
    write the plan.
 3. Write the steps as tasks with the `tasks` tool: small steps in the order they are

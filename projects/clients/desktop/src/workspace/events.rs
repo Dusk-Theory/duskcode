@@ -45,8 +45,7 @@ impl Workspace {
                     if let Some(id) = crate::ui::theme::follow(&next.theme, cx) {
                         this.wear_theme(id, cx);
                     }
-                    // A plan asked back in Main mode hides again on the next switch to it.
-                    if next.mode != this.status.mode {
+                    if this.shown.is_none() && next.mode != this.status.mode {
                         this.plan.reopened = false;
                     }
                     this.status = next;
@@ -78,6 +77,12 @@ impl Workspace {
     fn on_event(&mut self, event: Event, cx: &mut Context<Self>) {
         match event {
             Event::Thread { thread_id, event } => {
+                if let dusk_protocol::thread::ThreadEvent::ModeSelected(mode) = &*event
+                    && self.shown.as_ref() == Some(&thread_id)
+                    && self.chat_mode() != mode
+                {
+                    self.plan.reopened = false;
+                }
                 if let dusk_protocol::thread::ThreadEvent::OutputRate { tokens_per_sec, .. } =
                     &*event
                 {
@@ -190,6 +195,21 @@ impl Workspace {
             Event::PluginNotice { plugin, text } => self.plugin_notice(&plugin, &text, cx),
             // The app shows the stop when the core's side of the connection ends.
             Event::CoreStopping { .. } => {}
+            Event::SettingsChanged => {
+                self.load_settings(cx);
+                self.reload_models(cx);
+            }
+            Event::MessageDeleted {
+                thread_id,
+                message_id,
+            } => {
+                if let Some(chat) = self.chats.get_mut(&thread_id) {
+                    self.suggestions.remove(&thread_id);
+                    chat.log.delete_message(&message_id);
+                    chat.arrived.clear();
+                }
+                self.reload_threads(cx);
+            }
             Event::ArchiveChanged { .. } => self.archive_changed(cx),
             // The Project Graph plugin shows a describe run; the window has no place for it.
             Event::GraphRun(_) => {}

@@ -4,7 +4,7 @@ description: Independent defect review with QA, performance and AppSec specialis
 entry: true
 links: [duskcode-agents/qa-engineer, duskcode-agents/performance-engineer, appsec-reviewer]
 skills: [duskcode-engineering/systematic-debugging]
-tools: [read_file, search_files, run_command, jobs, load_skill, read_history, tasks, ask_agent]
+tools: [run_command, jobs, load_skill, read_history, tasks, ask_agent]
 source: "Duskcode"
 author: "Duskcode"
 tags: [review, correctness, quality]

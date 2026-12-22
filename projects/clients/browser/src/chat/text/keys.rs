@@ -188,7 +188,10 @@ fn label_eye(button: &Element, shown: bool) {
 /// Plain text from a message, a tool or a command, with its keys hidden and an eye for
 /// each. Not markdown: for that, `Markdown` draws keys the same way.
 #[component]
-pub fn KeyedText(#[prop(into)] text: Signal<String>) -> impl IntoView {
+pub fn KeyedText(
+    #[prop(into)] text: Signal<String>,
+    #[prop(optional)] shell: bool,
+) -> impl IntoView {
     let root = NodeRef::<html::Span>::new();
     let keys = KeyView::new();
     // A memo, so a status that changes something else does not draw the text again.
@@ -200,7 +203,30 @@ pub fn KeyedText(#[prop(into)] text: Signal<String>) -> impl IntoView {
             root.set_text_content(None);
             keys.restart();
             if let Some(document) = root.owner_document() {
-                keys.add(&document, &root, &text, false, hide);
+                if shell && (!hide || find_keys(&text).is_empty()) {
+                    use dusk_protocol::thread::display::{Ink, highlights};
+                    let mut at = 0;
+                    for (range, ink) in highlights(&text) {
+                        let Ok(span) = document.create_element("span") else {
+                            continue;
+                        };
+                        span.set_class_name(match ink {
+                            Ink::Program => "sh-program",
+                            Ink::Flag => "sh-flag",
+                            Ink::Literal => "sh-literal",
+                            Ink::Variable | Ink::Operator => "sh-op",
+                            Ink::Comment => "muted",
+                        });
+                        let _ =
+                            root.append_child(&document.create_text_node(&text[at..range.start]));
+                        at = range.end;
+                        span.set_text_content(Some(&text[range]));
+                        let _ = root.append_child(&span);
+                    }
+                    let _ = root.append_child(&document.create_text_node(&text[at..]));
+                } else {
+                    keys.add(&document, &root, &text, false, hide);
+                }
             }
         }
     });

@@ -2,7 +2,7 @@
 //! the mode's for a chat, MAIN mode's for the general agent, and the agent's own text for
 //! others.
 
-pub use dusk_protocol::thread::{agent_name, fnv1a};
+use dusk_protocol::thread::agent_name;
 use std::{
     fs,
     io::ErrorKind,
@@ -14,11 +14,12 @@ use tracing::warn;
 use uuid::Uuid;
 
 use crate::{
+    agent::conversation::{NO_PROMPT, display_name},
     catalog::modes::Modes,
     init::create_private_dir,
     init::paths::Paths,
     message::sources::FOLDER as SOURCES,
-    state::{State, Thread},
+    state::State,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,13 +30,6 @@ pub struct StartedThread {
     /// Where the agent keeps temporary and downloaded files for this thread.
     pub workspace: PathBuf,
 }
-
-/// Stands for a chat's prompt when its mode has none; never sent to the model.
-pub const NO_PROMPT: &str = "(no prompt)";
-/// Introduces a /fork summary to the model in the new thread; it also tells a summary
-/// from a prompt among the system messages.
-pub const FORK_INTRO: &str = "This thread goes on from an earlier one, described below. Its \
-messages are not here; work from this description.\n\n";
 
 /// Where an agent's folder sits inside its chat's.
 const AGENTS_FOLDER: &str = "agents";
@@ -99,6 +93,7 @@ pub async fn start_thread(
     let thread_id = Uuid::now_v7().to_string();
     let (folder, workspace) = new_chat_folder(paths)?;
     state.create_thread(&thread_id, source).await?;
+    state.set_chat_mode(&thread_id, mode).await?;
     state.set_thread_folder(&thread_id, &folder).await?;
     state
         .set_thread_project(&thread_id, &project_dir(cwd))
@@ -253,26 +248,6 @@ async fn start_under(
         name: Some(name),
         workspace,
     })
-}
-
-/// What a thread goes by: its stored name, or for a thread older than names, the one its
-/// ID gives.
-pub fn display_name(thread: &Thread) -> String {
-    thread
-        .name
-        .clone()
-        .unwrap_or_else(|| agent_name(&thread.id))
-}
-
-/// Reads a prompt file such as MAIN.md; a missing or blank file means no prompt.
-pub fn read_prompt(path: &Path) -> Result<Option<String>> {
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let prompt = match fs::read_to_string(path) {
-        Ok(prompt) => prompt,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(_) => bail!("cannot read {name} as UTF-8 text"),
-    };
-    Ok(Some(prompt).filter(|prompt| !prompt.trim().is_empty()))
 }
 
 #[cfg(test)]

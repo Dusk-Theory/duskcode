@@ -73,6 +73,7 @@ pub fn Chat(id: Option<String>) -> impl IntoView {
             .map(|p| p.name)
     };
     // The branch the chat works on in a worktree of its own, when it branched off.
+    let selected = RwSignal::new(String::new());
     let branch_id = id.clone();
     let branch = Memo::new(move |_| {
         let id = branch_id.as_deref()?;
@@ -85,30 +86,35 @@ pub fn Chat(id: Option<String>) -> impl IntoView {
         })
     });
     view! {
-        <div class="chat">
-            <Show when=move || open || project_name().is_some()>
-                <header class="chat-head">
-                    <span class="chat-project muted">{move || project_name().unwrap_or_default()}</span>
-                    {move || branch.get().map(|(name, place)| view! {
-                        <span class="chat-project muted" title=place>{name}</span>
-                    })}
-                    {menu_id.clone().map(|id| view! { <ChatMenu id chat /> })}
-                </header>
-            </Show>
-            {id.clone().map(|id| view! { <pins::Pins id chat /> })}
-            <Transcript source=Source::of(chat) thread=id.clone() />
-            {crate::pages::archive::restore_bar(id.clone())}
-            // Its requests, plan and goal take no answer while it is archived.
-            <Show when=writable>
-                <approval::Approvals chat id=strips_id.clone() />
-                <approval::AskUser chat id=strips_id.clone() />
-                {strips_id.clone().map(|id| view! { <plan::PlanStrip id chat /> })}
-                {strips_id.clone().map(|id| view! { <goal::GoalStrip id chat /> })}
-                {strips_id.clone().map(|id| view! { <delivery::DeliveryStrip id chat /> })}
-                <Composer id=composer_id.clone() chat />
-            </Show>
-        </div>
+           <div class="chat" on:mouseup=move |ev:leptos::ev::MouseEvent|{
+    if ev.target().and_then(|e|wasm_bindgen::JsCast::dyn_into::<web_sys::Element>(e).ok()).and_then(|e|e.closest(".transcript").ok().flatten()).is_some(){
+    let selection=web_sys::window().and_then(|w|w.get_selection().ok().flatten()).map(|s|String::from(s.to_string())).unwrap_or_default();
+    selected.set(selection.trim().to_owned());
     }
+    }>
+               <Show when=move || open || project_name().is_some()>
+                   <header class="chat-head">
+                       <span class="chat-project muted">{move || project_name().unwrap_or_default()}</span>
+                       {move || branch.get().map(|(name, place)| view! {
+                           <span class="chat-project muted" title=place>{name}</span>
+                       })}
+                       {menu_id.clone().map(|id| view! { <ChatMenu id chat /> })}
+                   </header>
+               </Show>
+               {id.clone().map(|id| view! { <pins::Pins id chat /> })}
+               <Transcript source=Source::of(chat) thread=id.clone() />
+               {crate::pages::archive::restore_bar(id.clone())}
+               // Its requests, plan and goal take no answer while it is archived.
+               <Show when=writable>
+                   <approval::Approvals chat id=strips_id.clone() />
+                   <approval::AskUser chat id=strips_id.clone() />
+                   {strips_id.clone().map(|id| view! { <plan::PlanStrip id chat /> })}
+                   {strips_id.clone().map(|id| view! { <goal::GoalStrip id chat /> })}
+                   {strips_id.clone().map(|id| view! { <delivery::DeliveryStrip id chat /> })}
+                   <Composer id=composer_id.clone() chat selected />
+               </Show>
+           </div>
+       }
 }
 
 /// Rename, copy the link of, close and delete the chat, and bring back a plan Main mode

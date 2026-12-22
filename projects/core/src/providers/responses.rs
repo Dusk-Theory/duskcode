@@ -7,7 +7,7 @@ use std::{collections::HashMap, time::Duration};
 
 use anyhow::{Result, anyhow, bail};
 use reqwest::{
-    Client, Response, StatusCode, Url,
+    Response, StatusCode, Url,
     header::{ACCEPT, CONTENT_TYPE},
 };
 use serde::Deserialize;
@@ -36,7 +36,7 @@ const CATALOGUE_TIMEOUT: Duration = Duration::from_secs(30);
 const ERROR_BODY_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub struct Responses {
-    client: Client,
+    client: http::Pool,
     models_url: Url,
     responses_url: Url,
     auth: Auth,
@@ -58,7 +58,7 @@ impl Responses {
     pub fn new(config: &ProviderConfig, auth: Auth) -> Result<Self> {
         let base_url = http::base_url(&config.base_url, config.allow_http)?;
         Ok(Self {
-            client: http::client()?,
+            client: http::Pool::new(config)?,
             models_url: http::endpoint(&base_url, &["models"])?,
             responses_url: http::endpoint(&base_url, &["responses"])?,
             auth,
@@ -72,6 +72,7 @@ impl Responses {
             .send(
                 || {
                     self.client
+                        .next()
                         .get(self.models_url.clone())
                         .header(ACCEPT, "application/json")
                         .timeout(CATALOGUE_TIMEOUT)
@@ -105,6 +106,7 @@ impl Responses {
             .send(
                 || {
                     self.client
+                        .next()
                         .post(self.responses_url.clone())
                         .header(ACCEPT, http::EVENT_STREAM)
                         .json(&wire)

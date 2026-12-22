@@ -46,6 +46,7 @@ pub enum Area {
     /// Limits, switches, modes, providers and secrets.
     Settings,
     /// Switching a plugin on: its programs start on this machine.
+    WebControl,
     PluginEnable,
     /// Skills, agents, snippets, the profile, and adding or restarting MCP servers.
     Catalog,

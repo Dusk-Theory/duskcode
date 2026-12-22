@@ -48,13 +48,14 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> S
     // next, and the arrows step through them, so none waits unseen behind another.
     if let Some((request, place, total)) = chat.shown_approval(ws.approval_shown) {
         let id = request.id;
+        let compact = matches!(request.request, Request::Compact { .. });
         // A subagent's or a team member's request is answered here too, named.
         let who = chat.approval_asker(id);
         let (once, session, deny) = (thread_id.clone(), thread_id.clone(), thread_id.clone());
         let mut buttons = div().flex().flex_row().gap_2().child(
             Button::new(SharedString::from(format!("once-{id}")))
                 .primary()
-                .label("Allow once")
+                .label(if compact { "Compact" } else { "Allow once" })
                 .on_press(
                     "approval.allow",
                     cx.listener(move |ws, _, _, cx| ws.approve(&once, id, Decision::Once, cx)),
@@ -78,7 +79,7 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> S
                 // danger color, so it is found and not pressed by habit.
                 .danger()
                 .outline()
-                .label("Deny")
+                .label(if compact { "Cancel" } else { "Deny" })
                 .on_press(
                     "approval.deny",
                     cx.listener(move |ws, _, _, cx| ws.approve(&deny, id, Decision::Deny, cx)),

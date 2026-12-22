@@ -377,7 +377,11 @@ mod tests {
     /// and schema must agree, just as they did in those releases.
     async fn before_goal_verification(state: &State) {
         sqlx::raw_sql(
-            "DROP INDEX model_usage_date;
+            "DROP TRIGGER skill_activity_save;
+            DROP TRIGGER skill_activity_undo;
+            DROP TABLE skill_activity;
+            DELETE FROM _sqlx_migrations WHERE version = 75;
+            DROP INDEX model_usage_date;
             ALTER TABLE model_usage DROP COLUMN provider;
             DELETE FROM _sqlx_migrations WHERE version = 71;
             ALTER TABLE messages DROP COLUMN goal_verdict;
@@ -605,6 +609,8 @@ mod tests {
              ALTER TABLE threads DROP COLUMN effort;
              ALTER TABLE threads DROP COLUMN cleared_at;
              ALTER TABLE threads DROP COLUMN archived_at;
+             ALTER TABLE threads DROP COLUMN history_revision;
+             ALTER TABLE model_usage DROP COLUMN context_valid;
              DELETE FROM _sqlx_migrations WHERE version >= 12;
              UPDATE _sqlx_migrations SET checksum = X'00' WHERE version = 2;
              INSERT INTO _sqlx_migrations (version, description, success, checksum,
@@ -717,6 +723,8 @@ mod tests {
              ALTER TABLE threads DROP COLUMN effort;
              ALTER TABLE threads DROP COLUMN cleared_at;
              ALTER TABLE threads DROP COLUMN archived_at;
+             ALTER TABLE threads DROP COLUMN history_revision;
+             ALTER TABLE model_usage DROP COLUMN context_valid;
              DELETE FROM _sqlx_migrations WHERE version >= 13;
              UPDATE _sqlx_migrations SET checksum = X'00' WHERE version IN (2, 7);",
         )

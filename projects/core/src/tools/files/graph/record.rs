@@ -12,12 +12,12 @@ use dusk_protocol::project::graph::TAGS;
 
 use super::{Arguments, EdgeArgument, Graph, READ_BUDGET, map::inside_worktree};
 use crate::{
+    modes::team::is_member,
     project::{
         episodes::forwarded,
         graph::{MAX_READ_BYTES, measure, refresh_within, stamp},
         ledger::may_keep_text,
     },
-    runtime::team::is_member,
     state::{
         graph::{Author, EdgeKind, FixTarget, NewEdge, NewNode, NodeKind, Record},
         overlaps,

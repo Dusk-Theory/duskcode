@@ -110,7 +110,7 @@ fn arc(from: f32, to: f32) -> Vec<(f32, f32)> {
         .collect()
 }
 
-fn paint_line(
+pub(super) fn paint_line(
     mut points: impl Iterator<Item = Point<Pixels>>,
     width: f32,
     color: Hsla,

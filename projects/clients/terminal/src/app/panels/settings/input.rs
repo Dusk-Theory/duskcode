@@ -6,10 +6,10 @@ use super::view::{LIMIT_ROWS, MANUAL_ROW, PAGE, THEME_ROWS, WHEEL};
 use crate::app::panels::{Panel, step};
 use crate::app::{Action, App, Input};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use dusk_client_ui::theme::THEMES;
 use dusk_protocol::{
     client::Command,
     config::{ContextPolicy, bounds::MAX_IDLE_SCREEN_MINUTES},
-    theme::THEMES,
 };
 
 impl App {

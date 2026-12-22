@@ -54,4 +54,4 @@ three counts must rise in this order.
 
 | Key | Default | What it does |
 |---|---|---|
-| `shape_output` | `true` | Sends the output of known programs (cargo, pytest, npm, git transfers) without passing tests, progress and repeats, with a note on how to read it whole. The full output stays stored. |
+| `shape_output` | `true` | Sends the output of known programs (cargo, pytest, npm, git transfers) without passing tests, progress and repeats, with a note on how to read it whole. Large successful commands with identical arguments and output in the same turn can refer to the earlier result. The full output stays stored. |

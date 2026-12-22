@@ -127,6 +127,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let page = &mut self.providers_page;
+        // set_value is silent; invalidate probes even if no input event follows.
+        page.typed += 1;
+        page.save_error = None;
         page.kind = kind;
         page.form_check = None;
         page.first_model = None;

@@ -7,7 +7,9 @@ use portable_pty::CommandBuilder;
 
 #[cfg(target_os = "macos")]
 const FALLBACK: &str = "/bin/zsh";
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+const FALLBACK: &str = "powershell.exe";
+#[cfg(not(any(windows, target_os = "macos")))]
 const FALLBACK: &str = "/bin/sh";
 
 /// `$SHELL` when it names a program by its full path, else the system's own shell.
@@ -19,6 +21,7 @@ pub fn login_shell() -> PathBuf {
 /// the rest of the environment is the core's own, which holds no secrets of duskcode.
 pub fn command(shell: &Path, cwd: &Path) -> CommandBuilder {
     let mut command = CommandBuilder::new(shell);
+    #[cfg(not(windows))]
     command.arg("-l");
     command.cwd(cwd);
     command.env("TERM", "xterm-256color");

@@ -1,4 +1,4 @@
-//! The chat's subagents as a stage: each kind of work has its zone (engineering, security,
+//! The chat's subagents as a stage: agents are grouped by role (engineering, security,
 //! testing and review, infrastructure, the rest), and in it every agent stands as its 8-bit
 //! figure with a bubble that says what it does this moment: thinking, writing, or the tool
 //! it runs. A figure that works moves; one that is done rests. A click opens its chat.
@@ -21,11 +21,11 @@ use gpui_kit::{
     *,
 };
 
-use dusk_protocol::agent::Zone;
+use dusk_client_ui::agents::RoleGroup;
 
 use crate::{
-    columns::inspector::mascot,
     pages::chat::transcript::Agent,
+    ui::mascot,
     ui::{
         Type,
         controls::{Fit, Height},
@@ -51,19 +51,21 @@ pub fn render(ws: &Workspace, thread_id: &str, wide: bool, cx: &mut Context<Work
     let muted = theme.foreground.mix_oklab(theme.muted_foreground, 0.16);
     let (signal, surface) = (theme.warning, theme.muted);
     let working = chat.agents.values().filter(|agent| agent.working()).count();
-    let mut zones: Vec<(Zone, Vec<(&String, &Agent)>)> =
-        Zone::ALL.iter().map(|zone| (*zone, Vec::new())).collect();
+    let mut groups: Vec<(RoleGroup, Vec<(&String, &Agent)>)> = RoleGroup::ALL
+        .iter()
+        .map(|group| (*group, Vec::new()))
+        .collect();
     for (id, agent) in &chat.agents {
-        let own = Zone::of(&agent.role);
-        if let Some((_, members)) = zones.iter_mut().find(|(zone, _)| *zone == own) {
+        let own = RoleGroup::of(&agent.role);
+        if let Some((_, members)) = groups.iter_mut().find(|(group, _)| *group == own) {
             members.push((id, agent));
         }
     }
-    zones.retain(|(_, members)| !members.is_empty());
-    // One zone alone takes the whole width: half a window of it left the text in a strip.
-    let columns = if wide && zones.len() > 1 { 2 } else { 1 };
+    groups.retain(|(_, members)| !members.is_empty());
+    // One group alone takes the whole width: half a window of it left the text in a strip.
+    let columns = if wide && groups.len() > 1 { 2 } else { 1 };
     let mut stage = div().grid().grid_cols(columns).gap_3();
-    for (name, mut members) in zones {
+    for (name, mut members) in groups {
         // Those at work first, then the oldest.
         members.sort_by_key(|(_, agent)| (!agent.working(), agent.started_at));
         let busy = members.iter().filter(|(_, agent)| agent.working()).count();

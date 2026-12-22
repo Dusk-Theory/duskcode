@@ -7,7 +7,7 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 
-use gpui_kit::{component::ActiveTheme, *};
+use gpui_kit::{component::ActiveTheme, prelude::FluentBuilder, *};
 
 use super::super::selectable;
 use crate::{
@@ -58,16 +58,27 @@ fn fitted(width: u32, height: u32) -> (f32, f32) {
 /// A picture from the pictures folder as a card: the picture on the left, its title and
 /// description beside it, a hairline under it to part it from the next. Only an ID of
 /// hex digits and dashes is taken, so it cannot name a path outside that folder.
-pub fn picture(folder: &Path, image: &Picture, cx: &mut Context<Workspace>) -> AnyElement {
+pub fn picture(
+    folder: &Path,
+    image: &Picture,
+    room: f32,
+    cx: &mut Context<Workspace>,
+) -> AnyElement {
     let id = &image.id;
     let Some(path) = picture_path(folder, id) else {
         return div().into_any_element();
     };
     let (width, height) = natural_size(&path).map_or(FALLBACK, |(w, h)| fitted(w, h));
+    let stacked = room < MAX_WIDTH + 210.;
     let saved = path.clone();
     let theme = cx.theme();
     let (border, muted, surface) = (theme.border, theme.muted_foreground, theme.muted);
-    let mut text = div().flex().flex_col().gap_2().flex_1().min_w_0();
+    let mut text = div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .when(!stacked, |d| d.flex_1())
+        .min_w_0();
     if let Some(title) = &image.title {
         text = text.child(
             div()
@@ -99,8 +110,8 @@ pub fn picture(folder: &Path, image: &Picture, cx: &mut Context<Workspace>) -> A
     div()
         .group(group)
         .flex()
-        .flex_row()
-        .gap_5()
+        .when(stacked, |d| d.flex_col())
+        .gap_3()
         .pb_4()
         .border_b_1()
         .border_color(border)
@@ -108,11 +119,13 @@ pub fn picture(folder: &Path, image: &Picture, cx: &mut Context<Workspace>) -> A
         .child(
             div()
                 .w(px(MAX_WIDTH))
+                .max_w_full()
                 .flex_none()
                 .child(super::menu::with_menu(
                     div()
                         .id(SharedString::from(format!("picture-card-{id}")))
                         .w(px(width))
+                        .max_w_full()
                         .h(px(height))
                         .flex_none()
                         .rounded(px(crate::ui::radius::M))

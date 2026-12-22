@@ -68,7 +68,7 @@ pub struct Status {
     pub mode: String,
     pub approvals: ApprovalPolicy,
     pub idle_screen_minutes: u32,
-    /// The id of the chosen theme, from `theme::THEMES`; an unknown one is the default.
+    /// The id of the chosen theme, from `theme::IDS`; an unknown one is the default.
     #[serde(default)]
     pub theme: String,
     /// Whether the graphical clients draw what each edit changed under its step
@@ -87,6 +87,9 @@ pub struct Status {
     /// (`appearance.composer_glow`).
     #[serde(default = "crate::config::yes")]
     pub composer_glow: bool,
+    #[serde(default)]
+    pub sky: crate::theme::SkyMode,
+
     /// Whether the graphical clients show a web link's page title and description under
     /// the pointer, which the core fetches (`appearance.link_previews`).
     #[serde(default = "crate::config::yes")]

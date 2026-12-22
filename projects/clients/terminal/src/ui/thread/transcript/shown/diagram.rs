@@ -1,10 +1,10 @@
-//! A diagram in the terminal, which has no pixels for the protocol's layout: drawn as text
+//! A diagram in the terminal, which has no pixels for the shared client layout: drawn as text
 //! in the order the picture reads. A layered diagram lists its nodes layer by layer, each
 //! with the edges it sends; a tree branches with box lines; a sequence numbers its messages;
 //! a timeline runs down a rail. Every word is a protocol `Line`, drawn as it is.
 
 use dusk_protocol::thread::diagram::{
-    Diagram, DiagramKind, DiagramTone, EdgeStyle, layout::reading_order,
+    Diagram, DiagramKind, DiagramTone, EdgeStyle, order::reading_order,
 };
 use ratatui::{
     style::Style,

@@ -406,7 +406,7 @@ async fn putting_all_away_skips_the_thresholds_but_not_the_switch() {
     let provider = provider(Vec::new());
     let (runner, _input, mut output) =
         runner_with(&state, &provider, &config, model(None), Box::new(Command));
-    let load = crate::runtime::thread::Conversation::load(&state, "thread", true);
+    let load = crate::agent::conversation::Conversation::load(&state, "thread", true);
     let mut conversation = load.await.unwrap();
     let off = crate::config::Limits::default();
     let agent = &runner.agent;

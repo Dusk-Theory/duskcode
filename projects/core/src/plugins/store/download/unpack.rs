@@ -6,7 +6,6 @@
 use std::{
     fs::{self, OpenOptions},
     io::{self, Read},
-    os::unix::fs::OpenOptionsExt,
     path::{Component, Path, PathBuf},
 };
 
@@ -51,10 +50,14 @@ pub fn unpack(package: &[u8], into: &Path) -> Result<()> {
                 if let Some(parent) = target.parent() {
                     fs::create_dir_all(parent)?;
                 }
-                let mut file = OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .mode(if executable { 0o700 } else { 0o600 })
+                let mut options = OpenOptions::new();
+                options.write(true).create_new(true);
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::OpenOptionsExt;
+                    options.mode(if executable { 0o700 } else { 0o600 });
+                }
+                let mut file = options
                     .open(&target)
                     .with_context(|| format!("cannot write {}", relative.display()))?;
                 let copied = io::copy(body, &mut file)?;
@@ -144,6 +147,11 @@ fn relative(path: &Path) -> Result<PathBuf> {
     Ok(clean)
 }
 
+#[cfg(not(unix))]
+fn set_mode(_: &Path, _: u32) -> Result<()> {
+    Ok(())
+}
+#[cfg(unix)]
 fn set_mode(path: &Path, mode: u32) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
     fs::set_permissions(path, fs::Permissions::from_mode(mode))

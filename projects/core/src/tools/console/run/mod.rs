@@ -9,5 +9,5 @@ pub mod process;
 mod run_command;
 pub mod wrapper;
 
-pub use file_changes::{skipped_folders, unwatched};
+pub use file_changes::skipped_folders;
 pub use run_command::{RunCommand, run_check_under, run_for_user};

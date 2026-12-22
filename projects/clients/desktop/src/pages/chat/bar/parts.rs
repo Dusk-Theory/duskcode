@@ -3,7 +3,7 @@
 
 use gpui_kit::{
     component::{
-        IconName, Sizable,
+        Disableable, IconName, Sizable,
         button::{Button, ButtonRounded, ButtonVariants},
     },
     *,
@@ -57,7 +57,7 @@ fn place(
             .into_any_element(),
         Part::Agents => super::super::composer::agents_button(ws, cx)?.into_any_element(),
         Part::Plugins => crate::plugins::place::composer(ws, cx)?,
-        Part::Context => super::ring::context(ws, window, cx).into_any_element(),
+        Part::Context => super::ring::context(ws, window, cx),
         _ => return None,
     })
 }
@@ -72,7 +72,12 @@ fn send(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
         .primary()
         .rounded(ButtonRounded::Size(px(999.)))
         .icon(IconName::ArrowUp)
-        .tooltip("Send")
+        .disabled(ws.copying_files())
+        .tooltip(if ws.copying_files() {
+            "Saving attachments…"
+        } else {
+            "Send"
+        })
         .on_press(
             "composer.send",
             cx.listener(|ws, _, window, cx| ws.send(window, cx)),
@@ -87,7 +92,8 @@ fn send(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
         .on_press("composer.stop", cx.listener(|ws, _, _, cx| ws.cancel(cx)));
     let typed = !ws.composer.read(cx).value().trim().is_empty()
         || !ws.attachments.is_empty()
-        || !ws.pastes.is_empty();
+        || !ws.pastes.is_empty()
+        || !ws.quotes.is_empty();
     if !typed {
         return stop.danger().into_any_element();
     }

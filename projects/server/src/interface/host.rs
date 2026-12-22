@@ -19,7 +19,7 @@ use tokio::{
 
 use super::pipe::Writer;
 use crate::{
-    files::{cards, outputs},
+    media::{cards, outputs},
     stream::SEND_TIMEOUT,
 };
 

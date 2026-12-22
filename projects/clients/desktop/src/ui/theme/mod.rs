@@ -13,11 +13,20 @@ use gpui_kit::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use dusk_protocol::theme::{self as themes, Rgb};
-pub use dusk_protocol::theme::{THEMES, Theme as Palette};
+use dusk_client_ui::theme::{self as themes, Rgb};
+pub use dusk_client_ui::theme::{THEMES, Theme as Palette};
 
 pub const FONT_SIZES: &[f32] = &[13., 14., 15., 16., 17., 18.];
 pub const MONO_SIZES: &[f32] = &[12., 13., 14., 15., 16.];
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkyStyle {
+    Minimalist,
+    #[default]
+    #[serde(other)]
+    Enchanted,
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -51,8 +60,12 @@ pub struct Prefs {
     pub runs_seen_until: i64,
     /// The version that ran last, to greet an update once; empty before the first start.
     pub seen_version: String,
-    /// The header's sky while a turn runs: the glow and the stars.
+    /// Opt-in, local desktop background program. An empty target keeps it dormant.
+    pub shader_code: String,
+    pub shader_target: String,
+    pub shader_fps: u32,
     pub sky: bool,
+    pub sky_style: SkyStyle,
     /// Mist at the window's foot after it was left alone for a while.
     pub fog: bool,
     /// Lights over the message box, one for each subagent at work.
@@ -89,7 +102,11 @@ impl Default for Prefs {
             footer_open: false,
             runs_seen_until: 0,
             seen_version: String::new(),
+            shader_code: String::new(),
+            shader_target: String::new(),
+            shader_fps: 20,
             sky: true,
+            sky_style: SkyStyle::default(),
             fog: true,
             fireflies: true,
             reduce_motion: false,
@@ -195,7 +212,22 @@ pub(crate) fn system_motion(reduced: bool, cx: &mut App) {
 }
 
 fn apply(cx: &mut App) {
-    let prefs = prefs(cx).clone();
+    let mut prefs = prefs(cx).clone();
+    if prefs.font.is_none() {
+        let names = font_families(cx);
+        prefs.font = [
+            "Inter",
+            "Avenir Next",
+            "Segoe UI Variable Text",
+            "Segoe UI",
+            "Ubuntu Sans",
+            "Noto Sans",
+            "Cantarell",
+        ]
+        .into_iter()
+        .find(|f| names.iter().any(|name| name == f))
+        .map(str::to_owned);
+    }
     let palette = desktop(themes::find(&prefs.theme));
     let config: ThemeConfig = match serde_json::from_value(config(palette, &prefs)) {
         Ok(config) => config,
@@ -217,13 +249,13 @@ fn apply(cx: &mut App) {
 /// Leave the shared terminal colours and all other themes as chosen.
 pub fn desktop(p: &'static Palette) -> &'static Palette {
     static DUSK: Palette = Palette {
-        background: "#181923",
-        panel: "#12131c",
-        surface: "#222431",
-        raised: "#2c2e3e",
-        band: "#1e202d",
-        foreground: "#ece9e5",
-        muted: "#a2a4b8",
+        background: "#14151f",
+        panel: "#101119",
+        surface: "#1e202e",
+        raised: "#292c3d",
+        band: "#1b1d29",
+        foreground: "#eae9ee",
+        muted: "#acaec1",
         accent: "#f2b681",
         identity: Some("#aca0ec"),
         ..THEMES[0]
@@ -460,6 +492,18 @@ fn config(p: &Palette, prefs: &Prefs) -> Value {
 mod tests {
     // Not `super::*`: the window's prelude brings a `test` of its own.
     use super::{Prefs, Rgba, SELECTED_TEXT, THEMES, ThemeConfig, config, themes};
+
+    #[test]
+    fn old_sky_switch_and_new_style_are_independent() {
+        use super::SkyStyle;
+        let mut prefs: Prefs = serde_json::from_str(r#"{"sky":false}"#).unwrap();
+        assert!(!prefs.sky);
+        assert_eq!(prefs.sky_style, SkyStyle::Enchanted);
+        prefs.sky_style = SkyStyle::Minimalist;
+        let saved: Prefs = serde_json::from_value(serde_json::to_value(prefs).unwrap()).unwrap();
+        assert_eq!(saved.sky_style, SkyStyle::Minimalist);
+        assert!(!saved.sky);
+    }
 
     /// WCAG relative luminance.
     fn luminance(color: Rgba) -> f32 {

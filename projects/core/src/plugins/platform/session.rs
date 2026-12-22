@@ -383,14 +383,13 @@ impl<'a> Session<'a> {
             ("resume", _) if self.working => self.reply("The agent is already working.").await,
             ("resume", _) => input.send("Continue where you stopped.").await,
             ("status", _) => {
-                let status = self.status();
+                let status = self.status(&self.current_mode().await?);
                 self.reply(&status).await
             }
             ("approve", _) => self.decide(self.shown, true).await,
             ("deny", _) => self.decide(self.shown, false).await,
             ("mode", None) => {
-                let config = self.launcher.config.current();
-                let title = format!("Mode: {}", config.mode());
+                let title = format!("Mode: {}", self.current_mode().await?);
                 let options =
                     crate::catalog::modes::Modes::new(&self.launcher.paths.modes_dir()).list();
                 self.send(ToPlatform::Menu {
@@ -406,10 +405,10 @@ impl<'a> Session<'a> {
                 if !modes.contains(&mode) {
                     return self.reply(&format!("No mode is named {mode}.")).await;
                 }
-                let name = mode.clone();
                 self.launcher
-                    .config
-                    .update(|config| config.set_mode(name))?;
+                    .state
+                    .set_chat_mode(&self.thread.thread_id, &mode)
+                    .await?;
                 self.reply(&format!("Mode: {mode}")).await
             }
             ("model", None) => {
@@ -444,7 +443,18 @@ impl<'a> Session<'a> {
             .map_or_else(|| "none".into(), |choice| choice.name())
     }
 
-    fn status(&self) -> String {
+    async fn current_mode(&self) -> Result<String> {
+        let stored = self
+            .launcher
+            .state
+            .chat_mode(&self.thread.thread_id)
+            .await?;
+        Ok(
+            crate::catalog::modes::Modes::new(&self.launcher.paths.modes_dir())
+                .effective(stored, self.launcher.config.current().mode()),
+        )
+    }
+    fn status(&self, mode: &str) -> String {
         let agent = if self.working { "working" } else { "idle" };
         let waits = match (self.question.is_some(), self.approvals.len()) {
             (true, _) => "\nWaits for: your answer to a question".to_owned(),
@@ -453,7 +463,7 @@ impl<'a> Session<'a> {
         };
         format!(
             "Agent: {agent}\nMode: {} \u{00B7} model: {}\n{}{waits}",
-            self.launcher.config.current().mode(),
+            mode,
             self.model_name(),
             self.goal_line()
         )

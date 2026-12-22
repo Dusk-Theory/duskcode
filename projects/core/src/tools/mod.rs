@@ -5,8 +5,9 @@
 //! tools about the thread itself. MCP tools come from servers; `mcp` wraps them.
 
 mod agents;
-mod approvals;
+use crate::modes::access::approvals;
 mod builtin;
+pub(crate) mod catalog;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod computer;
 pub mod console;
@@ -33,7 +34,6 @@ pub use computer::{
     Click, ComputerActions, PhysicalInput, PressKeys, Screen, Screenshot, TypeText,
 };
 pub use console::{Jobs, RunCommand, Shaped};
-pub use git::Branch;
 pub(crate) use git::{scope_for as worktree_scope, start as start_branch};
 pub(crate) use harness::propose_session;
 pub use harness::{

@@ -11,6 +11,25 @@ use anyhow::Result;
 use std::sync::Arc;
 
 impl Runtime {
+    pub(crate) async fn chat_mode(&self, id: &str) -> Result<String> {
+        let state = self.state_of(id).await;
+        let stored = state.chat_mode(id).await?;
+        Ok(Modes::new(&self.paths().modes_dir()).effective(stored, self.config().current().mode()))
+    }
+    pub(crate) async fn select_chat_mode(&self, id: &str, name: Option<String>) -> Result<String> {
+        let dir = self.paths().modes_dir();
+        let modes = Modes::new(&dir);
+        let name = match name {
+            Some(name) => {
+                anyhow::ensure!(modes.list().contains(&name), "no mode is named {name}");
+                name
+            }
+            None => modes.next(&self.chat_mode(id).await?),
+        };
+        self.state_of(id).await.set_chat_mode(id, &name).await?;
+        Ok(name)
+    }
+
     /// Every mode of the chat, in the order Tab walks them.
     pub fn modes(&self) -> Vec<String> {
         Modes::new(&self.launcher.paths.modes_dir()).list()

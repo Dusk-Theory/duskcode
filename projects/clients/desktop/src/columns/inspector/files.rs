@@ -48,7 +48,13 @@ fn folder(ws: &Workspace, path: &str, depth: usize, column: &mut Div, cx: &mut C
             false,
             cx,
         )
-        .pl(px(8. + depth as f32 * 14.))
+        .pl(px(8. + depth.min(7) as f32 * 12.))
+        .tooltip({
+            let full = entry.path.clone();
+            move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(window, cx)
+            }
+        })
         .child(widgets::icon(icon, muted))
         .child(
             div()

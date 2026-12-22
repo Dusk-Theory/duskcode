@@ -19,7 +19,7 @@ use crate::{ui::Type, workspace::Workspace};
 /// Keys of folded things are `(chat, index | KIND)`: this one is for a flow's long tail.
 const FOLD: usize = 1 << 43;
 /// Padding of a layer, the gap its arrow takes, and a card's least height.
-const PAD: f32 = 16.;
+const PAD: f32 = 14.;
 const GAP: f32 = glyph::ARROW_HEIGHT;
 const CARD: f32 = 52.;
 /// A flow taller than this shows its first layers and folds the rest.
@@ -91,7 +91,7 @@ pub fn render(
 
 fn layer_card(layer: &Layer, columns: usize, cx: &App) -> Div {
     let theme = cx.theme();
-    let (surface, raised) = (theme.muted, theme.secondary);
+    let (surface, raised) = (theme.background, theme.foreground.opacity(0.04));
     let (muted, accent, hairline) = (theme.muted_foreground, theme.primary, theme.border);
     let cards = layer.cards();
     let mut card = div()
@@ -109,15 +109,14 @@ fn layer_card(layer: &Layer, columns: usize, cx: &App) -> Div {
         .bg(surface)
         .child(
             div()
-                .body()
-                .font_weight(FontWeight::MEDIUM)
+                .text_size(rems(1.05))
+                .font_weight(FontWeight::SEMIBOLD)
                 .child(layer.title.to_string()),
         );
     if let Some(subtitle) = &layer.subtitle {
         card = card.child(
             div()
                 .min_w_0()
-                .truncate()
                 .small()
                 .text_color(muted)
                 .child(subtitle.to_string()),
@@ -141,7 +140,6 @@ fn layer_card(layer: &Layer, columns: usize, cx: &App) -> Div {
                         .child(
                             div()
                                 .min_w_0()
-                                .truncate()
                                 .small()
                                 .font_weight(FontWeight::MEDIUM)
                                 .child(part.title.to_string()),

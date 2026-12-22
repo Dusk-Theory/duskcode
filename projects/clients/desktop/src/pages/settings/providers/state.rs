@@ -29,6 +29,8 @@ pub struct State {
     pub(super) typed: u64,
     /// The edit the last check of the form was made after.
     pub(super) checked: Option<u64>,
+    /// Saving the configuration can fail independently of the provider probe.
+    pub(super) save_error: Option<String>,
     /// The connection is being saved.
     pub(super) connecting: bool,
     /// The provider the form just connected, whose models it lists.
@@ -36,6 +38,8 @@ pub struct State {
     /// What the last check of each saved provider found, by name.
     pub(super) checks: HashMap<String, Check>,
     /// The provider whose key is being entered anew.
+    pub(super) proxy: Option<(String, Entity<gpui_kit::component::input::TextareaState>)>,
+    pub(super) proxy_busy: bool,
     pub(super) reconnecting: Option<String>,
     pub(super) reconnect_key: Entity<InputState>,
     /// The sign-in page of the attempt under way, to copy into another browser.
@@ -78,11 +82,17 @@ impl State {
             window,
             |ws, _, event: &InputEvent, window, cx| match event {
                 InputEvent::PressEnter { .. } => ws.connect_provider(window, cx),
+                InputEvent::Change => {
+                    ws.providers_page.save_error = None;
+                    cx.notify();
+                }
                 _ => cx.notify(),
             },
         )
         .detach();
         Self {
+            proxy: None,
+            proxy_busy: false,
             kind: None,
             name,
             url,
@@ -91,6 +101,7 @@ impl State {
             first_model: None,
             typed: 0,
             checked: None,
+            save_error: None,
             connecting: false,
             connected: None,
             checks: HashMap::new(),
@@ -109,9 +120,12 @@ impl State {
 
     /// Whether a box of the connect form has the keyboard.
     pub fn typing(&self, window: &Window, cx: &App) -> bool {
-        [&self.name, &self.url, &self.key]
-            .iter()
-            .any(|field| field.focus_handle(cx).is_focused(window))
+        self.proxy
+            .as_ref()
+            .is_some_and(|(_, field)| field.focus_handle(cx).is_focused(window))
+            || [&self.name, &self.url, &self.key]
+                .iter()
+                .any(|field| field.focus_handle(cx).is_focused(window))
     }
 
     /// Leaves the provider the form connected, so the form shows the kinds again.
@@ -131,6 +145,7 @@ impl Workspace {
     /// the typing has stopped for a moment.
     fn form_typed(&mut self, cx: &mut Context<Self>) {
         let page = &mut self.providers_page;
+        page.save_error = None;
         page.typed += 1;
         page.form_check = None;
         page.first_model = None;

@@ -7,7 +7,10 @@ use crate::text::is_plain;
 pub const MAX_MARK_CHARS: usize = 40;
 
 /// What a label says about its text. A client gives each a colour of its theme.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
 pub enum Tone {
     Neutral,
     Info,

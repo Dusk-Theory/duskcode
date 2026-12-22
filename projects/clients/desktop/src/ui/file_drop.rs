@@ -29,6 +29,16 @@ pub trait TakesFiles: InteractiveElement + ParentElement + Styled + Sized {
         let follow = over.clone();
         let element = self.on_drag_move(move |event: &DragMoveEvent<ExternalPaths>, _, cx| {
             let inside = event.bounds.contains(&event.event.position);
+            // The file list is fixed for the duration of a drag. Avoid allocating
+            // and cloning every path on every mouse move.
+            if inside
+                && follow
+                    .read(cx)
+                    .as_ref()
+                    .is_some_and(|(_, bounds)| *bounds == event.bounds)
+            {
+                return;
+            }
             let now = inside.then(|| (event.drag(cx).paths().to_vec(), event.bounds));
             follow.update(cx, |over, cx| {
                 if over.is_some() != now.is_some() {

@@ -78,10 +78,7 @@ pub fn outputs(ws: &Workspace) -> Vec<Output> {
 pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let all = outputs(ws);
     if all.is_empty() {
-        return div().child(widgets::muted(
-            "Files the agent creates and pictures it shows appear here.",
-            cx,
-        ));
+        return div().child(widgets::muted("No outputs yet", cx));
     }
     let muted = cx.theme().muted_foreground;
     let unfolded = ws.unfolded_modules.contains(&Right::Outputs);
@@ -150,6 +147,12 @@ fn row(
         None => String::new(),
     };
     widgets::row(("output", index), false, cx)
+        .tooltip({
+            let full = output.path.display().to_string();
+            move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(window, cx)
+            }
+        })
         .h_auto()
         .py_1()
         .child(widgets::icon(icon, muted))

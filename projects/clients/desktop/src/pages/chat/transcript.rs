@@ -3,6 +3,8 @@
 //! the arbiter's exchanges, when rows arrived, the state of skill rows and questions, the
 //! standing goal).
 
+mod references;
+
 use std::{
     collections::BTreeMap,
     ops::{Deref, DerefMut},
@@ -126,8 +128,7 @@ const ARBITER: &str = "arbiter";
 #[derive(Default)]
 pub struct Transcript {
     pub log: Log,
-    /// When the last turn seen live ended, for the header's star.
-    pub finished_at: Option<Instant>,
+    references: std::cell::RefCell<references::Index>,
     /// The chat's own access mode; `None` follows the default in settings.
     pub access: Option<dusk_protocol::config::ApprovalPolicy>,
     /// What each skill change's row shows of its requests, by change ID.
@@ -171,6 +172,10 @@ impl DerefMut for Transcript {
 }
 
 impl Transcript {
+    pub fn web_links(&self) -> std::rc::Rc<Vec<String>> {
+        self.references.borrow_mut().links(&self.log)
+    }
+
     /// Answers the question shown. Gives the message for the agent once every question
     /// asked has its answer: a second question must not take the place of the first.
     pub fn answer(&mut self, chosen: &[usize], own: &str) -> Option<String> {
@@ -202,9 +207,8 @@ impl Transcript {
 
     pub fn apply(&mut self, event: ThreadEvent) {
         self.exchanges_of(&event);
-        let ended = matches!(event, ThreadEvent::TurnFinished(_) | ThreadEvent::Idle);
-        let was_working = self.log.working;
         match &event {
+            ThreadEvent::AccessSelected(policy) => self.access = *policy,
             ThreadEvent::Question(question) => {
                 self.questions.ask(question.clone());
             }
@@ -220,16 +224,12 @@ impl Transcript {
             }
             // Only a step that finishes in sight settles in; the last turn's stand.
             ThreadEvent::TurnStarted(_) => {
-                self.finished_at = None;
                 self.settled.clear();
                 self.swaps.clear();
             }
             _ => {}
         }
         self.log.apply(event, now_ms());
-        if ended && was_working {
-            self.finished_at = Some(Instant::now());
-        }
     }
 
     /// What passed between the agents and the arbiter, as the arbiter window shows it.

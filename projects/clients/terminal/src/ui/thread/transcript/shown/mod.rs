@@ -49,6 +49,7 @@ const SKIPPED: &str = "\u{2013}";
 /// A block as lines `width` wide, past the entries' left margin.
 pub(super) fn render(block: &Block, width: usize) -> Vec<Line<'static>> {
     match block {
+        Block::Panel(_) => as_text(block, "panel", width),
         Block::Flow(flow) if width >= MIN_FLOW_WIDTH => draw_flow(flow, width),
         Block::Flow(_) => as_text(block, "flow", width),
         Block::Checks(checks) => draw_checks(checks, width),

@@ -69,6 +69,10 @@ fn threads() -> Vec<T> {
         T::Messages { thread_id: id() },
         T::ArchiveEffect { thread_id: id() },
         T::Tasks { thread_id: id() },
+        T::DeleteMessage {
+            thread_id: id(),
+            message_id: word(),
+        },
         T::DeleteTask {
             thread_id: id(),
             task_id: word(),
@@ -112,6 +116,10 @@ fn threads() -> Vec<T> {
             thread_id: id(),
             id: 1,
             decision: Decision::Deny,
+        },
+        T::SetMode {
+            thread_id: id(),
+            name: None,
         },
         T::SetApprovals {
             thread_id: id(),
@@ -281,6 +289,14 @@ fn settings() -> Vec<S> {
             api_key: None,
         },
         S::RemoveProvider { name: word() },
+        S::ProviderProxy {
+            name: word(),
+            lines: None,
+        },
+        S::WebControl {
+            writable: None,
+            undo: false,
+        },
         S::ProviderEnabled {
             name: word(),
             enabled: true,
@@ -559,6 +575,7 @@ fn rest() -> Vec<R> {
         R::Permissions(Pe::Ask(Kind::Microphone)),
         R::Permissions(Pe::OpenSettings(Kind::Microphone)),
         R::Permissions(Pe::Test(Kind::ScreenRecording)),
+        R::ModelUsage { since_ms: 0 },
         R::UsageReport { since_ms: 0 },
         R::Pressed { control: word() },
         R::LinkPreview { url: word() },

@@ -1,16 +1,19 @@
-//! The drag edges between panels light and take the pointer only after it has rested on
+//! The drag edges between panels light only after the pointer has rested on
 //! them for `DIVIDER_HOVER_DELAY`, so sweeping across a window does not flash them or
-//! start a resize by a stray press.
+//! distract from content. Side columns and the terminal accept a press even before lighting up.
 //!
 //! `Intent` is the arm and disarm rule on its own, given the time. `watch` keeps one per
 //! edge in the window's state and `Watch::bind` dresses the edge: the resize cursor only
-//! while armed, the glow faded in over `DIVIDER_FADE`, and the press ignored until then.
+//! while armed, with the glow faded in over `DIVIDER_FADE`.
 
 use std::time::Instant;
 
 use gpui_kit::*;
 
 use crate::ui::motion::{self, DIVIDER_FADE, DIVIDER_HOVER_DELAY};
+
+/// Hit area on either side of the border for side panels and the terminal.
+pub const REACH: f32 = 6.;
 
 /// Where the pointer has been on an edge. An edge is armed once the pointer has stayed on
 /// it for `DIVIDER_HOVER_DELAY`, and a drag keeps it armed wherever the pointer goes.
@@ -131,7 +134,7 @@ mod tests {
         let t0 = Instant::now();
         let mut intent = Intent::default();
         intent.enter(t0);
-        assert!(!intent.armed(after(t0, 399), false));
+        assert!(!intent.armed(after(t0, 70), false));
         intent.leave();
         assert!(!intent.armed(after(t0, 1000), false));
     }
@@ -142,18 +145,18 @@ mod tests {
         let mut intent = Intent::default();
         intent.enter(t0);
         assert!(!intent.armed(after(t0, 100), false));
-        assert!(intent.armed(after(t0, 400), false));
+        assert!(intent.armed(after(t0, 110), false));
         // Moving about on the edge does not restart the wait.
         intent.enter(after(t0, 450));
         assert!(intent.armed(after(t0, 500), false));
     }
 
     #[test]
-    fn a_press_before_it_is_armed_starts_nothing() {
+    fn hover_arms_after_the_delay() {
         let t0 = Instant::now();
         let mut intent = Intent::default();
         intent.enter(t0);
-        assert!(!intent.armed(after(t0, 200), false));
+        assert!(!intent.armed(after(t0, 80), false));
     }
 
     #[test]
@@ -162,7 +165,7 @@ mod tests {
         let mut intent = Intent::default();
         intent.enter(t0);
         intent.leave();
-        intent.enter(after(t0, 380));
+        intent.enter(after(t0, 410));
         assert!(!intent.armed(after(t0, 500), false));
         assert!(intent.armed(after(t0, 780), false));
     }

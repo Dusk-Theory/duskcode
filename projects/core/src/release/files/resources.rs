@@ -90,6 +90,8 @@ fn bundled() -> Option<PathBuf> {
                 .extension()
                 .is_some_and(|extension| extension == "app");
         in_bundle.then(|| contents.join("Resources").join("resources"))?
+    } else if cfg!(windows) {
+        folder.join("resources")
     } else {
         folder.parent()?.join("share/duskcode/resources")
     };

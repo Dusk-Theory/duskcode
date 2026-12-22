@@ -107,7 +107,17 @@ fn Shell(auth: RwSignal<Auth>) -> impl IntoView {
             "The session ended. Sign in again.".into(),
         )))
     });
-    page(app)
+    // A cold load mounts the page before the socket is ready. Wait once, keeping
+    // drafts and open panels mounted across later reconnects.
+    let ready = RwSignal::new(false);
+    Effect::new(move |_| {
+        if app.conn.get() == crate::link::Conn::Online {
+            ready.set(true)
+        }
+    });
+    view! {<Show when=move ||ready.get() fallback=||view!{<div class="boot">"Connecting to Duskcode…"</div>}>
+        {page(app)}
+    </Show>}
 }
 
 /// The workspace over `app`, whatever fills it.

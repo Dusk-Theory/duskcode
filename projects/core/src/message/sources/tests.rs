@@ -546,7 +546,7 @@ async fn a_reader_gets_only_this_chats_sources_by_id() {
 /// The text of the user's newest message in the request built from the thread.
 async fn newest_request_text(sources: &ThreadSources<'_>) -> String {
     let state = sources.state;
-    let mut conversation = crate::runtime::thread::Conversation::load(state, "thread", false)
+    let mut conversation = crate::agent::conversation::Conversation::load(state, "thread", false)
         .await
         .unwrap();
     conversation.attached = sources.attach(&conversation.sources, true).await;

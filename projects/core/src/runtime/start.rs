@@ -2,12 +2,11 @@
 //! database, the live config and the model, checks the config file in the background
 //! and gives each active thread its own task.
 
-use super::{
-    Launcher, ThreadInput, ThreadOutput,
-    model_choice::{Choice, ModelChoice},
-};
+use super::{Launcher, ThreadInput, ThreadOutput};
+use crate::agent::model::discovery::{pick_if_empty, refresh_saved};
+use crate::agent::model::selection::{Choice, ModelChoice};
+use crate::agent::{Input, Mailboxes};
 use crate::platform::Platform;
-use crate::runtime::agent::{Input, Mailboxes};
 use crate::runtime::jobs::JobManager;
 use crate::{
     catalog::agents::Agents, config::live::LiveConfig, init, init::paths::Paths, mcp::McpServers,
@@ -174,7 +173,7 @@ impl Runtime {
         launcher.approvals.set_hooks(Arc::clone(&hooks));
         launcher
             .approvals
-            .set_judge(Arc::new(super::arbiter::Arbiter::new(
+            .set_judge(Arc::new(crate::modes::access::arbiter::Arbiter::new(
                 Arc::clone(&launcher.state),
                 Arc::clone(&launcher.model),
                 Arc::clone(&launcher.config),
@@ -186,7 +185,7 @@ impl Runtime {
             // in memory too. The numbers start far from the others'.
             let approvals = Arc::new(crate::tools::Approvals::starting_at(1 << 40));
             approvals.set_hooks(Arc::clone(&launcher.hooks));
-            approvals.set_judge(Arc::new(super::arbiter::Arbiter::new(
+            approvals.set_judge(Arc::new(crate::modes::access::arbiter::Arbiter::new(
                 Arc::clone(&memory),
                 Arc::clone(&launcher.model),
                 Arc::clone(&launcher.config),
@@ -205,7 +204,7 @@ impl Runtime {
                 ..launcher.clone()
             }
         };
-        let team_tick = super::team::ticker(vec![launcher.clone(), temporary.clone()]);
+        let team_tick = crate::modes::team::ticker(vec![launcher.clone(), temporary.clone()]);
         platforms.attach(launcher.clone());
         // Read before model discovery, so a plugin's provider can be the first that answers.
         let plugins = crate::plugins::Plugins::new(
@@ -311,45 +310,5 @@ impl Runtime {
         }
         self.launcher.state.close().await;
         self.temporary.state.close().await;
-    }
-}
-
-/// Chooses the first model that answers when none is chosen, and tells every chat that
-/// had none. A model the user chooses meanwhile is kept: the revision guard drops this
-/// pick.
-pub(super) async fn pick_if_empty(launcher: &Launcher) {
-    let model = &launcher.model;
-    let revision = model.revision();
-    if model.current().is_some() {
-        return;
-    }
-    match Choice::pick(&launcher.config.current(), None).await {
-        Ok(choice) => {
-            if model.set_if_empty_at_revision(choice.clone(), &revision) {
-                model.fill_empty(&choice);
-                launcher.announce_models().await;
-            }
-        }
-        Err(error) => warn!("model discovery is unavailable: {error:#}"),
-    }
-}
-
-/// Asks the saved model's provider for its sizes. A provider that is down or still
-/// waiting for its key at the start is asked again, or the model would stay at the
-/// unknown window until it is chosen anew.
-async fn refresh_saved(model: &ModelChoice) -> anyhow::Result<Option<Choice>> {
-    const TRIES: u32 = 5;
-    const PAUSE: std::time::Duration = std::time::Duration::from_secs(20);
-    let mut tries = 0;
-    loop {
-        let Some(saved) = model.current() else {
-            return Ok(None);
-        };
-        tries += 1;
-        match saved.refresh().await {
-            Ok(metadata) => return Ok(model.refresh_model(&saved, metadata)),
-            Err(error) if tries == TRIES => return Err(error),
-            Err(_) => tokio::time::sleep(PAUSE).await,
-        }
     }
 }

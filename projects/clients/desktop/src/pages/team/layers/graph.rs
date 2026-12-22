@@ -1,10 +1,8 @@
 //! What both layers draw with: a box at the place the layout gave it, the edges on one
 //! canvas under the boxes, and the mark of a member or a task.
 
-use dusk_protocol::thread::{
-    TaskStatus, Work,
-    team_layout::{Edge, EdgeTone, Ends, Lit, MemberState, Rect, Related},
-};
+use dusk_client_ui::team_layout::{Edge, EdgeTone, Ends, Lit, MemberState, Rect, Related};
+use dusk_protocol::thread::{TaskStatus, Work};
 use gpui_kit::{component::ActiveTheme, *};
 
 use crate::{
@@ -84,7 +82,7 @@ pub fn edges(mut edges: Vec<Edge>, related: Option<&Related>, cx: &App) -> Div {
         canvas(
             |_, _, _| {},
             move |bounds, _, window, _| {
-                let place = |p: dusk_protocol::thread::team_layout::Point| {
+                let place = |p: dusk_client_ui::team_layout::Point| {
                     point(bounds.origin.x + px(p.x), bounds.origin.y + px(p.y))
                 };
                 for (edge, color, width) in &drawn {

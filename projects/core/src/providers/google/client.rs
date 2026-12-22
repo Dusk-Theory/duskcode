@@ -9,7 +9,7 @@ use std::{
 use anyhow::{Result, anyhow, bail, ensure};
 use parking_lot::RwLock;
 use reqwest::{
-    Client, RequestBuilder, StatusCode, Url,
+    RequestBuilder, StatusCode, Url,
     header::{ACCEPT, HeaderName, HeaderValue},
 };
 use serde::Deserialize;
@@ -35,7 +35,7 @@ const MAX_CATALOGUE_PAGES: usize = 10;
 const CATALOGUE_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub struct Google {
-    client: Client,
+    client: http::Pool,
     base_url: Url,
     /// Sent in a header, never in the URL, where logs and proxies would keep it.
     api_key: Option<HeaderValue>,
@@ -70,7 +70,7 @@ impl Google {
         // Fails here, not at the first request, when the base URL cannot take a path.
         http::endpoint(&base_url, &["models"])?;
         Ok(Self {
-            client: http::client()?,
+            client: http::Pool::new(config)?,
             base_url,
             api_key,
             signatures: Arc::default(),
@@ -119,7 +119,7 @@ impl Google {
 
     async fn catalogue_page(&self, url: Url) -> Result<Vec<u8>> {
         let response = self
-            .with_key(self.client.get(url))
+            .with_key(self.client.next().get(url))
             .header(ACCEPT, "application/json")
             .timeout(CATALOGUE_TIMEOUT)
             .send()
@@ -146,7 +146,7 @@ impl Google {
         let thinks = !self.plain.read().contains(request.model);
         let body = GenerateRequest::new(request, &self.signatures, thinks);
         let response = self
-            .with_key(self.client.post(url))
+            .with_key(self.client.next().post(url))
             .header(ACCEPT, http::EVENT_STREAM)
             .json(&body)
             .send()

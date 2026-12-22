@@ -5,7 +5,7 @@ use std::sync::Arc;
 use anyhow::Result;
 
 use super::ThreadRunner;
-use crate::runtime::{ThreadEvent, agent::Admit, goal::command::GoalAction};
+use crate::{agent::Admit, agent::goals::command::GoalAction, runtime::ThreadEvent};
 use crate::{message::commands, state::PendingMessage};
 use dusk_protocol::client::Command;
 

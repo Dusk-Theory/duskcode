@@ -1,7 +1,7 @@
 //! A diagram as plain text: what the model reads back from `draw_diagram`, and what a client
 //! without a drawing for it shows. It reads in the order the picture does.
 
-use super::layout::reading_order;
+use super::order::reading_order;
 use super::spec::{Diagram, DiagramKind, EdgeStyle};
 
 pub(super) fn write(diagram: &Diagram, text: &mut String) {

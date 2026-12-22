@@ -1,9 +1,10 @@
 //! Opening, listing and forking threads.
 
-use crate::runtime::agent::Input;
+use crate::agent::Input;
 use crate::runtime::{Runtime, ThreadEvent, ThreadHandle};
 use crate::{
-    runtime::thread::start::{FORK_INTRO, project_dir, start_fork, start_thread},
+    agent::conversation::FORK_INTRO,
+    runtime::thread::start::{project_dir, start_fork, start_thread},
     state::{LocalUnsent, Message, State, Task, Thread},
 };
 use anyhow::{Result, ensure};
@@ -47,6 +48,14 @@ impl Runtime {
     pub async fn places_of(&self, thread_id: &str) -> (&State, &crate::init::paths::Paths) {
         let launcher = self.of(thread_id).await;
         (&launcher.state, &launcher.paths)
+    }
+
+    pub(crate) fn draft_root(&self, temporary: bool) -> &Path {
+        if temporary {
+            self.temporary.paths.workspace_root()
+        } else {
+            self.paths().workspace_root()
+        }
     }
 
     /// The stored threads, and before them the temporary chats of this run.
@@ -272,7 +281,7 @@ impl Runtime {
         model: &str,
     ) -> Result<ThreadHandle> {
         let config = self.config().current();
-        let choice = crate::runtime::model_choice::Choice::pick(&config, Some(model)).await?;
+        let choice = crate::agent::model::selection::Choice::pick(&config, Some(model)).await?;
         self.launcher.new_thread_on(source, cwd, Some(choice)).await
     }
 
@@ -338,6 +347,80 @@ impl Runtime {
 #[cfg(test)]
 mod tests {
     use crate::{init::paths::Paths, runtime::Runtime, testing::temp_dir};
+
+    #[tokio::test]
+    async fn chat_modes_survive_restart_independently() {
+        let root = temp_dir("chat_mode_restart");
+        let paths = || Paths::new(root.join("config"), root.join("work"));
+        let start = || Runtime::start(paths(), Some(root.join("state.db")));
+        let runtime = start().await.unwrap();
+        runtime.set_mode("MAIN").unwrap();
+        let cwd = runtime.paths().workspace_root().to_path_buf();
+        let a = runtime.new_thread("test", &cwd).await.unwrap();
+        let b = runtime.new_thread("test", &cwd).await.unwrap();
+        let temp = runtime.new_temporary_thread("test", &cwd).await.unwrap();
+        let (first, second) = (a.thread_id.clone(), b.thread_id.clone());
+        runtime
+            .select_chat_mode(&first, Some("PLAN".into()))
+            .await
+            .unwrap();
+        runtime
+            .select_chat_mode(&temp.thread_id, Some("TEAM".into()))
+            .await
+            .unwrap();
+        assert_eq!(runtime.config().current().mode(), "MAIN");
+        assert!(
+            runtime
+                .select_chat_mode(&second, Some("missing".into()))
+                .await
+                .is_err()
+        );
+        assert_eq!(runtime.chat_mode(&temp.thread_id).await.unwrap(), "TEAM");
+        drop((a, b, temp, runtime));
+        let reopened = start().await.unwrap();
+        reopened.set_mode("TEAM").unwrap();
+        assert_eq!(reopened.chat_mode(&first).await.unwrap(), "PLAN");
+        assert_eq!(reopened.chat_mode(&second).await.unwrap(), "MAIN");
+    }
+
+    #[tokio::test]
+    async fn temporary_chats_keep_their_own_folder_and_expire_together() {
+        let root = temp_dir("temporary_chat_scope");
+        let project = root.join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        let start = || {
+            Runtime::start(
+                Paths::new(root.join("config"), root.join("work")),
+                Some(root.join("state.db")),
+            )
+        };
+        let runtime = start().await.unwrap();
+        let workspace = runtime.paths().workspace_root();
+        let scoped = runtime.new_temporary_thread("gui", &project).await.unwrap();
+        let recent = runtime
+            .new_temporary_thread("gui", workspace)
+            .await
+            .unwrap();
+        let listed = runtime.list_threads().await.unwrap();
+        for (chat, dir) in [(&scoped, project.as_path()), (&recent, workspace)] {
+            let item = listed.iter().find(|t| t.id == chat.thread_id).unwrap();
+            assert!(item.temporary);
+            assert_eq!(
+                item.project.as_deref(),
+                Some(super::project_dir(dir).as_str())
+            );
+        }
+        drop((scoped, recent, runtime));
+        assert!(
+            start()
+                .await
+                .unwrap()
+                .list_threads()
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
 
     /// A chat outside every project works in the workspace root, as the clients start it:
     /// a kept one and a temporary one are both made and listed with that folder.

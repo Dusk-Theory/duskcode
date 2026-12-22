@@ -19,7 +19,11 @@ const THUMB: f32 = 64.;
 /// What goes with the message, in a row above the text that scrolls sideways: pictures as
 /// thumbnails, other files and long pastes as chips, each with a button that drops it.
 pub fn strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Div>> {
-    if ws.attachments.is_empty() && ws.pastes.is_empty() {
+    if ws.attachments.is_empty()
+        && ws.pastes.is_empty()
+        && ws.quotes.is_empty()
+        && !ws.copying_files()
+    {
         return None;
     }
     let theme = cx.theme();
@@ -33,6 +37,77 @@ pub fn strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Div
         .px_3()
         .pt_3()
         .overflow_x_scroll();
+    let accent = theme.primary;
+    let hover = theme.muted;
+    for (index, text) in ws.quotes.iter().enumerate() {
+        let preview = text
+            .chars()
+            .take(100)
+            .collect::<String>()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let open = div()
+            .id(("quote-attachment", index))
+            .cursor_pointer()
+            .flex()
+            .items_center()
+            .gap_2()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .pl_3()
+            .child(div().text_size(px(26.)).text_color(accent).child("“"))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .min_w_0()
+                    .flex_1()
+                    .gap_1()
+                    .child(div().meta().text_color(muted).child("Quote"))
+                    .child(div().small().truncate().child(preview)),
+            )
+            .on_press(
+                "composer.preview_quote",
+                cx.listener(move |ws, _, window, cx| {
+                    if let Some(text) = ws.quotes.get(index) {
+                        ws.modal = Some(crate::modal::Modal::Quote(text.clone().into()));
+                        ws.modal_focus.focus(window, cx);
+                        cx.notify();
+                    }
+                }),
+            );
+        let remove = Button::new(("remove-quote", index))
+            .ghost()
+            .small()
+            .icon(IconName::Close)
+            .tooltip("Remove quote")
+            .on_press(
+                "composer.remove_quote",
+                cx.listener(move |ws, _, _, cx| {
+                    if index < ws.quotes.len() {
+                        ws.quotes.remove(index);
+                    }
+                    cx.notify();
+                }),
+            );
+        row = row.child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .w(px(224.))
+                .h(px(THUMB))
+                .rounded(px(crate::ui::radius::L))
+                .border_1()
+                .border_color(border)
+                .bg(raised)
+                .hover(move |d| d.bg(hover))
+                .child(open)
+                .child(remove),
+        );
+    }
     for (index, path) in ws.attachments.iter().enumerate() {
         let name = path
             .file_name()
@@ -135,6 +210,9 @@ pub fn strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Div
                 ),
         );
     }
+    if ws.copying_files() {
+        row = row.child(div().small().text_color(muted).child("Saving attachments…"));
+    }
     Some(row)
 }
 
@@ -221,36 +299,10 @@ pub fn attach_menu(has_chat: bool, cx: &mut Context<Workspace>) -> Stateful<Div>
 }
 
 impl Workspace {
-    /// Writes a pasted picture next to the core's pictures, readable by this user only.
-    pub fn keep_pasted_image(&self, image: &Image) -> anyhow::Result<std::path::PathBuf> {
-        use anyhow::Context as _;
-        let folder = self.status.artifacts_dir.join("pasted");
-        let mut builder = std::fs::DirBuilder::new();
-        builder.recursive(true);
-        #[cfg(unix)]
-        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-        builder
-            .create(&folder)
-            .context("cannot create the pasted pictures folder")?;
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| since.as_millis());
-        let path = folder.join(format!("pasted-{stamp}.{}", image.format.extension()));
-        let mut options = std::fs::OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let mut file = options
-            .open(&path)
-            .context("cannot save the pasted picture")?;
-        std::io::Write::write_all(&mut file, &image.bytes)
-            .context("cannot save the pasted picture")?;
-        Ok(path)
-    }
-
     /// Adds the picked files or folders to the next message.
     pub fn attach(&mut self, folders: bool, _: &mut Window, cx: &mut Context<Self>) {
         self.attach_open = false;
+        let temporary = self.temporary_next;
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: !folders,
             directories: folders,
@@ -264,7 +316,7 @@ impl Workspace {
                 return;
             };
             let _ = ws.update(cx, |ws, cx| {
-                ws.edit_draft_at(thread_id, generation, super::Change::Attach(paths), cx);
+                ws.import_files(thread_id, generation, temporary, paths, cx);
             });
         })
         .detach();

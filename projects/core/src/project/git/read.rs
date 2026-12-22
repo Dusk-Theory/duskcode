@@ -7,6 +7,16 @@ use dusk_protocol::project::{Change, ChangeKind, GitInfo, GitSummary, Project, W
 
 use super::run::git;
 
+pub(crate) async fn active_branch(dir: &Path) -> Option<String> {
+    let output = git(dir, &["branch", "--show-current"]).await.ok()?;
+    let name = output.trim();
+    Some(if name.is_empty() {
+        "detached HEAD".into()
+    } else {
+        name.into()
+    })
+}
+
 /// Folders never looked into for repositories: installed packages and build output.
 const VENDORED: [&str; 4] = ["node_modules", "vendor", "target", "dist"];
 /// The most repositories listed inside a folder that is not one.

@@ -8,6 +8,18 @@ use super::{State, timestamp_ms};
 
 pub use dusk_protocol::agent::AgentPhase;
 
+/// Where work may go from here; `None` is an agent with no phase yet.
+fn next_phases(from: Option<AgentPhase>) -> &'static [AgentPhase] {
+    use AgentPhase::*;
+    match from {
+        None | Some(Done) => &[Planning, Executing],
+        Some(Planning) => &[Executing, Paused],
+        Some(Executing) => &[Reviewing, Paused],
+        Some(Reviewing) => &[Executing, Done, Paused],
+        Some(Paused) => &[Planning, Executing, Reviewing],
+    }
+}
+
 impl State {
     pub async fn agent_phase(&self, thread_id: &str) -> Result<Option<AgentPhase>> {
         let phase: Option<String> =
@@ -27,8 +39,8 @@ impl State {
         note: &str,
     ) -> Result<()> {
         let from = self.agent_phase(thread_id).await?;
-        if from != Some(to) && !AgentPhase::next(from).contains(&to) {
-            let allowed: Vec<&str> = AgentPhase::next(from).iter().map(|p| p.name()).collect();
+        if from != Some(to) && !next_phases(from).contains(&to) {
+            let allowed: Vec<&str> = next_phases(from).iter().map(|p| p.name()).collect();
             bail!(
                 "cannot go from {} to {}; next can be {}",
                 from.map_or("no phase", AgentPhase::name),

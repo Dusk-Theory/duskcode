@@ -10,7 +10,7 @@
 //! ---
 //! description: Preparing a release
 //! links: [git/release-notes, git/changelog]
-//! tools: [read_file, run_command]   # agents only: the tools it gets; all when left out
+//! tools: [project_graph, run_command]   # agents only: the tools it gets; all when left out
 //! skills: [systematic-debugging]     # agents only: skills its prompt points it to
 //! source: Anthropic                 # where a node not written here comes from
 //! tags: [git, release]              # short words a client shows beside the name

@@ -19,7 +19,7 @@ change the result.
 
 ## Read slices, not whole files
 
-- Search first (`search_files`, `rg`), then read the lines around the match.
+- Search first (use `rg` in the shell when available), then read the lines around the match.
 - Read a long file in parts, only the parts you need; never read the same lines twice.
 - List a folder before opening files in it; skip lockfiles, build output and vendored code.
 

@@ -9,6 +9,7 @@ use anyhow::Result;
 use dusk_protocol::client::Hello;
 
 pub use crate::plugins::ui::PhoneDependency;
+pub use crate::runtime::check_temporary_workspace;
 #[cfg(target_os = "macos")]
 pub use crate::tools::run_overlay_if_asked;
 pub use crate::{
@@ -31,7 +32,7 @@ pub use crate::{
         desktop_entry,
         mismatch::{Mismatch, find as find_mismatch},
         notes::{Notes, notes_since},
-        resources::install_snapshot,
+        resources::{install_snapshot, root as resource_root},
         update::{
             VERSION, check_update, configured_channel, install as install_update,
             install_with_progress as install_update_with_progress,

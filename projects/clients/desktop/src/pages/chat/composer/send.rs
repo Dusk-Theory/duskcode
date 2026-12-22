@@ -21,27 +21,31 @@ impl Workspace {
         let written = self.composer.read(cx).value().to_string();
         let attachments = std::mem::take(&mut self.attachments);
         let pastes = std::mem::take(&mut self.pastes);
+        let quotes = std::mem::take(&mut self.quotes);
         self.write_composer(text, window, cx);
         self.send(window, cx);
         self.attachments = attachments;
         self.pastes = pastes;
+        self.quotes = quotes;
         self.write_composer(&written, window, cx);
     }
 
     /// Sends the composer's text to the shown chat, or to a new chat of the selected
     /// project when none is shown.
     pub fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.shown.is_none() && self.drafts.starting() {
+        if self.copying_files() || (self.shown.is_none() && self.drafts.starting()) {
             return;
         }
-        let typed = self.composer.read(cx).value().trim().to_owned();
-        if self.run_command(&typed, window, cx) {
+        let expanded = self.expand_skill_names(&self.composer.read(cx).value());
+        let typed = expanded.trim();
+        if self.run_command(typed, window, cx) {
             return;
         }
         let draft = super::Draft {
-            text: self.composer.read(cx).value().to_string(),
+            text: expanded,
             attachments: std::mem::take(&mut self.attachments),
             pastes: std::mem::take(&mut self.pastes),
+            quotes: std::mem::take(&mut self.quotes),
         };
         let mut text = draft.flat();
         if text.is_empty() {
@@ -80,6 +84,8 @@ impl Workspace {
         );
         self.write_composer("", window, cx);
         let temporary = std::mem::take(&mut self.temporary_next);
+        let mode = self.mode_next.take();
+        let initial_mode = mode.clone();
         let access = std::mem::take(&mut self.access_next);
         let origin = shown.clone();
         let generation = self.drafts.generation();
@@ -105,11 +111,15 @@ impl Workspace {
             cx,
             move |client| async move {
                 let threads = client.threads();
-                match dir {
+                let id = match dir {
                     Some(dir) if temporary => threads.start_temporary(dir, access).await,
                     Some(dir) => threads.start_with(dir, access).await,
                     None => anyhow::bail!("no project"),
+                }?;
+                if let Some(name) = initial_mode {
+                    threads.set_mode(&id, Some(name)).await?;
                 }
+                Ok(id)
             },
             move |ws, result, cx| {
                 ws.drafts.finish(generation);
@@ -119,6 +129,9 @@ impl Workspace {
                         // turn it starts is seen from its first event.
                         let current = ws.drafts.started(&thread_id, generation);
                         let mut chat = Transcript::default();
+                        if mode.is_some() {
+                            chat.log.mode = mode;
+                        }
                         chat.access = access;
                         ws.chats.insert(thread_id.clone(), chat);
                         if current
@@ -129,11 +142,12 @@ impl Workspace {
                             ws.show(thread_id.clone(), cx);
                         }
                         ws.reload_threads(cx);
-                        ws.deliver(thread_id, text, None, generation, draft, cx);
+                        ws.deliver_new(thread_id, generation, draft, cx);
                     }
                     Err(error) => {
                         ws.edit_draft_at(None, generation, super::Change::Restore(draft), cx);
                         if ws.shown.is_none() && ws.access_next.is_none() {
+                            ws.mode_next = mode;
                             ws.access_next = access;
                         }
                         ws.fail(error, cx);
@@ -145,7 +159,7 @@ impl Workspace {
 
     /// Gives the text to a thread that is already on the page; a failed send puts the
     /// draft back where it was written.
-    fn deliver(
+    pub(super) fn deliver(
         &mut self,
         thread_id: String,
         text: String,

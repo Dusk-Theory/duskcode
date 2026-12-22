@@ -16,18 +16,14 @@ const SHAPES: [[f32; 3]; 5] = [
     [0.94, 0.11, 0.11],
 ];
 /// The share of each shape's time it stands before easing into the next.
-const HOLD: f32 = 0.42;
+const HOLD: f32 = 0.24;
 /// One pass through all the shapes, in milliseconds.
-const CYCLE_MS: f64 = 2600.;
+const CYCLE_MS: f64 = 3200.;
 const FRAME_MS: u64 = 33;
 
 fn ease_in_out(t: f32) -> f32 {
     let t = t.clamp(0., 1.);
-    if t < 0.5 {
-        4. * t * t * t
-    } else {
-        1. - (-2. * t + 2.).powi(3) / 2.
-    }
+    t * t * t * (t * (6. * t - 15.) + 10.)
 }
 
 /// The path at `phase` of the loop, in a square of 16 around (8, 8). It turns a sixth
@@ -39,7 +35,7 @@ pub fn path(phase: f32) -> String {
     let (from, to) = (SHAPES[index], SHAPES[(index + 1) % SHAPES.len()]);
     let part = |at: usize| (from[at] + (to[at] - from[at]) * moved) * 7.;
     let (reach, middle, tip) = (part(0), part(1), part(2));
-    let turned = (index as f32 + moved) * TAU / 6.;
+    let turned = (index as f32 + 0.54 * moved + 0.46 * (through - index as f32)) * TAU / 6.;
     let long = (reach - tip / 2.).max(0.);
     let mut d = String::new();
     for ray in 0..6 {

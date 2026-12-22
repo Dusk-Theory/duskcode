@@ -13,7 +13,7 @@ impl Shape {
     // Length of the curve along each edge, clockwise from the top left.
     fn corners(self) -> [f32; 4] {
         match self {
-            Self::Message => [21., 21., 10., 21.],
+            Self::Message => [21.; 4],
             Self::Composer { joined: false } => [28.; 4],
             Self::Composer { joined: true } => [0., 0., 28., 28.],
             Self::Panel => [28., 28., 0., 0.],

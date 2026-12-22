@@ -53,6 +53,47 @@ pub struct ProcessUsage {
     pub cpu_percent: f32,
 }
 
+/// Aggregated across days and agent threads. No conversation IDs leave the core.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModelUsage {
+    pub provider: Option<String>,
+    pub model: String,
+    pub chats: u64,
+    pub calls: u64,
+    pub input: u64,
+    pub output: u64,
+}
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillUsage {
+    pub name: String,
+    pub loads: u64,
+    pub load_errors: u64,
+    pub chats: u64,
+    pub turns: u64,
+    pub passed: u64,
+    pub failed: u64,
+    pub recovered: u64,
+    #[serde(default)]
+    pub created: u64,
+    pub edits: u64,
+    #[serde(default)]
+    pub deleted: u64,
+    pub undos: u64,
+    pub last_ms: i64,
+}
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UsageTable {
+    pub chats: u64,
+    pub models: Vec<ModelUsage>,
+    #[serde(default)]
+    pub skills: Vec<SkillUsage>,
+}
+
 /// Recorded calls for one UTC day, provider and model. No conversation identifiers
 /// or content are included in this report across the whole core.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

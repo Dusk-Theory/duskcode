@@ -121,7 +121,6 @@ impl Render for Workspace {
                 } else {
                     sidebar::render(self, left_width, window, cx)
                 })
-                .child(edge::handle(self, Side::Left, left_width, window, cx))
         });
         let inspector = (right > px(0.5)).then(|| {
             div()
@@ -133,7 +132,6 @@ impl Render for Workspace {
                 .justify_end()
                 .relative()
                 .child(inspector::render(self, window, cx))
-                .child(edge::handle(self, Side::Right, right_width, window, cx))
         });
         // The header runs the window's width; under it the rail on the frame, the
         // sidebar as a card with one rounded corner, and the work beside it.
@@ -193,7 +191,29 @@ impl Render for Workspace {
                                     .children(bottom_dock),
                             )
                             .children(inspector)
-                            .children(right_dock),
+                            .children(right_dock)
+                            // Draw after both clipped columns so both halves can receive presses.
+                            .relative()
+                            .when(left > px(0.5), |body| {
+                                body.child(edge::handle(
+                                    self,
+                                    Side::Left,
+                                    left_width,
+                                    px(0.),
+                                    window,
+                                    cx,
+                                ))
+                            })
+                            .when(right > px(0.5), |body| {
+                                body.child(edge::handle(
+                                    self,
+                                    Side::Right,
+                                    right_width,
+                                    right + px(crate::plugins::right_width(self)),
+                                    window,
+                                    cx,
+                                ))
+                            }),
                     ),
             )
             .children(crate::columns::flyout::render(self, window, cx))
@@ -204,25 +224,42 @@ impl Render for Workspace {
             .children(plugins_menu)
             .children(super::toast::render(self, window, cx))
             .children(crate::pages::archive::undo(self, cx))
-            .children(crate::columns::fog::render(self, window, cx))
-            // While the terminal's or the bottom dock's edge is held, the whole window
-            // follows the pointer.
+            .children(crate::effects::fog::render(self, window, cx))
+            // Keep the drag and its release above controls that occlude the workspace.
             .when(dragging, |root| {
-                root.on_mouse_move(cx.listener(|ws, event: &MouseMoveEvent, window, cx| {
-                    ws.drag_terminal(event, window, cx);
-                    ws.drag_plugin_dock(event, window, cx);
-                    ws.drag_edge(event, window, cx);
-                }))
-                .on_mouse_up(
-                    MouseButton::Left,
-                    cx.listener(|ws, _, _, cx| {
-                        ws.plugins.bottom_drag = None;
-                        ws.drop_terminal_edge(cx);
-                        ws.drop_edge(cx);
-                    }),
+                root.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .occlude()
+                        .when(self.edge_dragging(), |layer| layer.cursor_col_resize())
+                        .when(
+                            self.terminal.resizing() || self.plugins.bottom_drag.is_some(),
+                            |layer| layer.cursor_row_resize(),
+                        )
+                        .when(
+                            self.terminal.dragging() && !self.terminal.resizing(),
+                            |layer| layer.cursor_text(),
+                        )
+                        .on_mouse_move(cx.listener(|ws, event: &MouseMoveEvent, window, cx| {
+                            ws.drag_terminal(event, window, cx);
+                            ws.drag_plugin_dock(event, window, cx);
+                            ws.drag_edge(event, window, cx);
+                        }))
+                        .on_mouse_up(
+                            MouseButton::Left,
+                            cx.listener(|ws, _, _, cx| {
+                                ws.plugins.bottom_drag = None;
+                                ws.drop_terminal_edge(cx);
+                                ws.drop_edge(cx);
+                            }),
+                        ),
                 )
             })
             .ends_selection()
+            .capture_any_mouse_down(cx.listener(Self::begin_quote))
+            .on_scroll(cx.listener(|ws, _, _, cx| ws.scroll_quote(cx)))
+            .capture_key_down(cx.listener(|ws, _, _, cx| ws.close_quote(cx)))
             .capture_any_mouse_down(cx.listener(|ws, _, _, cx| ws.attended(cx)))
             .capture_key_down(cx.listener(|ws, _: &KeyDownEvent, _, cx| ws.attended(cx)))
             .track_focus(&self.focus)
