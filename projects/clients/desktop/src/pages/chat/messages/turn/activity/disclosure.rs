@@ -25,7 +25,13 @@ pub fn disclosure(id: impl Into<ElementId>, open: bool, cx: &App) -> Stateful<Di
         .text_color(step_muted(cx))
         .cursor_pointer()
         .owns_press()
-        .when(open, |row| row.bg(hover))
+        .border_1()
+        .border_color(gpui_kit::transparent_black())
+        .when(open, |row| {
+            row.bg(cx.theme().primary.opacity(0.07))
+                .border_color(cx.theme().primary.opacity(0.22))
+                .text_color(cx.theme().foreground)
+        })
         .hover(move |row| row.bg(hover))
         .press(hover, cx)
 }
@@ -43,7 +49,7 @@ pub fn fold_foot(
     cx: &App,
 ) -> Stateful<Div> {
     disclosure(id, false, cx)
-        .aria_label("Fold")
+        .aria_label(crate::i18n::UI_FOLD.get())
         .child(widgets::icon(IconName::ChevronUp, step_muted(cx)))
         .child(div().min_w_0().truncate().child(title.into()))
 }

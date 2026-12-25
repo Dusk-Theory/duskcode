@@ -63,7 +63,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     Button::new(("provider-missing", index))
                         .fit(Height::Form)
                         .outline()
-                        .label("Open in the Workshop")
+                        .label(crate::i18n::UI_OPEN_IN_THE_WORKSHOP.get())
                         .on_press(
                             "settings.provider_workshop",
                             cx.listener(move |ws, _, window, cx| {

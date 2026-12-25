@@ -231,13 +231,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                             ws.edit_schedule(cx, move |editor| editor.enabled = on);
                         })),
                 )
-                .child(div().body().child("On"))
+                .child(div().body().child(crate::i18n::UI_ON.get()))
                 .child(div().flex_1())
                 .child(
                     Button::new("schedule-cancel")
                         .fit(Height::Form)
                         .ghost()
-                        .label("Cancel")
+                        .label(crate::i18n::UI_CANCEL.get())
                         .on_press(
                             "schedules.cancel",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -247,7 +247,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     Button::new("schedule-save")
                         .fit(Height::Form)
                         .primary()
-                        .label("Save")
+                        .label(crate::i18n::UI_SAVE.get())
                         .on_press(
                             "schedules.save",
                             cx.listener(|ws, _, _, cx| ws.submit_schedule(cx)),
@@ -266,7 +266,7 @@ impl Workspace {
         let prompt_text = task.as_ref().map(|t| t.prompt.clone()).unwrap_or_default();
         let prompt = cx.new(|cx| {
             let mut state = TextareaState::new(window, cx)
-                .placeholder("Look through the open issues and sum up what changed today.");
+                .placeholder(crate::i18n::UI_LOOK_THROUGH_THE_OPEN_ISSUES_AND_SUM.get());
             state.set_value(prompt_text, window, cx);
             state
         });

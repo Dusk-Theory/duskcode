@@ -66,7 +66,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     Button::new("report-seen")
                         .fit(Height::Inline)
                         .ghost()
-                        .label("Got it")
+                        .label(crate::i18n::UI_GOT_IT.get())
                         .on_press(
                             "schedules.report_seen",
                             cx.listener(|_, _, _, cx| {
@@ -108,7 +108,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     Button::new(("report-open", index))
                         .fit(Height::Inline)
                         .outline()
-                        .label("Open")
+                        .label(crate::i18n::UI_OPEN.get())
                         .on_press(
                             "schedules.report_open",
                             cx.listener(move |ws, _, _, cx| {

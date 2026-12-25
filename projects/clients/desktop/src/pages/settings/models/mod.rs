@@ -29,7 +29,7 @@ pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .flex_col()
                 .gap_3()
                 .child(super::ai::section(
-                    "Language models",
+                    crate::i18n::UI_LANGUAGE_MODELS.get(),
                     "What new chats start with. Each chat keeps its own model and effort; \
                      change them for one chat from its message box.",
                     cx,
@@ -67,11 +67,11 @@ pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                                             Button::new("model-use")
                                                 .fit(Height::Form)
                                                 .outline()
-                                                .label("Use")
+                                                .label(crate::i18n::UI_USE.get())
                                                 .on_press(
                                                     "settings.model_use",
-                                                    cx.listener(|ws, _, _, cx| {
-                                                        ws.use_typed_model(cx)
+                                                    cx.listener(|ws, _, window, cx| {
+                                                        ws.use_typed_model(window, cx)
                                                     }),
                                                 ),
                                         ),
@@ -167,13 +167,13 @@ impl Workspace {
     }
 
     /// A model the provider does not list, typed as provider/model.
-    pub fn use_typed_model(&mut self, cx: &mut Context<Self>) {
+    pub fn use_typed_model(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let name = self.model_input.read(cx).value().trim().to_owned();
-        if name
-            .split_once('/')
-            .is_none_or(|(p, m)| p.is_empty() || m.is_empty())
-        {
-            self.fail(anyhow::anyhow!("write the model as provider/model"), cx);
+        if !dusk_protocol::config::is_model_name(&name) {
+            self.fail(
+                anyhow::anyhow!(crate::i18n::UI_WRITE_THE_MODEL_AS_PROVIDER_MODEL.get()),
+                cx,
+            );
             return;
         }
         if self.typed_reserved(&name) {
@@ -182,6 +182,9 @@ impl Workspace {
                 cx,
             );
             return;
+        }
+        if self.picker == Some(crate::workspace::Picker::Model) {
+            self.leave_models_search(window, cx);
         }
         self.choose_model(name, cx);
     }

@@ -33,9 +33,9 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
     if page == SettingsPage::Usage {
         let body = body
             .child(usage::render(ws, cx))
-            .child(div().title().child("This device"));
+            .child(div().title().child(crate::i18n::UI_THIS_DEVICE.get()));
         let Some(report) = &ws.system else {
-            return body.child(widgets::muted("Measuring...", cx).px_0());
+            return body.child(widgets::muted(crate::i18n::UI_MEASURING.get(), cx).px_0());
         };
         let mut tiles = div().flex().flex_row().flex_wrap().gap_3();
         if let (Some(own), Some(total)) = (report.process, report.total()) {
@@ -93,7 +93,11 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .child(widgets::caption("On disk", cx).px_0().pt_0())
+                    .child(
+                        widgets::caption(crate::i18n::UI_ON_DISK.get(), cx)
+                            .px_0()
+                            .pt_0(),
+                    )
                     .child(disk),
             )
             .child(
@@ -106,7 +110,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                             .fit(Height::Form)
                             .outline()
                             .icon(IconName::RefreshCw)
-                            .label("Measure again")
+                            .label(crate::i18n::UI_MEASURE_AGAIN.get())
                             .on_press(
                                 "settings.usage_refresh",
                                 cx.listener(|ws, _, _, cx| ws.load_page(SettingsPage::Usage, cx)),
@@ -117,8 +121,10 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                             .fit(Height::Form)
                             .outline()
                             .icon(IconName::Folder)
-                            .label("Show in Finder")
-                            .tooltip("The folder with the database, pictures and logs")
+                            .label(crate::i18n::UI_SHOW_IN_FINDER.get())
+                            .tooltip(
+                                crate::i18n::UI_THE_FOLDER_WITH_THE_DATABASE_PICTURES_AND.get(),
+                            )
                             .on_press(
                                 "settings.usage_reveal",
                                 cx.listener(|ws, _, _, cx| ws.reveal_data(cx)),
@@ -129,8 +135,8 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                             .fit(Height::Form)
                             .ghost()
                             .icon(IconName::Delete)
-                            .label("Clear logs")
-                            .tooltip("Empties the log files; chats and pictures stay")
+                            .label(crate::i18n::UI_CLEAR_LOGS.get())
+                            .tooltip(crate::i18n::UI_EMPTIES_THE_LOG_FILES_CHATS_AND_PICTURES.get())
                             .disabled(report.logs_bytes == 0)
                             .on_press(
                                 "settings.clear_logs",
@@ -140,7 +146,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
             );
     }
     let Some(update) = &ws.update else {
-        return body.child(widgets::muted("Asking GitHub...", cx).px_0());
+        return body.child(widgets::muted(crate::i18n::UI_ASKING_GITHUB.get(), cx).px_0());
     };
     let ahead = match (update.newer, update.commits_behind) {
         (false, _) => "Nothing newer on this channel".to_owned(),
@@ -173,7 +179,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                     .fit(Height::Form)
                     .outline()
                     .icon(IconName::RefreshCw)
-                    .label("Check again")
+                    .label(crate::i18n::UI_CHECK_AGAIN.get())
                     .on_press(
                         "settings.update_check",
                         cx.listener(|ws, _, _, cx| ws.load_page(SettingsPage::Updates, cx)),
@@ -192,7 +198,7 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                     .fit(Height::Form)
                     .outline()
                     .icon(IconName::ExternalLink)
-                    .label("Open")
+                    .label(crate::i18n::UI_OPEN.get())
                     .on_press(
                         "settings.changelog",
                         cx.listener(move |_, _, _, cx| cx.open_url(&notes)),
@@ -288,12 +294,13 @@ pub fn render(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace>) -
                 div()
                     .small()
                     .text_color(muted)
-                    .child("Updates install from the AppImage; this build is not run as one."),
+                    .child(crate::i18n::UI_UPDATES_INSTALL_FROM_THE_APPIMAGE_THIS_BUILD.get()),
             );
         }
         body = body.child(row);
     } else {
-        body = body.child(widgets::muted("This is the newest version.", cx).px_1());
+        body =
+            body.child(widgets::muted(crate::i18n::UI_THIS_IS_THE_NEWEST_VERSION.get(), cx).px_1());
     }
     body
 }

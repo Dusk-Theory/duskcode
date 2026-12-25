@@ -134,7 +134,7 @@ impl Render for StartFailed {
             .child(widgets::heading(title, cx))
             .child(lines(&self.message));
         let quit = Button::new("start-quit")
-            .label("Quit")
+            .label(crate::i18n::UI_QUIT.get())
             .on_press("start.quit", cx.listener(|_, _, _, cx| cx.quit()));
         let buttons = div().flex().gap_3();
         body = match &self.step {
@@ -144,7 +144,7 @@ impl Render for StartFailed {
                         Button::new("start-update")
                             .primary()
                             .icon(IconName::ArrowDown)
-                            .label("Update now")
+                            .label(crate::i18n::UI_UPDATE_NOW.get())
                             .on_press(
                                 "start.update",
                                 cx.listener(|view, _, _, cx| view.update(cx)),
@@ -169,7 +169,7 @@ impl Render for StartFailed {
                             Button::new("start-restart")
                                 .primary()
                                 .icon(IconName::RefreshCw)
-                                .label("Restart")
+                                .label(crate::i18n::UI_RESTART.get())
                                 .on_press("start.restart", cx.listener(|_, _, _, cx| cx.restart())),
                         )
                         .child(quit),

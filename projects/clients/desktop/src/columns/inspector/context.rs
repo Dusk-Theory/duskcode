@@ -13,7 +13,10 @@ use crate::{ui::widgets, workspace::Workspace};
 
 pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let Some(report) = &ws.context else {
-        return div().child(widgets::muted("Open a chat to see its context.", cx));
+        return div().child(widgets::muted(
+            crate::i18n::UI_OPEN_A_CHAT_TO_SEE_ITS_CONTEXT.get(),
+            cx,
+        ));
     };
     let theme = cx.theme();
     let (muted, track, foreground) = (theme.muted_foreground, theme.border, theme.foreground);

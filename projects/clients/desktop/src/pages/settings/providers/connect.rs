@@ -87,7 +87,7 @@ fn header(kind: &ConnectKind, connecting: bool, cx: &mut Context<Workspace>) -> 
                 .ghost()
                 .small()
                 .icon(IconName::ArrowLeft)
-                .tooltip("All kinds of provider")
+                .tooltip(crate::i18n::UI_ALL_KINDS_OF_PROVIDER.get())
                 .on_press(
                     "settings.provider_kinds",
                     cx.listener(|ws, _, window, cx| ws.pick_provider_kind(None, window, cx)),
@@ -192,7 +192,7 @@ fn fields(ws: &Workspace, kind: ConnectKind, cx: &mut Context<Workspace>) -> Div
                             .ghost()
                             .xsmall()
                             .icon(IconName::ExternalLink)
-                            .label("Get a key")
+                            .label(crate::i18n::UI_GET_A_KEY.get())
                             .tooltip(url.clone())
                             .on_press("settings.provider_key_page", move |_, _, cx| {
                                 cx.open_url(&url)
@@ -224,7 +224,7 @@ fn fields(ws: &Workspace, kind: ConnectKind, cx: &mut Context<Workspace>) -> Div
                         .disabled(page.connecting)
                         .ghost()
                         .xsmall()
-                        .label("Check again")
+                        .label(crate::i18n::UI_CHECK_AGAIN.get())
                         .on_press(
                             "settings.provider_check_again",
                             cx.listener(|ws, _, _, cx| ws.check_form_again(cx)),
@@ -263,7 +263,9 @@ fn connected(ws: &Workspace, name: String, alone: bool, cx: &mut Context<Workspa
     let success = theme.success;
     let provider = ws.providers.iter().find(|provider| provider.name == name);
     let models = match (alone, provider) {
-        (false, _) => Some(crate::ui::widgets::muted("Its models are listed above.", cx).p_0()),
+        (false, _) => Some(
+            crate::ui::widgets::muted(crate::i18n::UI_ITS_MODELS_ARE_LISTED_ABOVE.get(), cx).p_0(),
+        ),
         (true, Some(provider)) => super::models::section(ws, provider, cx),
         (true, None) => Some(crate::ui::loading("Asking for its models...", cx)),
     };
@@ -292,7 +294,7 @@ fn connected(ws: &Workspace, name: String, alone: bool, cx: &mut Context<Workspa
                     Button::new("provider-connect-another")
                         .fit(Height::Form)
                         .outline()
-                        .label("Connect another")
+                        .label(crate::i18n::UI_CONNECT_ANOTHER.get())
                         .on_press(
                             "settings.provider_connect_another",
                             cx.listener(|ws, _, window, cx| {
@@ -305,7 +307,7 @@ fn connected(ws: &Workspace, name: String, alone: bool, cx: &mut Context<Workspa
                         Button::new("provider-connect-done")
                             .fit(Height::Form)
                             .primary()
-                            .label("Done")
+                            .label(crate::i18n::UI_DONE.get())
                             .on_press(
                                 "settings.provider_connect_done",
                                 cx.listener(|ws, _, _, cx| ws.close_modal(cx)),

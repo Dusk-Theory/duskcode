@@ -44,6 +44,7 @@ pub fn render(ws: &Workspace, width: f32, window: &mut Window, cx: &mut Context<
         .flex()
         .flex_col()
         .pt_2()
+        .rounded_tl_xl()
         .bg(linear_gradient(
             165.,
             linear_color_stop(panel.blend(theme.foreground.opacity(0.026)), 0.),
@@ -98,7 +99,7 @@ fn head(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     div()
                         .body()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("New chat"),
+                        .child(crate::i18n::UI_NEW_CHAT.get()),
                 )
                 .tooltip(|window, cx| Tooltip::new("A chat outside the projects").build(window, cx))
                 .on_press(
@@ -247,8 +248,18 @@ fn switch(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> D
                 .rounded(px(crate::ui::radius::M))
                 .p_0p5()
                 .bg(crate::columns::rail::color(cx))
-                .child(word("chats-by-project", "By project", Order::Project, cx))
-                .child(word("chats-by-recent", "Recent", Order::Recent, cx)),
+                .child(word(
+                    "chats-by-project",
+                    crate::i18n::UI_BY_PROJECT.get(),
+                    Order::Project,
+                    cx,
+                ))
+                .child(word(
+                    "chats-by-recent",
+                    crate::i18n::UI_RECENT.get(),
+                    Order::Recent,
+                    cx,
+                )),
         )
         .child(
             div()
@@ -261,7 +272,7 @@ fn switch(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> D
                     tool(
                         "add-project",
                         IconName::Plus.path(),
-                        "Add a project",
+                        crate::i18n::UI_ADD_A_PROJECT.get(),
                         false,
                         cx,
                     )
@@ -317,11 +328,11 @@ fn pinned(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
     if pinned.is_empty() {
         return None;
     }
-    let mut list = div()
-        .flex()
-        .flex_col()
-        .gap_0p5()
-        .child(widgets::caption("Pinned", cx).px_3().pt_3());
+    let mut list = div().flex().flex_col().gap_0p5().child(
+        widgets::caption(crate::i18n::UI_PINNED.get(), cx)
+            .px_3()
+            .pt_3(),
+    );
     for thread in &pinned {
         list = list.child(threads::chat_row(
             ws,

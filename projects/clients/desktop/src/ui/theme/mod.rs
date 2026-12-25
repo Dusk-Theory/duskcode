@@ -31,6 +31,7 @@ pub enum SkyStyle {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
+    pub language: crate::i18n::Language,
     /// The id of the theme last shown: the window opens in it before the core answers,
     /// then follows the core's `appearance.theme`.
     pub theme: String,
@@ -88,6 +89,7 @@ pub struct Prefs {
 impl Default for Prefs {
     fn default() -> Self {
         Self {
+            language: Default::default(),
             theme: themes::DEFAULT.to_owned(),
             font: None,
             font_size: 16.,
@@ -136,6 +138,7 @@ pub fn init(file: PathBuf, cx: &mut App) {
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default();
+    crate::i18n::select(prefs.language);
     prefs.layout = prefs.layout.refreshed();
     // Builds before the shared catalogue kept the palette's name here.
     let legacy = themes::legacy(&prefs.theme);
@@ -161,6 +164,7 @@ pub fn prefs(cx: &App) -> &Prefs {
 /// Changes the preferences, applies them and keeps them.
 pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     edit(&mut cx.global_mut::<Stored>().prefs);
+    crate::i18n::select(prefs(cx).language);
     apply(cx);
     let stored = cx.global::<Stored>();
     let saved = serde_json::to_string_pretty(&stored.prefs)

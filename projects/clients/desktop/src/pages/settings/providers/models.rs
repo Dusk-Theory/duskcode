@@ -65,7 +65,12 @@ pub fn section(
         },
         hint,
     ))
-    .child(div().flex_1().small().child("Models in More models"))
+    .child(
+        div()
+            .flex_1()
+            .small()
+            .child(crate::i18n::UI_MODELS_IN_MORE_MODELS.get()),
+    )
     .child(
         div()
             .small()
@@ -117,7 +122,7 @@ pub fn section(
                     div().flex_1().min_w_0().child(
                         Input::new(&ws.providers_page.models_filter)
                             .fit(Height::Inline)
-                            .aria_label("Find a model"),
+                            .aria_label(crate::i18n::UI_FIND_A_MODEL.get()),
                     ),
                 )
             })
@@ -158,7 +163,7 @@ pub fn section(
         // The wheel over the list moves the list, not the page under it.
         .occlude();
     if listed.is_empty() {
-        list = list.child(widgets::muted("No models match", cx));
+        list = list.child(widgets::muted(crate::i18n::UI_NO_MODELS_MATCH.get(), cx));
     }
     for model in listed {
         let on = !provider.is_hidden(&model.id);

@@ -123,7 +123,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .fit(Height::Compact)
                 .ghost()
                 .icon(IconName::ArrowLeft)
-                .label("Back")
+                .label(crate::i18n::UI_BACK.get())
                 .on_press("viewer.back", cx.listener(|ws, _, _, cx| ws.close_file(cx))),
         )
         .child(
@@ -137,13 +137,18 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         // Unsaved work says so beside the name, and has its two ways out next to it.
         .when(ws.file.dirty, |header| {
             header
-                .child(div().meta().text_color(theme.warning).child("Unsaved"))
+                .child(
+                    div()
+                        .meta()
+                        .text_color(theme.warning)
+                        .child(crate::i18n::UI_UNSAVED.get()),
+                )
                 .child(
                     Button::new("file-discard")
                         .fit(Height::Compact)
                         .ghost()
-                        .label("Discard")
-                        .tooltip("Go back to the file as it is on disk")
+                        .label(crate::i18n::UI_DISCARD.get())
+                        .tooltip(crate::i18n::UI_GO_BACK_TO_THE_FILE_AS_IT.get())
                         .on_press(
                             "viewer.discard",
                             cx.listener(|ws, _, _, cx| ws.discard_file(cx)),
@@ -156,7 +161,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .primary()
                 .label(if ws.file.saving { "Saving..." } else { "Save" })
                 .disabled(!ws.file.dirty || ws.file.saving)
-                .tooltip("Save the file")
+                .tooltip(crate::i18n::UI_SAVE_THE_FILE.get())
                 .on_press("viewer.save", cx.listener(|ws, _, _, cx| ws.save_file(cx))),
         )
         .child(div().meta().text_color(muted).child(match ws.file.load {
@@ -168,7 +173,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .fit_square(Height::Compact)
                 .ghost()
                 .icon(clipboard::icon(&copy_id, cx))
-                .tooltip("Copy the path")
+                .tooltip(crate::i18n::UI_COPY_THE_PATH.get())
                 .on_press("viewer.copy_path", move |_, _, cx| {
                     clipboard::copy(&copy_id, copied.clone(), cx)
                 }),
@@ -178,7 +183,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .fit_square(Height::Compact)
                 .ghost()
                 .icon(IconName::ExternalLink)
-                .tooltip("Open in the system")
+                .tooltip(crate::i18n::UI_OPEN_IN_THE_SYSTEM.get())
                 .on_press(
                     "viewer.open_external",
                     cx.listener(move |_, _, _, cx| cx.open_with_system(&path)),
@@ -196,7 +201,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             .into_any_element(),
         _ => div()
             .flex_1()
-            .child(widgets::muted("Reading the file...", cx))
+            .child(widgets::muted(crate::i18n::UI_READING_THE_FILE.get(), cx))
             .into_any_element(),
     };
     div()

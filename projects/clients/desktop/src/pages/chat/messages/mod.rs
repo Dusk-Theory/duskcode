@@ -12,7 +12,7 @@
 
 mod block;
 mod command;
-mod error_row;
+pub(crate) mod error_row;
 mod feedback;
 mod pictures;
 mod row;
@@ -87,7 +87,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         // Read again, the chat may be the one the rows were built from: they are not its
         // rows until it is drawn.
         ws.rows_key = None;
-        return widgets::muted("Opening...", cx).into_any_element();
+        return widgets::muted(crate::i18n::UI_OPENING.get(), cx).into_any_element();
     };
     // The rows change only with the chat's shape: streamed text and timers keep them.
     let mut key = (shown.clone(), chat.shape(), chat.working, held);
@@ -459,11 +459,15 @@ fn sync(
         ws.held_fold = None;
         return;
     }
+    // A scroll frame reuses the same row buffer. Avoid three full history scans.
+    if !fresh && changed_from.is_none() && !ws.measure_again {
+        return;
+    }
     // Rows kept from the last frame are the rows the list has.
     let previous = if fresh { ws.rows.as_slice() } else { rows };
     // Rows only added at the end leave the ones above as they were drawn; any other
     // change, as going back to a message, may put other words under the same row.
-    if !rows.starts_with(&previous[..previous.len().saturating_sub(1)]) {
+    if fresh && !rows.starts_with(&previous[..previous.len().saturating_sub(1)]) {
         ws.warm = Warm::default();
     }
     sync_list(
@@ -487,17 +491,26 @@ pub(crate) fn sync_list(
     let reading = (!list.is_following_tail()).then(|| list.logical_scroll_top());
     let old = list.item_count();
     let same = old.min(rows.len());
-    let changed = previous.iter().zip(rows).position(|(a, b)| a != b);
-    let structural = previous
-        .iter()
-        .zip(rows)
-        .position(|(a, b)| match (*a, *b) {
-            (Row::Item(a), Row::Item(b)) => a != b,
-            (Row::Activity { start: a, .. }, Row::Activity { start: b, .. }) => a != b,
-            (Row::Working, Row::Working) => false,
-            _ => true,
-        })
-        .or_else(|| (old != rows.len()).then_some(same));
+    let identical = std::ptr::eq(previous, rows);
+    let changed = if identical {
+        None
+    } else {
+        previous.iter().zip(rows).position(|(a, b)| a != b)
+    };
+    let structural = if identical {
+        None
+    } else {
+        previous
+            .iter()
+            .zip(rows)
+            .position(|(a, b)| match (*a, *b) {
+                (Row::Item(a), Row::Item(b)) => a != b,
+                (Row::Activity { start: a, .. }, Row::Activity { start: b, .. }) => a != b,
+                (Row::Working, Row::Working) => false,
+                _ => true,
+            })
+            .or_else(|| (old != rows.len()).then_some(same))
+    };
     let content = changed_from.and_then(|index| {
         rows.iter().position(|row| match *row {
             Row::Item(at) => at >= index,

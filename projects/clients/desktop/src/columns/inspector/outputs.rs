@@ -78,7 +78,7 @@ pub fn outputs(ws: &Workspace) -> Vec<Output> {
 pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let all = outputs(ws);
     if all.is_empty() {
-        return div().child(widgets::muted("No outputs yet", cx));
+        return div().child(widgets::muted(crate::i18n::UI_NO_OUTPUTS_YET.get(), cx));
     }
     let muted = cx.theme().muted_foreground;
     let unfolded = ws.unfolded_modules.contains(&Right::Outputs);

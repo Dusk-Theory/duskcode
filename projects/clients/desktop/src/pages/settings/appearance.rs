@@ -3,7 +3,7 @@
 use crate::ui::Reported;
 use gpui_kit::{
     component::{
-        ActiveTheme, Colorize, IconName, Sizable,
+        ActiveTheme, Colorize, Disableable, IconName, Sizable,
         button::Button,
         input::Input,
         menu::{DropdownMenu, PopupMenuItem},
@@ -97,7 +97,11 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .items_center()
                 .justify_between()
                 .gap_2()
-                .child(div().body().child(SettingRow::InterfaceFont.label()))
+                .child(
+                    div()
+                        .body()
+                        .child(crate::i18n::shared(SettingRow::InterfaceFont.label())),
+                )
                 .child(
                     div()
                         .small()
@@ -109,7 +113,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             Input::new(&ws.font_search)
                 .fit(Height::Form)
                 .large()
-                .aria_label("Find a font"),
+                .aria_label(crate::i18n::UI_FIND_A_FONT.get()),
         )
         .child(fonts);
     let font_controls = super::marks::mark(ws, SettingRow::InterfaceFont, font_controls, cx);
@@ -120,16 +124,55 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         .flex_col()
         .gap_4()
         .child(
-            section("Theme", "", cx)
+            section(crate::i18n::UI_LANGUAGE.get(), "", cx).child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .children(
+                        crate::i18n::LANGUAGES
+                            .iter()
+                            .copied()
+                            .map(|(language, label)| {
+                                Button::new(label)
+                                    .outline()
+                                    .label(label)
+                                    .disabled(language == prefs.language)
+                                    .on_click(cx.listener(move |ws, _, window, cx| {
+                                        theme::change(cx, |prefs| prefs.language = language);
+                                        for (field, key) in [
+                                            (&ws.models_search, crate::i18n::UI_SEARCH_MODELS),
+                                            (
+                                                &ws.search,
+                                                crate::i18n::UI_FIND_A_CHAT_BY_ITS_TITLE_OR,
+                                            ),
+                                            (&ws.font_search, crate::i18n::UI_FIND_A_FONT),
+                                            (&ws.shelf_search, crate::i18n::UI_SEARCH),
+                                            (
+                                                &ws.settings_find.query,
+                                                crate::i18n::UI_SEARCH_SETTINGS,
+                                            ),
+                                        ] {
+                                            field.update(cx, |input, cx| {
+                                                input.set_placeholder(key.get(), window, cx)
+                                            });
+                                        }
+                                        cx.notify();
+                                    }))
+                            }),
+                    ),
+            ),
+        )
+        .child(
+            section(crate::i18n::UI_THEME.get(), "", cx)
                 .child(themes)
                 .child(
                     div().child(
                         Button::new("other-themes")
                             .compact()
                             .label(if ws.show_all_themes {
-                                "Show fewer"
+                                crate::i18n::UI_SHOW_FEWER.get()
                             } else {
-                                "More themes"
+                                crate::i18n::UI_MORE_THEMES.get()
                             })
                             .on_press(
                                 "settings.themes",
@@ -143,7 +186,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .child(interface_row(ws, cx)),
         )
         .child(
-            section("Atmosphere", "", cx)
+            section(crate::i18n::UI_ATMOSPHERE.get(), "", cx)
                 .child(type_size(
                     ws,
                     SettingRow::Sky,
@@ -228,7 +271,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         )
         .child(
             // Kept in the core's config, so the browser client follows the same switch.
-            section("Chat", "", cx)
+            section(crate::i18n::UI_CHAT.get(), "", cx)
                 .child(type_size(
                     ws,
                     SettingRow::EditDiffs,
@@ -302,7 +345,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 )),
         )
         .child(
-            section("Typography", "", cx)
+            section(crate::i18n::UI_TYPOGRAPHY.get(), "", cx)
                 .child(type_size(
                     ws,
                     SettingRow::InterfaceSize,
@@ -328,7 +371,7 @@ fn time_format(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .outline()
         .label(current.label())
         .dropdown_caret(true)
-        .tooltip("How times in the chat are written")
+        .tooltip(crate::i18n::UI_HOW_TIMES_IN_THE_CHAT_ARE_WRITTEN.get())
         .dropdown_menu(move |mut menu, _, _| {
             for format in TimeFormat::ALL {
                 let workspace = workspace.clone();
@@ -366,12 +409,12 @@ fn interface_row(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .flex()
                 .flex_col()
                 .gap_0p5()
-                .child(div().body().child("Interface"))
+                .child(div().body().child(crate::i18n::UI_INTERFACE.get()))
                 .child(
                     div()
                         .small()
                         .text_color(section_hint_color(cx))
-                        .child("Choose the default window or a plugin interface."),
+                        .child(crate::i18n::UI_CHOOSE_THE_DEFAULT_WINDOW_OR_A_PLUGIN.get()),
                 ),
         )
         .child(crate::interface::picker::button(ws, cx))
@@ -506,7 +549,7 @@ fn type_size(ws: &Workspace, row: SettingRow, control: Div, cx: &mut Context<Wor
                         .flex_row()
                         .items_center()
                         .gap_2()
-                        .child(div().body().child(row.label()))
+                        .child(div().body().child(crate::i18n::shared(row.label())))
                         .children(
                             super::marks::changed(ws, row)
                                 .then(|| div().size(px(6.)).rounded_full().bg(cx.theme().primary)),
@@ -516,7 +559,7 @@ fn type_size(ws: &Workspace, row: SettingRow, control: Div, cx: &mut Context<Wor
                     div()
                         .small()
                         .text_color(section_hint_color(cx))
-                        .child(row.hint()),
+                        .child(crate::i18n::shared(row.hint())),
                 ),
         )
         .child(

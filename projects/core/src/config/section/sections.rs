@@ -189,7 +189,7 @@ pub struct Limits {
     pub auto_compact_percent: u64,
     /// Whether the context is also compacted between turns once it passes 60% of the input
     /// limit, so the summary is written in the pause and not in the middle of a turn.
-    #[serde(default = "yes")]
+    #[serde(default)]
     pub compact_early: bool,
     /// Whether the output of a command whose program is known (cargo, pytest, npm, git
     /// transfers) is sent with passing tests, progress and repeats left out, and a note
@@ -307,7 +307,7 @@ impl Default for Limits {
             compact_tail_tokens: default_compact_tail_tokens(),
             auto_compact: true,
             auto_compact_percent: default_auto_compact_percent(),
-            compact_early: true,
+            compact_early: false,
             shape_output: true,
             rerun_hint: true,
             project_graph: true,

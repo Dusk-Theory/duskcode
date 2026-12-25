@@ -100,7 +100,7 @@ pub fn render(
                 .child(
                     widgets::menu_item("menu-rename", cx)
                         .child(widgets::icon(IconName::Replace, muted))
-                        .child("Rename")
+                        .child(crate::i18n::UI_RENAME.get())
                         .on_press(
                             "chat.rename",
                             cx.listener(move |ws, _, window, cx| {
@@ -120,7 +120,7 @@ pub fn render(
                 .child(
                     widgets::menu_item("menu-link", cx)
                         .child(widgets::icon(IconName::Copy, muted))
-                        .child("Copy link")
+                        .child(crate::i18n::UI_COPY_LINK.get())
                         .on_press(
                             "chat.copy_link",
                             cx.listener(move |ws, _, _, cx| {
@@ -133,7 +133,7 @@ pub fn render(
                 .child(
                     widgets::menu_item("menu-schedule", cx)
                         .child(widgets::icon(IconName::Calendar, muted))
-                        .child("Schedule a task...")
+                        .child(crate::i18n::UI_SCHEDULE_A_TASK.get())
                         .on_press(
                             "chat.schedule",
                             cx.listener(|ws, _, window, cx| {
@@ -147,7 +147,7 @@ pub fn render(
                     menu.child(
                         widgets::menu_item("menu-plan", cx)
                             .child(widgets::icon(IconName::Map, muted))
-                            .child("Show the plan")
+                            .child(crate::i18n::UI_SHOW_THE_PLAN.get())
                             .on_press(
                                 "chat.show_plan",
                                 cx.listener(|ws, _, _, cx| {
@@ -164,7 +164,7 @@ pub fn render(
                                 Icon::default().path(crate::ui::icons::ARCHIVE),
                                 muted,
                             ))
-                            .child("Archive")
+                            .child(crate::i18n::UI_ARCHIVE.get())
                             .on_press(
                                 "chat.archive",
                                 cx.listener(move |ws, _, _, cx| ws.archive_chat(&archive, cx)),
@@ -205,7 +205,7 @@ pub fn render(
                         menu.child(
                             widgets::menu_item("menu-plugins-more", cx)
                                 .child(widgets::icon(IconName::Ellipsis, muted))
-                                .child("More plugin buttons")
+                                .child(crate::i18n::UI_MORE_PLUGIN_BUTTONS.get())
                                 .on_press(
                                     "chat.more_plugin_buttons",
                                     cx.listener(|ws, _, _, cx| {
@@ -222,7 +222,7 @@ pub fn render(
                     widgets::menu_item("menu-delete", cx)
                         .text_color(theme.danger)
                         .child(widgets::icon(IconName::Delete, theme.danger))
-                        .child("Delete")
+                        .child(crate::i18n::UI_DELETE.get())
                         .on_press(
                             "chat.delete",
                             cx.listener(move |ws, _, _, cx| ws.ask_delete(&delete, cx)),
@@ -254,7 +254,7 @@ pub fn rename(title: &Entity<InputState>, cx: &mut Context<Workspace>) -> Div {
                     Button::new("rename-cancel")
                         .fit(Height::Form)
                         .ghost()
-                        .label("Cancel")
+                        .label(crate::i18n::UI_CANCEL.get())
                         .on_press(
                             "chat.rename_cancel",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -264,7 +264,7 @@ pub fn rename(title: &Entity<InputState>, cx: &mut Context<Workspace>) -> Div {
                     Button::new("rename-save")
                         .fit(Height::Form)
                         .primary()
-                        .label("Rename")
+                        .label(crate::i18n::UI_RENAME.get())
                         .on_press(
                             "chat.rename_save",
                             cx.listener(|ws, _, _, cx| ws.rename_chat(cx)),
@@ -296,13 +296,13 @@ pub fn delete(title: &str, cx: &mut Context<Workspace>) -> Div {
                 .child(
                     Button::new("delete-cancel").fit(Height::Form)
                         .ghost()
-                        .label("Keep it")
+                        .label(crate::i18n::UI_KEEP_IT.get())
                         .on_press("chat.delete_keep", cx.listener(|ws, _, _, cx| ws.close_modal(cx))),
                 )
                 .child(
                     Button::new("delete-confirm").fit(Height::Form)
                         .danger()
-                        .label("Delete for good")
+                        .label(crate::i18n::UI_DELETE_FOR_GOOD.get())
                         .on_press("chat.delete_confirm", cx.listener(|ws, _, _, cx| ws.delete_chat(cx))),
                 ),
         )
@@ -325,7 +325,7 @@ pub fn delete_file(path: &std::path::Path, cx: &mut Context<Workspace>) -> Div {
             div()
                 .small()
                 .text_color(muted)
-                .child("The file is removed from the disk. This cannot be undone."),
+                .child(crate::i18n::UI_THE_FILE_IS_REMOVED_FROM_THE_DISK.get()),
         )
         .child(
             div()
@@ -337,7 +337,7 @@ pub fn delete_file(path: &std::path::Path, cx: &mut Context<Workspace>) -> Div {
                     Button::new("file-keep")
                         .fit(Height::Form)
                         .ghost()
-                        .label("Keep it")
+                        .label(crate::i18n::UI_KEEP_IT.get())
                         .on_press(
                             "artifacts.delete_keep",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -347,7 +347,7 @@ pub fn delete_file(path: &std::path::Path, cx: &mut Context<Workspace>) -> Div {
                     Button::new("file-delete")
                         .fit(Height::Form)
                         .danger()
-                        .label("Delete")
+                        .label(crate::i18n::UI_DELETE.get())
                         .on_press(
                             "artifacts.delete_confirm",
                             cx.listener(|ws, _, _, cx| ws.delete_file(cx)),
@@ -371,7 +371,7 @@ pub fn delete_files(count: usize, cx: &mut Context<Workspace>) -> Div {
             div()
                 .small()
                 .text_color(muted)
-                .child("They are removed from the disk. This cannot be undone."),
+                .child(crate::i18n::UI_THEY_ARE_REMOVED_FROM_THE_DISK_THIS.get()),
         )
         .child(
             div()
@@ -383,7 +383,7 @@ pub fn delete_files(count: usize, cx: &mut Context<Workspace>) -> Div {
                     Button::new("files-keep")
                         .fit(Height::Form)
                         .ghost()
-                        .label("Keep them")
+                        .label(crate::i18n::UI_KEEP_THEM.get())
                         .on_press(
                             "artifacts.delete_all_keep",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),

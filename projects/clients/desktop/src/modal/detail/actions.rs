@@ -51,7 +51,7 @@ pub(super) fn remove(ws: &Workspace, detail: &Detail, cx: &mut Context<Workspace
                     .fit(Height::Form)
                     .danger()
                     .outline()
-                    .label("Remove")
+                    .label(crate::i18n::UI_REMOVE.get())
                     .on_press(
                         "detail.remove",
                         cx.listener(move |ws, _, window, cx| {
@@ -78,7 +78,7 @@ impl Workspace {
                 let input = cx.new(|cx| {
                     InputState::new(window, cx)
                         .masked(true)
-                        .placeholder("Value")
+                        .placeholder(crate::i18n::UI_VALUE.get())
                 });
                 (key, input)
             })

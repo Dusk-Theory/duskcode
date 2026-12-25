@@ -136,19 +136,17 @@ pub fn render(from: Option<&str>, cx: &mut Context<Workspace>) -> Div {
         body = body.child(group);
     }
     if notes.is_empty() {
-        body = body.child(
-            div()
-                .flex()
-                .justify_center()
-                .child(widgets::muted("This build has no release notes yet.", cx)),
-        );
+        body = body.child(div().flex().justify_center().child(widgets::muted(
+            crate::i18n::UI_THIS_BUILD_HAS_NO_RELEASE_NOTES_YET.get(),
+            cx,
+        )));
     }
     body.child(
         div().flex().flex_row().justify_end().child(
             Button::new("whats-new-done")
                 .fit(Height::Form)
                 .primary()
-                .label("Done")
+                .label(crate::i18n::UI_DONE.get())
                 .on_press(
                     "whats_new.done",
                     cx.listener(|ws, _, _, cx| ws.close_modal(cx)),

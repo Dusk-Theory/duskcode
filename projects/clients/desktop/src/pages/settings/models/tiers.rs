@@ -26,8 +26,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .flex()
         .flex_col()
         .gap_3()
-        .child(super::super::ai::section(
-            "Subagent models",
+        .child(super::super::ai::section(crate::i18n::UI_SUBAGENT_MODELS.get(),
             "The levels an agent can give the subagents it asks. A level left unset uses the chat's model.",
             cx,
         ))

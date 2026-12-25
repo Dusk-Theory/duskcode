@@ -169,7 +169,7 @@ impl Workspace {
                                     .ghost()
                                     .small()
                                     .icon(clipboard::icon(&copy_id, cx))
-                                    .tooltip("Copy the message")
+                                    .tooltip(crate::i18n::UI_COPY_THE_MESSAGE.get())
                                     .on_press("chat.copy_message", move |_, _, cx| {
                                         clipboard::copy(&copy_id, copied.to_string(), cx)
                                     }),
@@ -190,7 +190,7 @@ impl Workspace {
                                     .ghost()
                                     .small()
                                     .icon(IconName::Undo2)
-                                    .tooltip("Go back to this message")
+                                    .tooltip(crate::i18n::UI_GO_BACK_TO_THIS_MESSAGE.get())
                                     .on_press(
                                         "chat.rollback",
                                         cx.listener(move |ws, _, _, cx| {
@@ -345,7 +345,7 @@ impl Workspace {
                                         .ghost()
                                         .small()
                                         .icon(clipboard::icon(&copy_id, cx))
-                                        .tooltip("Copy the answer")
+                                        .tooltip(crate::i18n::UI_COPY_THE_ANSWER.get())
                                         .on_press("chat.copy_answer", move |_, _, cx| {
                                             clipboard::copy(&copy_id, copied.clone(), cx)
                                         }),
@@ -414,7 +414,7 @@ impl Workspace {
                         // again, and only while no turn runs.
                         let last = at + 1 == chat.items.len() && !chat.working;
                         let again = (last && chat.last_sent().is_some()).then(|| shown.clone());
-                        error_row(&key, text, again, cx)
+                        error_row(self, &key, text, again, cx)
                     }
                     Item::Suggestion(card) => {
                         crate::pages::customize::plugins::workshop::suggested::render(

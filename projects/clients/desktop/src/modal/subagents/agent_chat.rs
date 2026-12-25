@@ -73,10 +73,18 @@ pub fn render(
         .get_mut(shown)
         .and_then(|chat| chat.agent_chats.get_mut(agent))
     else {
-        return column.child(div().p_5().child(widgets::muted("Loading...", cx)));
+        return column.child(
+            div()
+                .p_5()
+                .child(widgets::muted(crate::i18n::UI_LOADING.get(), cx)),
+        );
     };
     if chat.items.is_empty() {
-        return column.child(div().p_5().child(widgets::muted("Nothing yet.", cx)));
+        return column.child(
+            div()
+                .p_5()
+                .child(widgets::muted(crate::i18n::UI_NOTHING_YET.get(), cx)),
+        );
     }
     // The rows change only with the chat's shape: streamed text and timers keep them.
     let key = (chat.shape(), chat.working);
@@ -218,7 +226,7 @@ fn agent_item(
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
     let theme = cx.theme();
-    let (muted, surface, danger) = (theme.muted_foreground, theme.muted, theme.danger);
+    let (muted, surface) = (theme.muted_foreground, theme.muted);
     let texts = &ws.agent_list.texts;
     let at = match row {
         Row::Item(at) => at,
@@ -365,22 +373,13 @@ fn agent_item(
             notice(&key("notice"), div().meta().text_color(muted), text, cx).into_any_element()
         }
         // What went wrong must not read as one more quiet note.
-        Item::Error(text) => div()
-            .group(group.clone())
-            .child(copy(text, cx))
-            .px_3()
-            .py_2()
-            .rounded(px(crate::ui::radius::M))
-            .bg(danger.opacity(0.1))
-            .small()
-            .text_color(danger)
-            .child(selectable(
-                format!("agent-error-{agent}-{at}"),
-                text,
-                false,
-                cx,
-            ))
-            .into_any_element(),
+        Item::Error(text) => crate::pages::chat::messages::error_row::error_row(
+            ws,
+            &format!("agent-{agent}-{at}"),
+            text,
+            None,
+            cx,
+        ),
     }
 }
 
@@ -415,8 +414,8 @@ fn head(ws: &Workspace, agent: &str, cx: &mut Context<Workspace>) -> Option<Div>
             Button::new("agent-chat-stop")
                 .fit(Height::Compact)
                 .danger()
-                .label("Stop")
-                .tooltip("Stop this agent; the others go on")
+                .label(crate::i18n::UI_STOP.get())
+                .tooltip(crate::i18n::UI_STOP_THIS_AGENT_THE_OTHERS_GO_ON.get())
                 .on_press(
                     "subagents.stop",
                     cx.listener(move |ws, _, _, cx| ws.stop_agent(&id, cx)),
@@ -425,8 +424,8 @@ fn head(ws: &Workspace, agent: &str, cx: &mut Context<Workspace>) -> Option<Div>
             Button::new("agent-chat-clear")
                 .fit(Height::Compact)
                 .ghost()
-                .label("Clear")
-                .tooltip("Take it off the list of subagents")
+                .label(crate::i18n::UI_CLEAR.get())
+                .tooltip(crate::i18n::UI_TAKE_IT_OFF_THE_LIST_OF_SUBAGENTS.get())
                 .on_press(
                     "subagents.clear",
                     cx.listener(move |ws, _, _, cx| ws.clear_agents(Some(&id), cx)),

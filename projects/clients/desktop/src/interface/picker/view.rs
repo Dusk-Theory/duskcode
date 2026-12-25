@@ -9,7 +9,7 @@ pub fn button(ws: &Workspace, cx: &mut Context<Workspace>) -> Button {
         .outline()
         .label(current_title(ws, cx))
         .dropdown_caret(true)
-        .tooltip("Choose the interface the app opens with")
+        .tooltip(crate::i18n::UI_CHOOSE_THE_INTERFACE_THE_APP_OPENS_WITH.get())
         .on_press(
             "settings.interface",
             cx.listener(|ws, _, window, cx| ws.open_interface_picker(window, cx)),
@@ -36,12 +36,19 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         list = list.child(row(ws, index, entry, entry.choice == saved, cx));
     }
     if rows.is_empty() {
-        list = list.child(widgets::muted("No interfaces match", cx));
+        list = list.child(widgets::muted(
+            crate::i18n::UI_NO_INTERFACES_MATCH.get(),
+            cx,
+        ));
     }
     let more = widgets::row("interface-more", ws.interface.at == rows.len(), cx)
         .role(Role::Button)
         .child(widgets::icon(Icon::default().path(icons::STORE), muted))
-        .child(div().flex_1().child("Get more in the Workshop"))
+        .child(
+            div()
+                .flex_1()
+                .child(crate::i18n::UI_GET_MORE_IN_THE_WORKSHOP.get()),
+        )
         .child(widgets::icon(IconName::ChevronRight, muted))
         .on_press(
             "interface.workshop",
@@ -58,7 +65,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 Input::new(&ws.interface.search)
                     .fit(Height::Form)
                     .prefix(widgets::icon(IconName::Search, muted))
-                    .aria_label("Search interfaces"),
+                    .aria_label(crate::i18n::UI_SEARCH_INTERFACES.get()),
             ),
         )
         .child(list)
@@ -99,8 +106,8 @@ fn row(
             Button::new(("interface-open-now", index))
                 .ghost()
                 .small()
-                .label("Open now")
-                .tooltip("Open it beside this window, without a restart")
+                .label(crate::i18n::UI_OPEN_NOW.get())
+                .tooltip(crate::i18n::UI_OPEN_IT_BESIDE_THIS_WINDOW_WITHOUT_A.get())
                 .on_press(
                     "interface.open_now",
                     cx.listener(move |ws, _, _, cx| {
@@ -152,7 +159,12 @@ fn row(
         )
         .children(try_now)
         .when(running, |row| {
-            row.child(div().meta().text_color(muted).child("Open"))
+            row.child(
+                div()
+                    .meta()
+                    .text_color(muted)
+                    .child(crate::i18n::UI_OPEN.get()),
+            )
         })
         .when(current, |row| {
             row.child(widgets::icon(IconName::Check, accent))

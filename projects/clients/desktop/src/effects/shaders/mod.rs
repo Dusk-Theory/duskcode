@@ -192,7 +192,12 @@ pub fn editor(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
             .flex()
             .items_center()
             .gap_2()
-            .child(div().flex_1().body().child("Background shader"))
+            .child(
+                div()
+                    .flex_1()
+                    .body()
+                    .child(crate::i18n::UI_BACKGROUND_SHADER.get()),
+            )
             .child(widgets::muted(
                 if active.is_empty() {
                     "Off".to_string()
@@ -249,7 +254,7 @@ pub fn editor(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
     let mut actions = div().flex().flex_wrap().gap_2().child(
         Button::new("preview-shader")
             .fit(Height::Form)
-            .label("Preview")
+            .label(crate::i18n::UI_PREVIEW.get())
             .on_press(
                 "settings.shader",
                 cx.listener(|ws, _, _, cx| {

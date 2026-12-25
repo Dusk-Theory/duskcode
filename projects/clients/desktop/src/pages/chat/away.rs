@@ -100,7 +100,7 @@ pub fn line(cx: &App) -> Div {
                 .meta()
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(theme.primary)
-                .child("New"),
+                .child(crate::i18n::UI_NEW.get()),
         )
         .child(rule())
 }

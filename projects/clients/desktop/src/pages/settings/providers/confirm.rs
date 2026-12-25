@@ -20,7 +20,7 @@ pub fn confirm_remove_all(cx: &mut Context<Workspace>) -> Div {
         .flex_col()
         .gap_3()
         .p_5()
-        .child("Remove every connected provider?")
+        .child(crate::i18n::UI_REMOVE_EVERY_CONNECTED_PROVIDER.get())
         .child(div().small().text_color(muted).child(
             "Their API keys are forgotten and the chosen model is cleared. Chats stay, but \
              cannot be continued until a provider is connected again.",
@@ -35,7 +35,7 @@ pub fn confirm_remove_all(cx: &mut Context<Workspace>) -> Div {
                     Button::new("providers-cancel")
                         .fit(Height::Form)
                         .ghost()
-                        .label("Cancel")
+                        .label(crate::i18n::UI_CANCEL.get())
                         .on_press(
                             "settings.remove_providers_cancel",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -45,7 +45,7 @@ pub fn confirm_remove_all(cx: &mut Context<Workspace>) -> Div {
                     Button::new("providers-remove-all")
                         .fit(Height::Form)
                         .danger()
-                        .label("Remove all")
+                        .label(crate::i18n::UI_REMOVE_ALL.get())
                         .on_press(
                             "settings.remove_providers_confirm",
                             cx.listener(|ws, _, _, cx| ws.remove_all_providers(cx)),

@@ -38,11 +38,14 @@ fn connect_card(ws: &Workspace, alone: bool, cx: &mut Context<Workspace>) -> Div
                     div()
                         .body()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("Connect a provider"),
+                        .child(crate::i18n::UI_CONNECT_A_PROVIDER.get()),
                 )
-                .child(div().small().text_color(muted).child(
-                    "Several can be connected at once; the model menu lists the models of each.",
-                )),
+                .child(
+                    div()
+                        .small()
+                        .text_color(muted)
+                        .child(crate::i18n::UI_SEVERAL_CAN_BE_CONNECTED_AT_ONCE_THE.get()),
+                ),
         )
         .child(connect::render(ws, alone, cx))
 }

@@ -104,7 +104,7 @@ fn models_heading(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .ghost()
         .small()
         .icon(IconName::Settings)
-        .tooltip("Connect a provider")
+        .tooltip(crate::i18n::UI_CONNECT_A_PROVIDER.get())
         .on_press(
             "composer.connect_provider",
             cx.listener(|ws, _, _, cx| {
@@ -125,7 +125,7 @@ fn models_heading(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .body()
                 .font_weight(FontWeight::SEMIBOLD)
                 .flex_1()
-                .child("Models"),
+                .child(crate::i18n::UI_MODELS.get()),
         )
         .child(more::refresh(ws, cx))
         .child(connect)

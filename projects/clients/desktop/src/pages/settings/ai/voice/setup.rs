@@ -56,7 +56,7 @@ pub fn missing(speech: Speech, cx: &mut Context<Workspace>) -> Div {
                     Button::new("voice-missing-cancel")
                         .fit(Height::Form)
                         .ghost()
-                        .label("Not now")
+                        .label(crate::i18n::UI_NOT_NOW.get())
                         .on_press(
                             "settings.voice_setup_cancel",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -66,7 +66,7 @@ pub fn missing(speech: Speech, cx: &mut Context<Workspace>) -> Div {
                     Button::new("voice-missing-connect")
                         .fit(Height::Form)
                         .primary()
-                        .label("Connect")
+                        .label(crate::i18n::UI_CONNECT.get())
                         .on_press(
                             "settings.voice_setup_connect",
                             cx.listener(|ws, _, _, cx| ws.open_voice_setup(cx)),

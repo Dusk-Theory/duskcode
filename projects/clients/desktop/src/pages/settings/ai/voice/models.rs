@@ -31,7 +31,7 @@ const UV_PAGE: &str = "https://docs.astral.sh/uv/getting-started/installation/";
 
 pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let mut column = div().flex().flex_col().gap_3().child(super::super::section(
-        "Local speech models",
+        crate::i18n::UI_LOCAL_SPEECH_MODELS.get(),
         "Install and run a model on this machine to keep speech processing local.",
         cx,
     ));
@@ -65,7 +65,7 @@ fn need_uv(cx: &mut Context<Workspace>) -> Div {
                         div()
                             .body()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Install uv to use local models"),
+                            .child(crate::i18n::UI_INSTALL_UV_TO_USE_LOCAL_MODELS.get()),
                     )
                     .child(
                         div()
@@ -78,7 +78,7 @@ fn need_uv(cx: &mut Context<Workspace>) -> Div {
                 Button::new("voice-uv-page")
                     .fit(Height::Form)
                     .outline()
-                    .label("How to install uv")
+                    .label(crate::i18n::UI_HOW_TO_INSTALL_UV.get())
                     .on_press(
                         "settings.voice_uv_page",
                         cx.listener(|_, _, _, cx| cx.open_url(UV_PAGE)),
@@ -122,7 +122,12 @@ fn model_card(model: &VoiceModel, uv_found: bool, cx: &mut Context<Workspace>) -
             );
         }
         LocalState::Installed | LocalState::Running if model.in_use => {
-            actions = actions.child(div().small().text_color(muted).child("In use"));
+            actions = actions.child(
+                div()
+                    .small()
+                    .text_color(muted)
+                    .child(crate::i18n::UI_IN_USE.get()),
+            );
         }
         LocalState::Installed | LocalState::Running => {
             let id = id.clone();
@@ -136,7 +141,7 @@ fn model_card(model: &VoiceModel, uv_found: bool, cx: &mut Context<Workspace>) -
             actions = actions.child(
                 button("Cancel", "cancel")
                     .outline()
-                    .tooltip("Stop the install and delete what it made")
+                    .tooltip(crate::i18n::UI_STOP_THE_INSTALL_AND_DELETE_WHAT_IT.get())
                     .on_press(
                         "settings.voice_model_cancel",
                         cx.listener(move |ws, _, _, cx| ws.cancel_voice_model(&id, cx)),
@@ -151,7 +156,7 @@ fn model_card(model: &VoiceModel, uv_found: bool, cx: &mut Context<Workspace>) -
             row.child(
                 button("Remove", "remove")
                     .ghost()
-                    .tooltip("Delete the model and what it downloaded")
+                    .tooltip(crate::i18n::UI_DELETE_THE_MODEL_AND_WHAT_IT_DOWNLOADED.get())
                     .on_press(
                         "settings.voice_model_remove",
                         cx.listener(move |ws, _, _, cx| ws.remove_voice_model(&remove, cx)),
@@ -214,7 +219,7 @@ fn state_line(state: &LocalState, installing: bool, cx: &App) -> Option<Div> {
             div()
                 .small()
                 .text_color(cx.theme().muted_foreground)
-                .child("Installed, not running"),
+                .child(crate::i18n::UI_INSTALLED_NOT_RUNNING.get()),
         ),
         LocalState::Running => Some(Check::Done(Ok("running".into())).line("It is", cx)),
         LocalState::Failed(why) => {

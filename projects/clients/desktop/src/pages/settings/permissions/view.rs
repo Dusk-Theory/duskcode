@@ -39,7 +39,7 @@ pub fn page(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         Button::new("run-setup-again")
             .outline()
             .fit(Height::Form)
-            .label("Run setup again")
+            .label(crate::i18n::UI_RUN_SETUP_AGAIN.get())
             .on_press(
                 "settings.run_setup_again",
                 cx.listener(|ws, _, _, cx| ws.welcome_again(cx)),
@@ -57,7 +57,7 @@ pub fn page(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
 pub fn checklist(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let muted = cx.theme().muted_foreground;
     let Some(report) = &ws.permissions.report else {
-        return div().child(widgets::muted("Checking...", cx).px_0());
+        return div().child(widgets::muted(crate::i18n::UI_CHECKING.get(), cx).px_0());
     };
     let waiting = report.waiting();
     let summary = match waiting {
@@ -167,7 +167,7 @@ fn row(ws: &Workspace, permission: &Permission, cx: &mut Context<Workspace>) -> 
             Button::new(SharedString::from(format!("permission-test-{name}")))
                 .ghost()
                 .fit(Height::Form)
-                .label("Test")
+                .label(crate::i18n::UI_TEST.get())
                 .loading(busy)
                 .disabled(ws.permissions.testing.is_some())
                 .on_press(
@@ -181,7 +181,7 @@ fn row(ws: &Workspace, permission: &Permission, cx: &mut Context<Workspace>) -> 
             Button::new(SharedString::from(format!("permission-relaunch-{name}")))
                 .outline()
                 .fit(Height::Form)
-                .label("Relaunch")
+                .label(crate::i18n::UI_RELAUNCH.get())
                 .on_press(
                     "settings.permission_relaunch",
                     cx.listener(|_, _, _, cx| cx.restart()),

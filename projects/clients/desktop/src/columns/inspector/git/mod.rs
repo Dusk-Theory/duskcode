@@ -25,7 +25,10 @@ use crate::{
 
 pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let Some(git) = &ws.git else {
-        return div().child(widgets::muted("Pick a project to see its repository.", cx));
+        return div().child(widgets::muted(
+            crate::i18n::UI_PICK_A_PROJECT_TO_SEE_ITS_REPOSITORY.get(),
+            cx,
+        ));
     };
     let theme = cx.theme();
     let muted = theme.muted_foreground;
@@ -64,7 +67,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     .ghost()
                     .small()
                     .icon(IconName::RefreshCw)
-                    .tooltip("Read the repository again")
+                    .tooltip(crate::i18n::UI_READ_THE_REPOSITORY_AGAIN.get())
                     .on_press(
                         "inspector.refresh_git",
                         cx.listener(|ws, _, _, cx| ws.load_git(cx)),
@@ -92,7 +95,11 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         .flex()
                         .flex_row()
                         .gap_1()
-                        .child(div().text_color(muted).child("This chat works on"))
+                        .child(
+                            div()
+                                .text_color(muted)
+                                .child(crate::i18n::UI_THIS_CHAT_WORKS_ON.get()),
+                        )
                         .child(div().truncate().child(own.branch.clone()))
                         .child(div().text_color(muted).child(format!("from {}", own.base))),
                 )
@@ -172,17 +179,20 @@ pub fn change_color(kind: ChangeKind, cx: &App) -> Hsla {
 /// A folder that is not a repository: it says so and names the repositories right inside
 /// it, each to open as a project of its own (added first when it is not one yet).
 fn not_a_repository(ws: &Workspace, inside: &[String], cx: &mut Context<Workspace>) -> Div {
-    let mut column = div()
-        .flex()
-        .flex_col()
-        .child(widgets::muted("This folder is not a git repository.", cx));
+    let mut column = div().flex().flex_col().child(widgets::muted(
+        crate::i18n::UI_THIS_FOLDER_IS_NOT_A_GIT_REPOSITORY.get(),
+        cx,
+    ));
     let Some(dir) = ws.selected_project().map(|project| project.dir.clone()) else {
         return column;
     };
     if inside.is_empty() {
         return column;
     }
-    column = column.child(widgets::muted("Repositories inside", cx));
+    column = column.child(widgets::muted(
+        crate::i18n::UI_REPOSITORIES_INSIDE.get(),
+        cx,
+    ));
     for name in inside {
         let path = dir.join(name);
         let known = ws

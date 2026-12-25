@@ -40,7 +40,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let now = dusk_protocol::system::now_ms();
     let mut column = div().flex().flex_col();
     if tasks.running.is_empty() {
-        column = column.child(widgets::muted("No active tasks", cx));
+        column = column.child(widgets::muted(crate::i18n::UI_NO_ACTIVE_TASKS.get(), cx));
     } else {
         // The clocks of what runs tick each second.
         column = column.child(crate::pages::chat::activity::second_tick());
@@ -233,7 +233,7 @@ fn detail(job: &JobInfo, output: Option<&str>, cx: &mut Context<Workspace>) -> D
         div()
             .meta()
             .text_color(muted)
-            .child("Another duskcode runs it, so it is stopped from there.")
+            .child(crate::i18n::UI_ANOTHER_DUSKCODE_RUNS_IT_SO_IT_IS.get())
     });
     let mut column = div()
         .flex()
@@ -267,9 +267,9 @@ fn detail(job: &JobInfo, output: Option<&str>, cx: &mut Context<Workspace>) -> D
             div()
                 .meta()
                 .text_color(muted)
-                .child("It printed nothing yet."),
+                .child(crate::i18n::UI_IT_PRINTED_NOTHING_YET.get()),
         ),
-        None => column.child(widgets::muted("Reading its output...", cx)),
+        None => column.child(widgets::muted(crate::i18n::UI_READING_ITS_OUTPUT.get(), cx)),
     };
     column
 }

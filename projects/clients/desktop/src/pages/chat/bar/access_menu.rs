@@ -66,7 +66,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> {
         .w(px(336.))
         .max_h(px(400.))
         .overflow_y_scroll()
-        .child(picker_heading("Permissions", cx));
+        .child(picker_heading(crate::i18n::UI_PERMISSIONS.get(), cx));
     for (policy, name, hint) in CHOICES {
         let label = match policy {
             None => format!("{name} ({})", ws.status.approvals.name()),

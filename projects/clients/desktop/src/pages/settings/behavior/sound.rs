@@ -33,7 +33,7 @@ pub(in crate::pages::settings) fn line(ws: &Workspace, cx: &mut Context<Workspac
         .label(current.clone().unwrap_or_else(|| DEFAULT.to_owned()))
         .dropdown_caret(true)
         .disabled(silent)
-        .tooltip("The sound a notification plays")
+        .tooltip(crate::i18n::UI_THE_SOUND_A_NOTIFICATION_PLAYS.get())
         .dropdown_menu(move |mut menu, _, _| {
             let names = dusk_core::app::notify::sounds();
             for name in std::iter::once(None).chain(names.into_iter().map(Some)) {
@@ -54,7 +54,7 @@ pub(in crate::pages::settings) fn line(ws: &Workspace, cx: &mut Context<Workspac
         .ghost()
         .icon(IconName::Play)
         .disabled(silent)
-        .tooltip("Play it")
+        .tooltip(crate::i18n::UI_PLAY_IT.get())
         .on_press("notifications.sound_play", move |_, _, _| {
             dusk_core::app::notify::sound(current.as_deref())
         });

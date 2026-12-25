@@ -28,7 +28,7 @@ const MARK: f32 = 12.;
 pub fn render(ws: &Workspace, threads: &[&Thread], cx: &mut Context<Workspace>) -> Div {
     let mut list = div().flex().flex_col().gap_0p5().pl_2().pt_0p5();
     if threads.is_empty() {
-        return list.child(widgets::muted("No chats yet.", cx));
+        return list.child(widgets::muted(crate::i18n::UI_NO_CHATS_YET.get(), cx));
     }
     for thread in threads {
         list = list.child(chat_row(ws, thread, None, cx));
@@ -122,7 +122,7 @@ pub fn chat_row(
         .and_then(|chat| chat.title.clone())
         .or_else(|| thread.title.clone())
         .map_or_else(
-            || "New chat".to_owned(),
+            || crate::i18n::UI_NEW_CHAT.get().to_owned(),
             |title| crate::pages::chat::keys::mask(&title, cx).into_owned(),
         );
     let prefix = "chat";
@@ -225,7 +225,7 @@ fn archive_button(id: &str, cx: &mut Context<Workspace>) -> Div {
             .ghost()
             .xsmall()
             .icon(Icon::default().path(crate::ui::icons::ARCHIVE))
-            .tooltip("Archive")
+            .tooltip(crate::i18n::UI_ARCHIVE.get())
             .on_press(
                 "sidebar.archive_chat",
                 cx.listener(move |ws, _, _, cx| {

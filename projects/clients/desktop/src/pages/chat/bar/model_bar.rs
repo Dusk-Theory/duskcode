@@ -31,8 +31,8 @@ pub fn access(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                 Button::new("access")
                     .ghost()
                     .icon(IconName::CircleCheck)
-                    .label(super::access_menu::current(ws).name())
-                    .tooltip("What this chat's tools may do without asking")
+                    .label(crate::i18n::shared(super::access_menu::current(ws).name()))
+                    .tooltip(crate::i18n::UI_WHAT_THIS_CHAT_S_TOOLS_MAY_DO.get())
                     .on_press(
                         "composer.access",
                         cx.listener(|ws, _, _, cx| ws.toggle_picker(Picker::Access, cx)),
@@ -55,7 +55,7 @@ pub fn mode(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) ->
                 .small()
                 .label(super::mode_menu::title(ws.chat_mode()))
                 .dropdown_caret(true)
-                .tooltip("Switch mode with Shift+Tab in an empty composer")
+                .tooltip(crate::i18n::UI_SWITCH_MODE_WITH_SHIFT_TAB_IN_AN.get())
                 .on_press(
                     "composer.mode",
                     cx.listener(|ws, _, _, cx| {
@@ -321,7 +321,13 @@ impl Workspace {
 
     pub fn choose_model(&mut self, name: String, cx: &mut Context<Self>) {
         self.picker = None;
+        if self.selecting_model {
+            return;
+        }
+        self.selecting_model = true;
         let thread_id = self.picked_for();
+        let target = thread_id.clone();
+
         self.core.call(
             cx,
             // The shown chat and new chats take it; another chat keeps its own.
@@ -329,10 +335,25 @@ impl Workspace {
                 let name = Some(name);
                 client.command(Command::Model { name, thread_id }).await
             },
-            |ws, result, cx| {
-                if let Err(error) = result {
-                    ws.fail(error, cx);
+            move |ws, result, cx| {
+                ws.selecting_model = false;
+                match result {
+                    Ok(Answer::ModelSwitched { name: selected, .. }) => {
+                        ws.status.model = Some(selected.clone());
+                        if let Some(chat) = target.and_then(|id| ws.chats.get_mut(&id)) {
+                            chat.log.model = Some(selected);
+                        }
+                    }
+                    Ok(_) => {
+                        ws.send_after_pick = None;
+                        ws.fail(anyhow::anyhow!("Model selection was not confirmed"), cx);
+                    }
+                    Err(error) => {
+                        ws.send_after_pick = None;
+                        ws.fail(error, cx);
+                    }
                 }
+                cx.notify();
             },
         );
         cx.notify();

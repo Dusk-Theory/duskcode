@@ -12,7 +12,10 @@ use crate::{ui::widgets, workspace::Workspace};
 
 pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     if ws.project.is_none() {
-        return div().child(widgets::muted("Pick a project to see its files.", cx));
+        return div().child(widgets::muted(
+            crate::i18n::UI_PICK_A_PROJECT_TO_SEE_ITS_FILES.get(),
+            cx,
+        ));
     }
     let mut column = div().flex().flex_col().py_1();
     folder(ws, "", 0, &mut column, cx);
@@ -21,7 +24,8 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
 
 fn folder(ws: &Workspace, path: &str, depth: usize, column: &mut Div, cx: &mut Context<Workspace>) {
     let Some(entries) = ws.files.get(path) else {
-        *column = std::mem::replace(column, div()).child(widgets::muted("Loading...", cx));
+        *column = std::mem::replace(column, div())
+            .child(widgets::muted(crate::i18n::UI_LOADING.get(), cx));
         return;
     };
     let muted = cx.theme().muted_foreground;

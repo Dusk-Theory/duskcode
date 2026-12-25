@@ -35,7 +35,9 @@ pub struct GitBox {
 impl GitBox {
     pub fn new(window: &mut Window, cx: &mut App) -> Self {
         Self {
-            message: cx.new(|cx| InputState::new(window, cx).placeholder("Commit message")),
+            message: cx.new(|cx| {
+                InputState::new(window, cx).placeholder(crate::i18n::UI_COMMIT_MESSAGE.get())
+            }),
             branch: cx.new(|cx| InputState::new(window, cx).placeholder("new-branch")),
             busy: false,
             committed: false,
@@ -67,8 +69,8 @@ pub fn bar(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>)
             Button::new("git-new-branch")
                 .ghost()
                 .icon(IconName::Plus)
-                .label("New branch")
-                .tooltip("Make a branch from the current commit and switch to it")
+                .label(crate::i18n::UI_NEW_BRANCH.get())
+                .tooltip(crate::i18n::UI_MAKE_A_BRANCH_FROM_THE_CURRENT_COMMIT.get())
                 .on_press(
                     "review.new_branch",
                     cx.listener(move |ws, _, window, cx| {
@@ -217,10 +219,15 @@ pub fn confirm(confirm: &GitConfirm, cx: &mut Context<Workspace>) -> Div {
                 .flex_row()
                 .justify_end()
                 .gap_2()
-                .child(Button::new("git-cancel").ghost().label("Cancel").on_press(
-                    "review.confirm_cancel",
-                    cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
-                ))
+                .child(
+                    Button::new("git-cancel")
+                        .ghost()
+                        .label(crate::i18n::UI_CANCEL.get())
+                        .on_press(
+                            "review.confirm_cancel",
+                            cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
+                        ),
+                )
                 .child(Button::new("git-confirm").danger().label(yes).on_press(
                     "review.confirm",
                     cx.listener(move |ws, _, _, cx| {

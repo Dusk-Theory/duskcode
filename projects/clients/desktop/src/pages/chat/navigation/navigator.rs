@@ -181,7 +181,7 @@ pub fn render(
                         div()
                             .flex_1()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Message history"),
+                            .child(crate::i18n::UI_MESSAGE_HISTORY.get()),
                     )
                     .child(div().meta().text_color(muted).child(format!(
                         "{} of {}",
@@ -226,7 +226,7 @@ pub fn render(
                 .focusable_row(cx)
                 .track_focus(&trigger)
                 .role(Role::Button)
-                .aria_label("Message history")
+                .aria_label(crate::i18n::UI_MESSAGE_HISTORY.get())
                 .aria_expanded(open)
                 .size(px(TRIGGER_SIZE))
                 .flex()

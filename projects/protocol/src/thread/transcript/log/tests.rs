@@ -224,8 +224,8 @@ fn a_call_the_model_writes_has_its_step_before_it_starts() {
     );
     assert_eq!(chat.items.len(), 2);
     // So does one the next answer's first call finds unstarted.
-    chat.apply(writing("c", "run_command"), 6);
-    chat.apply(writing("d", "run_command"), 6);
+    chat.apply(writing("c", "write_file"), 6);
+    chat.apply(writing("d", "write_file"), 6);
     assert!(matches!(&chat.items[2..], [Item::Tool(only)] if only.call_id == "d"));
     chat.apply(ThreadEvent::TurnFinished(turn()), 7);
     assert_eq!(chat.items.len(), 2);
@@ -235,6 +235,33 @@ fn a_call_the_model_writes_has_its_step_before_it_starts() {
         chat.apply(writing(name, name), 8);
     }
     assert_eq!(chat.items.len(), 2);
+}
+
+#[test]
+fn commands_do_not_look_running_before_their_arguments_arrive() {
+    let mut chat = Chat::default();
+    for index in 0..2 {
+        chat.apply(
+            ThreadEvent::Model(ModelEvent::ToolCall {
+                index,
+                id: index.to_string(),
+                name: "run_command".into(),
+            }),
+            1,
+        );
+    }
+    assert!(chat.items.is_empty());
+    chat.apply(
+        ThreadEvent::ToolStarted(call(
+            "0",
+            "run_command",
+            json!({"command":"pwd","description":"Show folder"}),
+        )),
+        2,
+    );
+    assert!(
+        matches!(&chat.items[..],[Item::Tool(tool)] if tool.description.as_deref()==Some("Show folder"))
+    );
 }
 
 /// The desktop's rules, which the browser and the terminal lacked: several tools at once

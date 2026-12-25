@@ -135,7 +135,7 @@ pub fn card(index: usize, file: &OutputFile, cx: &mut Context<Workspace>) -> Sta
                         .fit_square(Height::Compact)
                         .ghost()
                         .icon(IconName::Delete)
-                        .tooltip("Delete")
+                        .tooltip(crate::i18n::UI_DELETE.get())
                         .on_press(
                             "artifacts.delete",
                             cx.listener(move |ws, _, _, cx| {

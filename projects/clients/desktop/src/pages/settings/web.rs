@@ -37,7 +37,7 @@ pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .child(
             Button::new("undo-web")
                 .fit(Height::Form)
-                .label("Undo web change")
+                .label(crate::i18n::UI_UNDO_WEB_CHANGE.get())
                 .on_press(
                     "settings.undo_web",
                     cx.listener(|ws, _, _, cx| ws.web_control(None, true, cx)),
@@ -60,7 +60,7 @@ fn web_line(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     div()
                         .meta()
                         .text_color(cx.theme().muted_foreground)
-                        .child("Port"),
+                        .child(crate::i18n::UI_PORT.get()),
                 )
                 .child(
                     div()
@@ -93,7 +93,7 @@ fn web_global_line(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         Switch::new("web-global")
             .checked(ws.web_global)
             .disabled(ws.web_busy || ws.web.is_some())
-            .tooltip("Stop web access to change this")
+            .tooltip(crate::i18n::UI_STOP_WEB_ACCESS_TO_CHANGE_THIS.get())
             .on_click(cx.listener(|ws, on: &bool, _, cx| {
                 crate::ui::reported::report("settings.web_other_devices", cx);
                 ws.web_global = *on;
@@ -121,10 +121,13 @@ fn web_address(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     .flex()
                     .flex_col()
                     .gap_0p5()
-                    .child(div().body().child("Address"))
-                    .child(div().small().text_color(muted).child(
-                        "Open it once; the part after # signs in this browser for this run",
-                    )),
+                    .child(div().body().child(crate::i18n::UI_ADDRESS.get()))
+                    .child(
+                        div()
+                            .small()
+                            .text_color(muted)
+                            .child(crate::i18n::UI_OPEN_IT_ONCE_THE_PART_AFTER_SIGNS.get()),
+                    ),
             )
             .child(
                 div()
@@ -143,8 +146,8 @@ fn web_address(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                             .fit(Height::Form)
                             .outline()
                             .icon(IconName::ExternalLink)
-                            .label("Open")
-                            .tooltip("Open it in the default browser")
+                            .label(crate::i18n::UI_OPEN.get())
+                            .tooltip(crate::i18n::UI_OPEN_IT_IN_THE_DEFAULT_BROWSER.get())
                             .on_press(
                                 "settings.web_open",
                                 cx.listener(move |_, _, _, cx| cx.open_url(&opened)),

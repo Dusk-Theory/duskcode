@@ -1183,7 +1183,7 @@ impl<L> ChatLog<L> {
         };
         if matches!(
             call.name.as_str(),
-            SUGGEST_NEXT_TOOL | ASK_AGENT_TOOL | PLAN_TOOL
+            SUGGEST_NEXT_TOOL | ASK_AGENT_TOOL | PLAN_TOOL | "run_command"
         ) || self.drafted.contains(&call.id)
             || self.tool_index(&call.id).is_some()
         {

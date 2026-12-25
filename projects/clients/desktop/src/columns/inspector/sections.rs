@@ -4,18 +4,18 @@ use super::*;
 
 pub(super) fn title(module: Right) -> &'static str {
     match module {
-        Right::Arbiter => "Arbiter",
-        Right::Overview => "Overview",
-        Right::Team => "Team",
-        Right::Screenshots => "Screenshots",
-        Right::Files => "Files",
-        Right::Touched => "Touched",
-        Right::Plan => "Plan",
-        Right::Todo => "Todo",
-        Right::Outputs => "Outputs",
-        Right::Changes => "Changes",
-        Right::Jobs => "Background tasks",
-        Right::Sources => "Sources",
+        Right::Arbiter => crate::i18n::UI_ARBITER.get(),
+        Right::Overview => crate::i18n::UI_OVERVIEW.get(),
+        Right::Team => crate::i18n::UI_TEAM.get(),
+        Right::Screenshots => crate::i18n::UI_SCREENSHOTS.get(),
+        Right::Files => crate::i18n::UI_FILES.get(),
+        Right::Touched => crate::i18n::UI_TOUCHED.get(),
+        Right::Plan => crate::i18n::UI_PLAN.get(),
+        Right::Todo => crate::i18n::UI_TODO.get(),
+        Right::Outputs => crate::i18n::UI_OUTPUTS.get(),
+        Right::Changes => crate::i18n::UI_CHANGES.get(),
+        Right::Jobs => crate::i18n::UI_BACKGROUND_TASKS.get(),
+        Right::Sources => crate::i18n::UI_SOURCES.get(),
     }
 }
 
@@ -86,9 +86,24 @@ pub(super) fn summary(ws: &Workspace, module: Right) -> Option<String> {
         Right::Changes => ws.chat_changes.as_ref().and_then(changes::summary),
         Right::Jobs => {
             let tasks = jobs::background(ws);
-            let running =
-                (!tasks.running.is_empty()).then(|| format!("{} running", tasks.running.len()));
-            let parts: Vec<String> = running.into_iter().chain(tasks.finished_line()).collect();
+            let running = (!tasks.running.is_empty()).then(|| {
+                crate::i18n::UI_N_RUNNING
+                    .get()
+                    .replace("{n}", &tasks.running.len().to_string())
+            });
+            let parts: Vec<String> = running
+                .into_iter()
+                .chain((!tasks.finished.is_empty()).then(|| {
+                    crate::i18n::UI_N_FINISHED
+                        .get()
+                        .replace("{n}", &tasks.finished.len().to_string())
+                }))
+                .chain((tasks.failed() > 0).then(|| {
+                    crate::i18n::UI_N_FAILED
+                        .get()
+                        .replace("{n}", &tasks.failed().to_string())
+                }))
+                .collect();
             (!parts.is_empty()).then(|| parts.join(" \u{00B7} "))
         }
         Right::Sources => {
@@ -134,7 +149,7 @@ pub(super) fn arbiter_summary(ws: &Workspace, cx: &mut Context<Workspace>) -> Di
                 .ghost()
                 .xsmall()
                 .icon(Icon::default().path(crate::ui::icons::MAXIMIZE))
-                .tooltip("Open the full arbiter view")
+                .tooltip(crate::i18n::UI_OPEN_THE_FULL_ARBITER_VIEW.get())
                 .on_press(
                     "inspector.open_arbiter",
                     cx.listener(|ws, _, _, cx| {

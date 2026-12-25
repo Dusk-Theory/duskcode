@@ -4,6 +4,7 @@
 //! it runs. A figure that works moves; one that is done rests. A click opens its chat.
 
 use crate::ui::Reported;
+use crate::ui::looping::Loop;
 use crate::ui::press::Press;
 use dusk_protocol::{
     system::now_ms,
@@ -49,7 +50,7 @@ pub fn render(ws: &Workspace, thread_id: &str, wide: bool, cx: &mut Context<Work
     };
     let theme = cx.theme();
     let muted = theme.foreground.mix_oklab(theme.muted_foreground, 0.16);
-    let (signal, surface) = (theme.warning, theme.muted);
+    let (signal, surface) = (theme.primary, theme.muted.opacity(0.48));
     let working = chat.agents.values().filter(|agent| agent.working()).count();
     let mut groups: Vec<(RoleGroup, Vec<(&String, &Agent)>)> = RoleGroup::ALL
         .iter()
@@ -75,6 +76,12 @@ pub fn render(ws: &Workspace, thread_id: &str, wide: bool, cx: &mut Context<Work
             .gap_1()
             .p_2()
             .rounded(px(crate::ui::radius::M))
+            .border_1()
+            .border_color(if busy > 0 {
+                signal.opacity(0.32)
+            } else {
+                cx.theme().border
+            })
             .bg(surface)
             .child(
                 div()
@@ -90,16 +97,20 @@ pub fn render(ws: &Workspace, thread_id: &str, wide: bool, cx: &mut Context<Work
                             .min_w_0()
                             .group_name()
                             .truncate()
-                            .child(name.name()),
+                            .child(crate::i18n::shared(name.name())),
                     )
                     .child(
                         div()
                             .meta()
                             .text_color(if busy > 0 { signal } else { muted })
                             .child(if busy > 0 {
-                                format!("{busy} active")
+                                crate::i18n::UI_N_ACTIVE
+                                    .get()
+                                    .replace("{n}", &busy.to_string())
                             } else {
-                                widgets::count(members.len(), "agent")
+                                crate::i18n::UI_AGENTS_N
+                                    .get()
+                                    .replace("{n}", &members.len().to_string())
                             }),
                     ),
             );
@@ -126,23 +137,29 @@ pub fn render(ws: &Workspace, thread_id: &str, wide: bool, cx: &mut Context<Work
                 .gap_2()
                 .body()
                 .child(
-                    div()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(widgets::count(chat.agents.len(), "subagent")),
+                    div().font_weight(FontWeight::MEDIUM).child(
+                        crate::i18n::UI_SUBAGENTS_N
+                            .get()
+                            .replace("{n}", &chat.agents.len().to_string()),
+                    ),
                 )
                 .child(
                     div()
                         .small()
                         .text_color(if working > 0 { signal } else { muted })
-                        .child(format!("{working} active")),
+                        .child(
+                            crate::i18n::UI_N_ACTIVE
+                                .get()
+                                .replace("{n}", &working.to_string()),
+                        ),
                 )
                 .child(div().flex_1())
                 .children((working < chat.agents.len()).then(|| {
                     Button::new("agents-clear-finished")
                         .fit(Height::Compact)
                         .ghost()
-                        .label("Clear finished")
-                        .tooltip("Take the agents that are done off the list")
+                        .label(crate::i18n::UI_CLEAR_FINISHED.get())
+                        .tooltip(crate::i18n::UI_TAKE_THE_AGENTS_THAT_ARE_DONE_OFF.get())
                         .on_press(
                             "subagents.clear_finished",
                             cx.listener(|ws, _, _, cx| ws.clear_agents(None, cx)),
@@ -222,7 +239,7 @@ fn figure(
     let theme = cx.theme();
     let muted = theme.foreground.mix_oklab(theme.muted_foreground, 0.16);
     let (signal, success, danger, hover) = (
-        theme.warning,
+        theme.primary,
         theme.success,
         theme.danger,
         theme.list_active,
@@ -241,11 +258,11 @@ fn figure(
         .filter(|_| matches!(agent.state, AgentState::Tool(_)));
     let status = doing.clone().unwrap_or_else(|| {
         match &agent.state {
-            AgentState::Thinking => LiveKind::Thinking.label(),
-            AgentState::Writing => LiveKind::Answering.label(),
-            AgentState::Tool(name) => LiveKind::of_tool(name).label(),
-            AgentState::Done => "Done",
-            AgentState::Failed => "Failed",
+            AgentState::Thinking => crate::i18n::shared(LiveKind::Thinking.label()),
+            AgentState::Writing => crate::i18n::shared(LiveKind::Answering.label()),
+            AgentState::Tool(name) => crate::i18n::shared(LiveKind::of_tool(name).label()),
+            AgentState::Done => crate::i18n::UI_DONE.get(),
+            AgentState::Failed => crate::i18n::UI_FAILED.get(),
         }
         .to_owned()
     });
@@ -265,6 +282,26 @@ fn figure(
         .cursor_pointer()
         .hover(move |row| row.bg(hover))
         .press(hover, cx)
+        .bg(theme.background.opacity(0.65))
+        .child(if agent.working() && !crate::ui::motion::still(cx) {
+            div()
+                .w(px(3.))
+                .h(px(32.))
+                .rounded_full()
+                .bg(color)
+                .looping(std::time::Duration::from_millis(1800), |bar, t| {
+                    bar.opacity(0.65 - 0.35 * (t * std::f32::consts::TAU).cos())
+                })
+                .breathing()
+                .into_any_element()
+        } else {
+            div()
+                .w(px(3.))
+                .h(px(32.))
+                .rounded_full()
+                .bg(color)
+                .into_any_element()
+        })
         .child(mascot::render(
             SharedString::from(format!("mascot-{id}")),
             &agent.state,
@@ -332,11 +369,11 @@ fn figure(
                                 .child(status),
                         )
                         .children(progress.as_ref().filter(|p| p.steps > 0).map(|p| {
-                            div()
-                                .meta()
-                                .flex_none()
-                                .text_color(muted)
-                                .child(widgets::count(p.steps, "step"))
+                            div().meta().flex_none().text_color(muted).child(
+                                crate::i18n::UI_STEPS_N
+                                    .get()
+                                    .replace("{n}", &p.steps.to_string()),
+                            )
                         }))
                         .children(progress.as_ref().and_then(|p| p.context.clone()).map(
                             |context| div().meta().flex_none().text_color(muted).child(context),
@@ -365,7 +402,7 @@ fn figure(
                     .fit_square(Height::Compact)
                     .ghost()
                     .icon(IconName::Square)
-                    .tooltip("Stop this agent")
+                    .tooltip(crate::i18n::UI_STOP_THIS_AGENT.get())
                     .on_press(
                         "subagents.stop",
                         cx.listener(move |ws, _, _, cx| {
@@ -379,7 +416,7 @@ fn figure(
                     .fit_square(Height::Compact)
                     .ghost()
                     .icon(IconName::Close)
-                    .tooltip("Take it off the list")
+                    .tooltip(crate::i18n::UI_TAKE_IT_OFF_THE_LIST.get())
                     .on_press(
                         "subagents.clear",
                         cx.listener(move |ws, _, _, cx| {

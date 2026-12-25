@@ -185,7 +185,7 @@ impl RunCommand {
             .filter(|text| !text.trim().is_empty())
             .map(|text| PathBuf::from(text.trim_end_matches('\n')));
         let _ = tokio::fs::remove_file(&marker).await;
-        drop(handed);
+        // Keep the registration alive through adoption. Send Now waits for its drop.
         let mut result = match ran? {
             Ran::Done(result) => result,
             Ran::Detached(running) => {

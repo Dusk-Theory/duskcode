@@ -144,7 +144,7 @@ pub fn context(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>)
                 div()
                     .small()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Context window"),
+                    .child(crate::i18n::UI_CONTEXT_WINDOW.get()),
             );
             if limit > 0 {
                 let fraction = (used as f32 / limit as f32).min(1.);
@@ -180,7 +180,7 @@ pub fn context(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>)
                         .pt_2()
                         .meta()
                         .text_color(muted)
-                        .child("Largest sources · estimated tokens"),
+                        .child(crate::i18n::UI_LARGEST_SOURCES_ESTIMATED_TOKENS.get()),
                 );
                 for (category, tokens) in &sources {
                     card = card.child(row(category, widgets::short(*tokens)));
@@ -310,14 +310,14 @@ fn limits_card(limits: &RateLimits, usage_page: Option<String>, cx: &App) -> Div
                     .flex_1()
                     .small()
                     .font_weight(FontWeight::MEDIUM)
-                    .child("Plan usage limits"),
+                    .child(crate::i18n::UI_PLAN_USAGE_LIMITS.get()),
             )
             .children(usage_page.map(|page| {
                 Button::new("plan-limits-open")
                     .ghost()
                     .xsmall()
                     .icon(IconName::ExternalLink)
-                    .tooltip("Open the plan's usage page")
+                    .tooltip(crate::i18n::UI_OPEN_THE_PLAN_S_USAGE_PAGE.get())
                     .on_press("composer.plan_limits", move |_, _, cx| cx.open_url(&page))
             })),
     );

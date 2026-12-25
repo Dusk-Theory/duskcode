@@ -95,7 +95,12 @@ pub fn picture(
         ));
     }
     if image.title.is_none() && image.description.is_none() {
-        text = text.child(div().meta().text_color(muted).child("Picture"));
+        text = text.child(
+            div()
+                .meta()
+                .text_color(muted)
+                .child(crate::i18n::UI_PICTURE.get()),
+        );
     }
     // Its words copy whole, from a button that comes up under the pointer.
     let group = SharedString::from(format!("picture-row-{id}"));

@@ -46,7 +46,7 @@ pub fn render(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> 
                         .fit(Height::Compact)
                         .ghost()
                         .icon(IconName::ArrowLeft)
-                        .label("Back")
+                        .label(crate::i18n::UI_BACK.get())
                         .on_press("team.back", cx.listener(|ws, _, _, cx| ws.close_team(cx))),
                 ),
             )
@@ -62,7 +62,7 @@ fn empty(cx: &App) -> Div {
         .pt_6()
         .small()
         .text_color(muted)
-        .child("No team yet. In TEAM mode the agent leads: it plans, and its team works here.")
+        .child(crate::i18n::UI_NO_TEAM_YET_IN_TEAM_MODE_THE.get())
 }
 
 /// "Team", the chat's title, how the team stands, and what steers it.
@@ -85,7 +85,7 @@ fn header(ws: &Workspace, title: String, cx: &mut Context<Workspace>) -> Div {
         .flex_row()
         .items_center()
         .gap_3()
-        .child(div().flex_none().title().child("Team"))
+        .child(div().flex_none().title().child(crate::i18n::UI_TEAM.get()))
         .child(
             div()
                 .flex_1()
@@ -110,7 +110,7 @@ fn steer(team: Team, cx: &mut Context<Workspace>) -> Div {
         Button::new("team-page-at-once")
             .fit(Height::Compact)
             .outline()
-            .label("Members at once")
+            .label(crate::i18n::UI_MEMBERS_AT_ONCE.get())
             .on_press(
                 "team.at_once",
                 cx.listener(move |ws, _, _, cx| ws.ask_team_at_once(&team, cx)),
@@ -120,7 +120,7 @@ fn steer(team: Team, cx: &mut Context<Workspace>) -> Div {
         Button::new("team-page-stop")
             .fit(Height::Compact)
             .danger()
-            .label("Stop team")
+            .label(crate::i18n::UI_STOP_TEAM.get())
             .on_press(
                 "team.stop",
                 cx.listener(|ws, _, _, cx| ws.ask_stop_team(cx)),
@@ -243,7 +243,7 @@ fn team(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 div()
                     .small()
                     .text_color(muted)
-                    .child("The plan is written; its members appear here when it runs."),
+                    .child(crate::i18n::UI_THE_PLAN_IS_WRITTEN_ITS_MEMBERS_APPEAR.get()),
                 cx,
             ),
         };

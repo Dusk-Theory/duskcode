@@ -97,7 +97,7 @@ pub fn render(
                     Button::new(SharedString::from(format!("sign-in-{name}")))
                         .fit(Height::Inline)
                         .ghost()
-                        .label("Sign in")
+                        .label(crate::i18n::UI_SIGN_IN.get())
                         .on_press(
                             "customize.mcp_sign_in",
                             cx.listener(move |ws, _, _, cx| ws.sign_in_mcp(&sign_in, cx)),
@@ -114,7 +114,7 @@ pub fn render(
                         IconName::RefreshCw
                     })
                     .disabled(busy)
-                    .tooltip("Restart")
+                    .tooltip(crate::i18n::UI_RESTART.get())
                     .on_press(
                         "customize.mcp_restart",
                         cx.listener(move |ws, _, _, cx| ws.restart_mcp(&restart, cx)),

@@ -318,8 +318,8 @@ fn background_button(shown: &str, tool: &Tool, cx: &mut Context<Workspace>) -> B
     )))
     .ghost()
     .small()
-    .label("To background")
-    .tooltip("The agent goes on; the result comes when it ends")
+    .label(crate::i18n::UI_TO_BACKGROUND.get())
+    .tooltip(crate::i18n::UI_THE_AGENT_GOES_ON_THE_RESULT_COMES.get())
     .on_press(
         "chat.to_background",
         cx.listener(move |ws, _, _, cx| {

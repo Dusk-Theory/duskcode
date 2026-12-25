@@ -306,7 +306,7 @@ pub fn render(
                 .cursor_pointer()
                 .text_color(muted)
                 .hover(|d| d.text_color(accent))
-                .child("Reset checklist")
+                .child(crate::i18n::UI_RESET_CHECKLIST.get())
                 .on_press(
                     "chat.reset_checklist",
                     cx.listener(move |ws, _, _, cx| {

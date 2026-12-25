@@ -27,8 +27,8 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
             Button::new("project-remove")
                 .fit(Height::Form)
                 .ghost()
-                .label("Delete project")
-                .tooltip("Deletes its chats; the folder stays")
+                .label(crate::i18n::UI_DELETE_PROJECT.get())
+                .tooltip(crate::i18n::UI_DELETES_ITS_CHATS_THE_FOLDER_STAYS.get())
                 .on_press(
                     "project.delete",
                     cx.listener(move |ws, _, _, cx| ws.ask_remove_project(&id, cx)),
@@ -38,8 +38,8 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
             Button::new("project-archive")
                 .fit(Height::Form)
                 .ghost()
-                .label("Archive project")
-                .tooltip("Hides it with its chats; Restore brings them back")
+                .label(crate::i18n::UI_ARCHIVE_PROJECT.get())
+                .tooltip(crate::i18n::UI_HIDES_IT_WITH_ITS_CHATS_RESTORE_BRINGS.get())
                 .on_press(
                     "project.archive",
                     cx.listener(move |ws, _, _, cx| ws.archive_project(&archived, cx)),
@@ -52,7 +52,7 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
             Button::new("project-cancel")
                 .fit(Height::Form)
                 .ghost()
-                .label("Cancel")
+                .label(crate::i18n::UI_CANCEL.get())
                 .on_press(
                     "project.cancel",
                     cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -62,7 +62,7 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
             Button::new("project-save")
                 .fit(Height::Form)
                 .primary()
-                .label("Save")
+                .label(crate::i18n::UI_SAVE.get())
                 .on_press("project.save", cx.listener(|ws, _, _, cx| ws.save_form(cx))),
         );
     div()
@@ -88,7 +88,7 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
                     Button::new("project-browse")
                         .fit(Height::Form)
                         .icon(IconName::FolderOpen)
-                        .label("Browse")
+                        .label(crate::i18n::UI_BROWSE.get())
                         .on_press(
                             "project.browse",
                             cx.listener(|ws, _, window, cx| ws.browse_folder(window, cx)),
@@ -135,7 +135,7 @@ pub fn remove(removal: &ProjectRemoval, cx: &mut Context<Workspace>) -> Div {
                     Button::new("project-keep")
                         .fit(Height::Form)
                         .ghost()
-                        .label("Keep it")
+                        .label(crate::i18n::UI_KEEP_IT.get())
                         .on_press(
                             "project.delete_keep",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -145,7 +145,7 @@ pub fn remove(removal: &ProjectRemoval, cx: &mut Context<Workspace>) -> Div {
                     Button::new("project-delete")
                         .fit(Height::Form)
                         .danger()
-                        .label("Delete for good")
+                        .label(crate::i18n::UI_DELETE_FOR_GOOD.get())
                         .on_press(
                             "project.delete_confirm",
                             cx.listener(|ws, _, _, cx| ws.remove_project(cx)),
@@ -162,7 +162,7 @@ fn variables(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
         div()
             .meta()
             .text_color(muted)
-            .child("Variables: for the commands that run in this project; values are secret"),
+            .child(crate::i18n::UI_VARIABLES_FOR_THE_COMMANDS_THAT_RUN_IN.get()),
     );
     for (index, name) in form.env.iter().enumerate() {
         let target = name.clone();
@@ -180,7 +180,7 @@ fn variables(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
                         .fit_square(Height::Inline)
                         .ghost()
                         .icon(IconName::Close)
-                        .tooltip("Remove the variable")
+                        .tooltip(crate::i18n::UI_REMOVE_THE_VARIABLE.get())
                         .on_press(
                             "project.remove_env",
                             cx.listener(move |ws, _, _, cx| ws.remove_env(&target, cx)),
@@ -206,7 +206,7 @@ fn variables(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
             .child(
                 Button::new("env-add")
                     .fit(Height::Form)
-                    .label("Set")
+                    .label(crate::i18n::UI_SET.get())
                     .on_press(
                         "project.set_env",
                         cx.listener(|ws, _, window, cx| ws.set_env(window, cx)),
@@ -242,7 +242,8 @@ impl Workspace {
             })
         };
         let description = cx.new(|cx| {
-            let mut state = TextareaState::new(window, cx).placeholder("Optional");
+            let mut state =
+                TextareaState::new(window, cx).placeholder(crate::i18n::UI_OPTIONAL.get());
             state.set_value(description, window, cx);
             state
         });

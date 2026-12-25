@@ -53,7 +53,12 @@ pub fn card(
     let mut body = widgets::card(cx)
         .gap(px(size::GAP_S))
         .w_full()
-        .child(div().meta().text_color(muted).child("Proposed session"))
+        .child(
+            div()
+                .meta()
+                .text_color(muted)
+                .child(crate::i18n::UI_PROPOSED_SESSION.get()),
+        )
         .child(
             div()
                 .body()
@@ -94,7 +99,7 @@ pub fn card(
                 .child(
                     Button::new(SharedString::from(format!("{key}-start")))
                         .primary()
-                        .label("Start session")
+                        .label(crate::i18n::UI_START_SESSION.get())
                         .on_press(
                             "chat.start_proposal",
                             cx.listener(move |ws, _, _, cx| {
@@ -105,7 +110,7 @@ pub fn card(
                 .child(
                     Button::new(SharedString::from(format!("{key}-dismiss")))
                         .ghost()
-                        .label("Dismiss")
+                        .label(crate::i18n::UI_DISMISS.get())
                         .on_press(
                             "chat.dismiss_proposal",
                             cx.listener(move |ws, _, _, cx| {
@@ -121,22 +126,25 @@ pub fn card(
                     div()
                         .meta()
                         .text_color(muted)
-                        .child("Started as a new chat"),
+                        .child(crate::i18n::UI_STARTED_AS_A_NEW_CHAT.get()),
                 )
                 .child(
                     Button::new(SharedString::from(format!("{key}-open")))
                         .ghost()
                         .small()
-                        .label("Open")
+                        .label(crate::i18n::UI_OPEN.get())
                         .on_press(
                             "chat.open_proposal",
                             cx.listener(move |ws, _, _, cx| ws.show(thread_id.clone(), cx)),
                         ),
                 )
         }
-        ProposalState::Dismissed => {
-            actions.child(div().meta().text_color(muted).child("Dismissed"))
-        }
+        ProposalState::Dismissed => actions.child(
+            div()
+                .meta()
+                .text_color(muted)
+                .child(crate::i18n::UI_DISMISSED.get()),
+        ),
     });
     body.into_any_element()
 }

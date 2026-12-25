@@ -80,12 +80,12 @@ fn schedules(ws: &Workspace, width: f32, cx: &mut Context<Workspace>) -> Div {
                 .flex()
                 .items_center()
                 .title()
-                .child("Scheduled"),
+                .child(crate::i18n::UI_SCHEDULED.get()),
         )
         .child(
             widgets::row("flyout-new-task", false, cx)
                 .child(widgets::icon(IconName::Plus, muted))
-                .child("New task")
+                .child(crate::i18n::UI_NEW_TASK.get())
                 .on_press(
                     "sidebar.new_task",
                     cx.listener(|ws, _, window, cx| {
@@ -128,10 +128,10 @@ fn schedules(ws: &Workspace, width: f32, cx: &mut Context<Workspace>) -> Div {
                     .px_2()
                     .small()
                     .text_color(muted)
-                    .child("No scheduled tasks"),
+                    .child(crate::i18n::UI_NO_SCHEDULED_TASKS.get()),
             );
         }
-        None => column = column.child(widgets::muted("Reading...", cx)),
+        None => column = column.child(widgets::muted(crate::i18n::UI_READING.get(), cx)),
     }
     column
 }

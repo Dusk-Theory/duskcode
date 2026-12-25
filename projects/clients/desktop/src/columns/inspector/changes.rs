@@ -66,7 +66,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .map_or(&[][..], |changes| &changes.pulls[..]);
     let mut column = div().flex().flex_col();
     if ws.chat_files.is_empty() && others.is_empty() && pulls.is_empty() {
-        column = column.child(widgets::muted("No changes yet", cx));
+        column = column.child(widgets::muted(crate::i18n::UI_NO_CHANGES_YET.get(), cx));
     }
     for (index, file) in ws.chat_files.iter().enumerate() {
         let row = file_row(index, file, cx);
@@ -138,7 +138,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     gpui_kit::component::Icon::default().path(icons::MAXIMIZE),
                     muted,
                 ))
-                .child(div().small().child("View all changes"))
+                .child(div().small().child(crate::i18n::UI_VIEW_ALL_CHANGES.get()))
                 .on_press(
                     "inspector.open_changes",
                     cx.listener(|ws, _, _, cx| ws.open_review(cx)),

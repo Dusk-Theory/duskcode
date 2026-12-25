@@ -106,7 +106,7 @@ fn screen_view(
         .cursor_pointer()
         .hover(move |back| back.bg(hover))
         .child(widgets::icon(IconName::ChevronLeft, muted))
-        .child("Back")
+        .child(crate::i18n::UI_BACK.get())
         .on_press(
             "inspector.back",
             cx.listener(|ws, _, _, cx| ws.close_right(cx)),

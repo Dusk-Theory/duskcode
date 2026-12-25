@@ -28,6 +28,38 @@ pub struct NewMessage {
 }
 
 impl State {
+    /// One transaction per export. Only plain user and assistant messages are accepted.
+    pub(crate) async fn import_history(
+        &self,
+        chats: Vec<(String, Vec<(bool, String)>)>,
+        mode: &str,
+        prompt: &str,
+    ) -> Result<usize> {
+        let mut tx = self.begin().await?;
+        let count = chats.len();
+        for (title, rows) in chats {
+            ensure!(
+                !rows.is_empty() && !title.trim().is_empty(),
+                "Empty imported conversation"
+            );
+            let id = Uuid::now_v7().to_string();
+            let time = timestamp_ms()?;
+            sqlx::query("INSERT INTO threads (id,source,created_at,title,auto_title,mode) VALUES (?, 'import', ?, ?, 0, ?)")
+                .bind(&id).bind(time).bind(title).bind(mode).execute(&mut *tx).await?;
+            insert_message(&mut tx, &id, &NewMessage::system(prompt), None, time).await?;
+            for (user, text) in rows {
+                let message = if user {
+                    NewMessage::user(&text)
+                } else {
+                    NewMessage::assistant(text, None, vec![])
+                };
+                insert_message(&mut tx, &id, &message, None, time).await?;
+            }
+        }
+        tx.commit().await?;
+        Ok(count)
+    }
+
     /// Stores what the user wrote. Sending the same request UID again returns the stored
     /// message instead of adding a second one; it must carry the same text.
     pub async fn add_user_message(
@@ -586,6 +618,31 @@ mod card_tests {
 
     // The check that lets a card be served: only a card the thread or an agent below it
     // carries, by its whole id.
+    #[tokio::test]
+    async fn imported_history_is_atomic_and_in_order() {
+        let state = temp_state("history_import").await;
+        let chat = (
+            "Test".to_owned(),
+            vec![(true, "one".to_owned()), (false, "two".to_owned())],
+        );
+        assert!(
+            state
+                .import_history(vec![chat.clone(), ("bad".into(), vec![])], "main", "system")
+                .await
+                .is_err()
+        );
+        assert_eq!(state.counts().await.unwrap(), (0, 0));
+        state
+            .import_history(vec![chat], "main", "system")
+            .await
+            .unwrap();
+        let thread = state.list_threads().await.unwrap().pop().unwrap();
+        let rows = state.list_messages(&thread.id).await.unwrap();
+        assert_eq!(rows[0].content, "system");
+        assert_eq!(rows[1].content, "one");
+        assert_eq!(rows[2].content, "two");
+    }
+
     #[tokio::test]
     async fn a_card_is_carried_only_by_its_own_tree_and_whole_id() {
         let state = temp_state("carries_card").await;

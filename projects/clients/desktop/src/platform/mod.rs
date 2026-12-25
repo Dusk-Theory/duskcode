@@ -9,3 +9,6 @@ pub mod editors;
 pub mod icon;
 pub mod motion;
 pub mod notify;
+
+#[cfg(windows)]
+pub mod caption;

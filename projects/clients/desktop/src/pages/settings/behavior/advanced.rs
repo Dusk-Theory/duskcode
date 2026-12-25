@@ -22,9 +22,9 @@ pub(in crate::pages::settings) fn groups(
     ws: &Workspace,
     settings: &Settings,
     cx: &mut Context<Workspace>,
-) -> [Div; 3] {
+) -> [Div; 4] {
     let logging = group(
-        "Logging",
+        crate::i18n::UI_LOGGING.get(),
         [switch_line(
             ws,
             SettingRow::LogFiles,
@@ -35,7 +35,7 @@ pub(in crate::pages::settings) fn groups(
         cx,
     );
     let record = group(
-        "Thread record",
+        crate::i18n::UI_THREAD_RECORD.get(),
         [
             switch_line(
                 ws,
@@ -54,8 +54,23 @@ pub(in crate::pages::settings) fn groups(
         ],
         cx,
     );
-    let files = group("Files", [editor_line(ws, cx)], cx);
-    [logging, record, files]
+    let files = group(crate::i18n::UI_FILES.get(), [editor_line(ws, cx)], cx);
+    let import = group(
+        crate::i18n::UI_IMPORT_CHAT_HISTORY.get(),
+        [super::super::line(
+            "ChatGPT, Claude, OpenCode, Hermes",
+            crate::i18n::UI_JSON_OR_JSONL_TEXT_ONLY_128_MIB.get(),
+            cx,
+        )
+        .child(
+            Button::new("import-history")
+                .outline()
+                .label(crate::i18n::UI_IMPORT_CHATS.get())
+                .on_click(cx.listener(|ws, _, _, cx| ws.import_history(cx))),
+        )],
+        cx,
+    );
+    [logging, record, files, import]
 }
 
 /// What the system opens a file with, or one of the editors found on this machine; the
@@ -76,7 +91,7 @@ fn editor_line(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .outline()
         .label(label)
         .dropdown_caret(true)
-        .tooltip("Where Cmd+click opens a file")
+        .tooltip(crate::i18n::UI_WHERE_CMD_CLICK_OPENS_A_FILE.get())
         .dropdown_menu(move |mut menu, _, _| {
             let found = editors::found()
                 .into_iter()

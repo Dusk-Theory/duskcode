@@ -20,29 +20,29 @@ const FACES: &[&str] = &[
     "Liberation Serif",
 ];
 
-const MORNING: &[&str] = &[
-    "Fresh page, fresh coffee.\nWhat are we making?",
-    "Good morning.\nWhat matters most today?",
-    "The day is still quiet.\nA good time for a hard problem.",
-    "Morning. Tell me the idea\nbefore it gets away.",
+const MORNING: &[crate::i18n::Text] = &[
+    crate::i18n::UI_FRESH_PAGE_FRESH_COFFEE_WHAT_ARE_WE,
+    crate::i18n::UI_GOOD_MORNING_WHAT_MATTERS_MOST_TODAY,
+    crate::i18n::UI_THE_DAY_IS_STILL_QUIET_A_GOOD,
+    crate::i18n::UI_MORNING_TELL_ME_THE_IDEA_BEFORE_IT,
 ];
-const DAY: &[&str] = &[
-    "What shall we build today?",
-    "Got an idea worth a second cup?",
-    "Pull up a chair. What's on your mind?",
-    "Small step or big leap, I'm in.",
-    "Let's turn that thought\ninto something that runs.",
+const DAY: &[crate::i18n::Text] = &[
+    crate::i18n::UI_WHAT_SHALL_WE_BUILD_TODAY,
+    crate::i18n::UI_GOT_AN_IDEA_WORTH_A_SECOND_CUP,
+    crate::i18n::UI_PULL_UP_A_CHAIR_WHAT_S_ON,
+    crate::i18n::UI_SMALL_STEP_OR_BIG_LEAP_I_M,
+    crate::i18n::UI_LET_S_TURN_THAT_THOUGHT_INTO_SOMETHING,
 ];
-const EVENING: &[&str] = &[
-    "Dusk is a good hour for a new idea.",
-    "The light is going soft.\nWhat are we finishing?",
-    "One more good thing before the day ends?",
-    "Evening. Let's make\ntomorrow's work easier.",
+const EVENING: &[crate::i18n::Text] = &[
+    crate::i18n::UI_DUSK_IS_A_GOOD_HOUR_FOR_A,
+    crate::i18n::UI_THE_LIGHT_IS_GOING_SOFT_WHAT_ARE,
+    crate::i18n::UI_ONE_MORE_GOOD_THING_BEFORE_THE_DAY,
+    crate::i18n::UI_EVENING_LET_S_MAKE_TOMORROW_S_WORK,
 ];
-const NIGHT: &[&str] = &[
-    "Still up? Let's make it count.",
-    "The quiet hours.\nNobody will interrupt us now.",
-    "Night shift. I'll keep the lamp on.",
+const NIGHT: &[crate::i18n::Text] = &[
+    crate::i18n::UI_STILL_UP_LET_S_MAKE_IT_COUNT,
+    crate::i18n::UI_THE_QUIET_HOURS_NOBODY_WILL_INTERRUPT_US,
+    crate::i18n::UI_NIGHT_SHIFT_I_LL_KEEP_THE_LAMP,
 ];
 
 /// The line for this hour; it holds for the hour and differs from day to day.
@@ -54,29 +54,38 @@ fn line(now: chrono::DateTime<chrono::Local>) -> &'static str {
         _ => NIGHT,
     };
     let turn = now.timestamp() / 3600;
-    lines[turn.rem_euclid(lines.len() as i64) as usize]
+    lines[turn.rem_euclid(lines.len() as i64) as usize].get()
 }
 
 pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let hint = if ws.temporary_next {
         ws.selected_project().map_or_else(
-            || "Temporary chat outside projects · Gone when the app closes".to_owned(),
+            || {
+                crate::i18n::UI_TEMPORARY_CHAT_OUTSIDE_PROJECTS_GONE_WHEN_THE
+                    .get()
+                    .to_owned()
+            },
             |project| {
-                format!(
-                    "Temporary chat in {} · Gone when the app closes",
-                    project.name
-                )
+                crate::i18n::UI_TEMPORARY_CHAT_IN_GONE_WHEN_THE_APP_CLOSES
+                    .get()
+                    .replace("{}", &project.name)
             },
         )
     } else if ws.projects.is_empty() {
-        "A project is a folder the agents work in. Add one to start.".to_owned()
+        crate::i18n::UI_A_PROJECT_IS_A_FOLDER_THE_AGENTS_ALT
+            .get()
+            .to_owned()
     } else if let Some(project) = ws.selected_project() {
-        format!("Write a message to start a chat in {}.", project.name)
+        crate::i18n::UI_WRITE_A_MESSAGE_TO_START_A_CHAT_IN
+            .get()
+            .replace("{}", &project.name)
     } else {
-        "Write a message to start a chat, or pick one on the left.".to_owned()
+        crate::i18n::UI_WRITE_A_MESSAGE_TO_START_A_CHAT
+            .get()
+            .to_owned()
     };
     let add_project = (ws.projects.is_empty() && !ws.temporary_next).then(|| {
-        crate::ui::action("welcome-add-project", "Add a project").on_press(
+        crate::ui::action("welcome-add-project", crate::i18n::UI_ADD_A_PROJECT.get()).on_press(
             "welcome.add_project",
             cx.listener(|ws, _, window, cx| ws.open_form(None, window, cx)),
         )

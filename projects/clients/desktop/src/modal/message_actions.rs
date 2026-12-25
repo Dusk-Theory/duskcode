@@ -10,7 +10,7 @@ pub(super) fn rollback(cx: &mut Context<Workspace>) -> Div {
         .flex_col()
         .gap_3()
         .p_5()
-        .child("Go back to this message?")
+        .child(crate::i18n::UI_GO_BACK_TO_THIS_MESSAGE_ALT.get())
         .child(div().small().text_color(muted).child(
             "The message and everything after it are erased from the chat for good. \
              Files the agents wrote stay. The message returns to the box.",
@@ -25,7 +25,7 @@ pub(super) fn rollback(cx: &mut Context<Workspace>) -> Div {
                     Button::new("rollback-cancel")
                         .fit(Height::Form)
                         .ghost()
-                        .label("Cancel")
+                        .label(crate::i18n::UI_CANCEL.get())
                         .on_press(
                             "chat.rollback_cancel",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -35,7 +35,7 @@ pub(super) fn rollback(cx: &mut Context<Workspace>) -> Div {
                     Button::new("rollback-go")
                         .fit(Height::Form)
                         .danger()
-                        .label("Go back")
+                        .label(crate::i18n::UI_GO_BACK.get())
                         .on_press(
                             "chat.rollback_confirm",
                             cx.listener(|ws, _, _, cx| ws.rollback(cx)),
@@ -51,7 +51,7 @@ pub(super) fn delete_message(cx: &mut Context<Workspace>) -> Div {
         .flex_col()
         .gap_3()
         .p_5()
-        .child("Delete only this message?")
+        .child(crate::i18n::UI_DELETE_ONLY_THIS_MESSAGE_ALT.get())
         .child(div().small().text_color(muted).child(
             "This permanently removes the message from future context. Later messages, copies in other replies and files stay.",
         ))
@@ -65,7 +65,7 @@ pub(super) fn delete_message(cx: &mut Context<Workspace>) -> Div {
                     Button::new("delete_message-cancel")
                         .fit(Height::Form)
                         .ghost()
-                        .label("Cancel")
+                        .label(crate::i18n::UI_CANCEL.get())
                         .on_press(
                             "chat.delete_message_cancel",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -75,7 +75,7 @@ pub(super) fn delete_message(cx: &mut Context<Workspace>) -> Div {
                     Button::new("delete_message-go")
                         .fit(Height::Form)
                         .danger()
-                        .label("Delete")
+                        .label(crate::i18n::UI_DELETE.get())
                         .on_press(
                             "chat.delete_message_confirm",
                             cx.listener(|ws, _, _, cx| {

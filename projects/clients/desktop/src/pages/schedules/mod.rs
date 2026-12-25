@@ -29,7 +29,7 @@ use crate::{
 
 pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -> Stateful<Div> {
     let body = match &ws.schedules {
-        None => widgets::muted("Reading the timetable...", cx).px_0(),
+        None => widgets::muted(crate::i18n::UI_READING_THE_TIMETABLE.get(), cx).px_0(),
         Some(tasks) if tasks.is_empty() => ui::empty(
             IconName::Calendar,
             "No scheduled tasks yet. A task sends its prompt to a new chat on its own, once or \
@@ -73,7 +73,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                                 .fit(Height::Form)
                                 .primary()
                                 .icon(IconName::Plus)
-                                .label("New task")
+                                .label(crate::i18n::UI_NEW_TASK.get())
                                 .on_press(
                                     "schedules.new",
                                     cx.listener(|ws, _, window, cx| {
@@ -150,7 +150,7 @@ fn row(ws: &Workspace, index: usize, task: Schedule, cx: &mut Context<Workspace>
                     .fit_square(Height::Inline)
                     .ghost()
                     .icon(IconName::Inbox)
-                    .tooltip("Open the chat of the last run")
+                    .tooltip(crate::i18n::UI_OPEN_THE_CHAT_OF_THE_LAST_RUN.get())
                     .on_press(
                         "schedules.open_last_run",
                         cx.listener(move |ws, _, _, cx| {
@@ -165,7 +165,7 @@ fn row(ws: &Workspace, index: usize, task: Schedule, cx: &mut Context<Workspace>
                 .fit_square(Height::Inline)
                 .ghost()
                 .icon(IconName::Play)
-                .tooltip("Run it now, in a new chat")
+                .tooltip(crate::i18n::UI_RUN_IT_NOW_IN_A_NEW_CHAT.get())
                 .on_press(
                     "schedules.run",
                     cx.listener(move |ws, _, _, cx| ws.run_schedule(run.clone(), cx)),
@@ -176,7 +176,7 @@ fn row(ws: &Workspace, index: usize, task: Schedule, cx: &mut Context<Workspace>
                 .fit_square(Height::Inline)
                 .ghost()
                 .icon(IconName::Delete)
-                .tooltip("Remove the task")
+                .tooltip(crate::i18n::UI_REMOVE_THE_TASK.get())
                 .on_press(
                     "schedules.delete",
                     cx.listener(move |ws, _, _, cx| ws.delete_schedule(delete.clone(), cx)),

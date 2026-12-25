@@ -36,9 +36,31 @@ impl Workspace {
         if self.copying_files() || (self.shown.is_none() && self.drafts.starting()) {
             return;
         }
+        if self.selecting_model {
+            self.send_after_pick = Some((
+                self.shown.clone(),
+                self.drafts.generation(),
+                self.composer.read(cx).value().to_string(),
+            ));
+            return;
+        }
         let expanded = self.expand_skill_names(&self.composer.read(cx).value());
         let typed = expanded.trim();
         if self.run_command(typed, window, cx) {
+            return;
+        }
+        if self.chat_model().is_none()
+            && !self
+                .shown_chat()
+                .is_some_and(|chat| !chat.questions.is_empty())
+        {
+            if !typed.is_empty()
+                || !self.attachments.is_empty()
+                || !self.pastes.is_empty()
+                || !self.quotes.is_empty()
+            {
+                self.toggle_models(window, cx);
+            }
             return;
         }
         let draft = super::Draft {
@@ -83,6 +105,7 @@ impl Workspace {
                 .map_or_else(|| self.home.clone(), |project| project.dir.clone()),
         );
         self.write_composer("", window, cx);
+        self.drafts.submitted(shown.clone(), draft.text.clone());
         let temporary = std::mem::take(&mut self.temporary_next);
         let mode = self.mode_next.take();
         let initial_mode = mode.clone();
@@ -145,6 +168,9 @@ impl Workspace {
                         ws.deliver_new(thread_id, generation, draft, cx);
                     }
                     Err(error) => {
+                        if ws.drafts.generation() == generation {
+                            ws.drafts.acknowledged(None);
+                        }
                         ws.edit_draft_at(None, generation, super::Change::Restore(draft), cx);
                         if ws.shown.is_none() && ws.access_next.is_none() {
                             ws.mode_next = mode;
@@ -168,12 +194,14 @@ impl Workspace {
         draft: super::Draft,
         cx: &mut Context<Self>,
     ) {
+        let sent_to = thread_id.clone();
         self.core.call(
             cx,
             move |client| async move { client.threads().send(&thread_id, text, false).await },
             move |ws, result, cx| match result {
                 Ok(()) => ws.load_sources(cx),
                 Err(error) => {
+                    ws.drafts.acknowledged(Some(&sent_to));
                     ws.edit_draft_at(origin, generation, super::Change::Restore(draft), cx);
                     ws.fail(error, cx);
                 }

@@ -141,8 +141,8 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                     .ghost()
                     .small()
                     .icon(IconName::Close)
-                    .label("Clear goal")
-                    .tooltip("Stop working toward it, as /goal clear does")
+                    .label(crate::i18n::UI_CLEAR_GOAL.get())
+                    .tooltip(crate::i18n::UI_STOP_WORKING_TOWARD_IT_AS_GOAL_CLEAR.get())
                     .on_press(
                         "chat.clear_goal",
                         cx.listener(|ws, _, _, cx| ws.clear_goal(cx)),

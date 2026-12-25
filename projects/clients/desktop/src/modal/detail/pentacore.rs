@@ -37,13 +37,13 @@ pub(super) fn memory_menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .any(|plugin| plugin.name == MEMORY_PLUGIN)
     {
         return widgets::muted(
-            "Enable PentaCore memory under Plugins to open the dashboard.",
+            crate::i18n::UI_ENABLE_PENTACORE_MEMORY_UNDER_PLUGINS_TO_OPEN.get(),
             cx,
         );
     } else {
         (
             "Get the memory dashboard for project records and database controls.".to_owned(),
-            action.label("View plugin").on_press(
+            action.label(crate::i18n::UI_VIEW_PLUGIN.get()).on_press(
                 "detail.memory_workshop",
                 cx.listener(|ws, _, window, cx| {
                     ws.open_in_workshop(Some(MEMORY_PLUGIN), window, cx)

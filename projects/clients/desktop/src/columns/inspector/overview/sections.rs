@@ -181,7 +181,7 @@ fn steer(team: &Team, form: Form, cx: &mut Context<Workspace>) -> Div {
                 Button::new("team-at-once")
                     .small()
                     .ghost()
-                    .label("Members at once")
+                    .label(crate::i18n::UI_MEMBERS_AT_ONCE.get())
                     .on_press(
                         "inspector.team_at_once",
                         cx.listener(move |ws, _, _, cx| ws.ask_team_at_once(&team, cx)),
@@ -192,7 +192,7 @@ fn steer(team: &Team, form: Form, cx: &mut Context<Workspace>) -> Div {
             Button::new("team-stop")
                 .small()
                 .ghost()
-                .label("Stop team")
+                .label(crate::i18n::UI_STOP_TEAM.get())
                 .on_press(
                     "inspector.stop_team",
                     cx.listener(|ws, _, _, cx| ws.ask_stop_team(cx)),
@@ -402,7 +402,7 @@ fn log(shown: &Shown, form: Form, cx: &mut Context<Workspace>) -> Option<Div> {
         body = body.child(
             div().pt_2().child(
                 Button::new("overview-all-events")
-                    .label("All events")
+                    .label(crate::i18n::UI_ALL_EVENTS.get())
                     .on_press(
                         "inspector.all_events",
                         cx.listener(|ws, _, _, cx| ws.load_older_events(cx)),

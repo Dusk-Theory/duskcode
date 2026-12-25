@@ -243,7 +243,7 @@ pub fn copy_shown(id: SharedString, text: &str, cx: &App) -> Div {
             .ghost()
             .xsmall()
             .icon(crate::ui::clipboard::icon(&id, cx))
-            .tooltip("Copy")
+            .tooltip(crate::i18n::UI_COPY.get())
             .on_press("chat.copy", move |_, _, cx| {
                 cx.stop_propagation();
                 crate::ui::clipboard::copy(&id, text.clone(), cx);

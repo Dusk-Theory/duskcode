@@ -23,6 +23,7 @@ mod connection;
 #[cfg(feature = "screenshot")]
 mod dev;
 mod effects;
+mod i18n;
 mod interface;
 mod modal;
 mod pages;

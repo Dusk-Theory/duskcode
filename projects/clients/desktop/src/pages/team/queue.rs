@@ -42,7 +42,7 @@ pub fn strip(branch: &TeamBranch, tasks: &[Task], cx: &App) -> Div {
                 .flex_none()
                 .small()
                 .font_weight(FontWeight::MEDIUM)
-                .child("Merge queue"),
+                .child(crate::i18n::UI_MERGE_QUEUE.get()),
         )
         .child(widgets::badge(branch.name.clone(), muted))
         .child(
@@ -176,7 +176,7 @@ pub fn card(
                 .child(
                     Button::new("team-delivery-keep")
                         .outline()
-                        .label("Keep branch")
+                        .label(crate::i18n::UI_KEEP_BRANCH.get())
                         .on_press(
                             "team.keep_branch",
                             cx.listener(|ws, _, _, cx| ws.deliver_team(false, cx)),
@@ -185,7 +185,7 @@ pub fn card(
                 .child(
                     Button::new("team-delivery-approve")
                         .primary()
-                        .label("Approve")
+                        .label(crate::i18n::UI_APPROVE.get())
                         .on_press(
                             "team.approve",
                             cx.listener(|ws, _, _, cx| ws.deliver_team(true, cx)),
@@ -230,7 +230,7 @@ pub fn dock_strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                 .child(
                     Button::new("chat-delivery-keep")
                         .outline()
-                        .label("Keep branch")
+                        .label(crate::i18n::UI_KEEP_BRANCH.get())
                         .on_press(
                             "chat.keep_branch",
                             cx.listener(|ws, _, _, cx| ws.deliver_team(false, cx)),
@@ -239,7 +239,7 @@ pub fn dock_strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                 .child(
                     Button::new("chat-delivery-approve")
                         .primary()
-                        .label("Merge")
+                        .label(crate::i18n::UI_MERGE.get())
                         .on_press(
                             "chat.merge",
                             cx.listener(|ws, _, _, cx| ws.deliver_team(true, cx)),

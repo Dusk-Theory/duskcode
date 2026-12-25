@@ -54,7 +54,7 @@ pub fn render(ws: &Workspace, kind: &ConnectKind, cx: &mut Context<Workspace>) -
                         .primary()
                         .label(label)
                         .disabled(waiting)
-                        .tooltip("Opens the sign-in page in your browser")
+                        .tooltip(crate::i18n::UI_OPENS_THE_SIGN_IN_PAGE_IN_YOUR.get())
                         .on_press(
                             "settings.provider_sign_in",
                             cx.listener(move |ws, _, _, cx| ws.sign_in(&id, cx)),
@@ -69,8 +69,8 @@ pub fn render(ws: &Workspace, kind: &ConnectKind, cx: &mut Context<Workspace>) -
                                 .fit(Height::Form)
                                 .ghost()
                                 .icon(IconName::Copy)
-                                .label("Copy URL")
-                                .tooltip("Copy the sign-in page to open it in another browser")
+                                .label(crate::i18n::UI_COPY_URL.get())
+                                .tooltip(crate::i18n::UI_COPY_THE_SIGN_IN_PAGE_TO_OPEN.get())
                                 .on_press("settings.provider_copy_sign_in", move |_, _, cx| {
                                     cx.write_to_clipboard(ClipboardItem::new_string(url.clone()))
                                 }),

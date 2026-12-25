@@ -106,10 +106,13 @@ impl Workspace {
                     |ws, result, cx| {
                         match result {
                             Ok(Answer::GraphRun(run)) => {
-                                ws.notice = Some(format!(
-                                    "{} in the background. The Project Graph plugin shows it.",
-                                    run.title()
-                                ));
+                                ws.toast(
+                                    format!(
+                                        "{} in the background. The Project Graph plugin shows it.",
+                                        run.title()
+                                    ),
+                                    cx,
+                                );
                             }
                             Ok(_) => {}
                             Err(error) => return ws.fail(error, cx),
@@ -135,7 +138,7 @@ impl Workspace {
                 |ws, result, cx| {
                     match result {
                         Ok(Answer::Migrated(path)) => {
-                            ws.notice = Some(format!("Saved to {}", path.display()));
+                            ws.toast(format!("Saved to {}", path.display()), cx);
                         }
                         Ok(_) => {}
                         Err(error) => return ws.fail(error, cx),

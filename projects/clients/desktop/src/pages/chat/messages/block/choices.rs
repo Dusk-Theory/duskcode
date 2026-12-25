@@ -114,7 +114,12 @@ pub fn pills(
         .flex_wrap()
         .items_center()
         .gap_2()
-        .child(div().meta().text_color(muted).child("Reply"))
+        .child(
+            div()
+                .meta()
+                .text_color(muted)
+                .child(crate::i18n::UI_REPLY.get()),
+        )
         .children(entries.enumerate().map(|(index, label)| {
             let pill = div()
                 .id(SharedString::from(format!("{id}-{index}")))

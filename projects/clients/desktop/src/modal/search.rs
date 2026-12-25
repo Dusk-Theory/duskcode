@@ -27,7 +27,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .cloned()
         .collect();
     if threads.is_empty() {
-        list = list.child(widgets::muted("No chats match.", cx));
+        list = list.child(widgets::muted(crate::i18n::UI_NO_CHATS_MATCH.get(), cx));
     }
     for thread in threads {
         let id = thread.id.clone();
@@ -41,7 +41,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .h(px(40.))
                 .child(div().flex_1().min_w_0().truncate().child(
                     thread.title.as_deref().map_or_else(
-                        || "New chat".to_owned(),
+                        || crate::i18n::UI_NEW_CHAT.get().to_owned(),
                         |title| crate::pages::chat::keys::mask(title, cx).into_owned(),
                     ),
                 ))
@@ -76,7 +76,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .gap_0p5()
                 .child(div().w_full().truncate().meta().text_color(muted).child(
                     found.title.as_deref().map_or_else(
-                        || "New chat".to_owned(),
+                        || crate::i18n::UI_NEW_CHAT.get().to_owned(),
                         |title| crate::pages::chat::keys::mask(title, cx).into_owned(),
                     ),
                 ))
@@ -103,13 +103,17 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .flex_col()
         .child(div().p_3().child(Input::new(&ws.search)))
         .child(widgets::caption(
-            if query.is_empty() { "Recent" } else { "Chats" },
+            if query.is_empty() {
+                crate::i18n::UI_RECENT.get()
+            } else {
+                crate::i18n::UI_CHATS.get()
+            },
             cx,
         ))
         .child(list)
         .when(!query.is_empty(), |body| {
-            body.child(widgets::caption("In messages", cx)).child(
-                if !ws.found.1.is_empty() && searched {
+            body.child(widgets::caption(crate::i18n::UI_IN_MESSAGES.get(), cx))
+                .child(if !ws.found.1.is_empty() && searched {
                     said
                 } else {
                     div().p_2().child(widgets::muted(
@@ -122,8 +126,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         },
                         cx,
                     ))
-                },
-            )
+                })
         })
 }
 

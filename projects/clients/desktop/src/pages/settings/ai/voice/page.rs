@@ -93,7 +93,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .flex_col()
         .gap_3()
         .child(super::super::section(
-            "Speech providers",
+            crate::i18n::UI_SPEECH_PROVIDERS.get(),
             "Connect the microphone and read-aloud controls to an OpenAI-compatible audio server.",
             cx,
         ))
@@ -117,13 +117,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     div()
                         .small()
                         .text_color(cx.theme().muted_foreground)
-                        .child("API keys are stored in the system keychain."),
+                        .child(crate::i18n::UI_API_KEYS_ARE_STORED_IN_THE_SYSTEM.get()),
                 )
                 .child(
                     Button::new("voice-save")
                         .fit(Height::Form)
                         .primary()
-                        .label("Save voice settings")
+                        .label(crate::i18n::UI_SAVE_VOICE_SETTINGS.get())
                         .on_press(
                             "settings.voice_save",
                             cx.listener(|ws, _, _, cx| ws.save_voice(cx)),
@@ -138,8 +138,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .child(super::models::render(ws, cx))
         .child(
             div().flex().flex_col().gap_3()
-                .child(super::super::section(
-                    "Other models",
+                .child(super::super::section(crate::i18n::UI_OTHER_MODELS.get(),
                     "Run one behind a server that speaks the OpenAI audio API, then enter its address above. Set tokens for gated models in Settings, Secrets.",
                     cx,
                 ))
@@ -155,7 +154,7 @@ fn status(endpoint: Option<&VoiceEndpoint>, cx: &App) -> Div {
         None => div()
             .small()
             .text_color(cx.theme().muted_foreground)
-            .child("Not connected"),
+            .child(crate::i18n::UI_NOT_CONNECTED.get()),
     }
 }
 

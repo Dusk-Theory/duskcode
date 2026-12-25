@@ -67,7 +67,7 @@ pub fn menu(
                 .child(
                     widgets::menu_item("audio-menu-copy", cx)
                         .child(widgets::icon(IconName::Copy, muted))
-                        .child("Copy path")
+                        .child(crate::i18n::UI_COPY_PATH.get())
                         .on_press(
                             "chat.audio_copy_path",
                             cx.listener(move |ws, _, _, cx| {

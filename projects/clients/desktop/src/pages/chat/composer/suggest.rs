@@ -78,7 +78,12 @@ impl Workspace {
 /// Puts the shown chat's suggestion where the placeholder is, or the placeholder back.
 /// Called as the chat page is drawn, beside `show_draft`.
 pub fn show_suggestion(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) {
-    let wanted = placeholder(ws.suggestion()).to_owned();
+    let wanted = if ws.suggestion().is_none() {
+        crate::i18n::UI_ASK_ANYTHING_ENTER_SENDS_SHIFT_ENTER_STARTS.get()
+    } else {
+        placeholder(ws.suggestion())
+    }
+    .to_owned();
     if ws.placeholder_shown == wanted {
         return;
     }

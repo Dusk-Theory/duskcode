@@ -68,7 +68,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     );
     let mut column = div().flex().flex_col().gap_4().child(hide);
     let Some(info) = &ws.secrets else {
-        return column.child(widgets::muted("Asking the keychain...", cx).px_0());
+        return column.child(widgets::muted(crate::i18n::UI_ASKING_THE_KEYCHAIN.get(), cx).px_0());
     };
     if !info.keychain {
         let why = match info.in_config {
@@ -90,7 +90,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         );
     }
     let mut entries = section(
-        "Stored credentials",
+        crate::i18n::UI_STORED_CREDENTIALS.get(),
         if info.keychain {
             "Values are hidden and kept out of the config file."
         } else {
@@ -106,8 +106,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     entries = entries.child(list);
     if info.keychain {
         column = column.child(
-            section(
-                "Hugging Face token",
+            section(crate::i18n::UI_HUGGING_FACE_TOKEN.get(),
                 "Download speech models, including gated ones, from huggingface.co. A read token is enough.",
                 cx,
             )
@@ -122,7 +121,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                         div().flex_1().flex_basis(px(160.)).min_w_0().child(
                             Input::new(&ws.token_box.input).fit(Height::Form)
                                 .large()
-                                .aria_label("Hugging Face token"),
+                                .aria_label(crate::i18n::UI_HUGGING_FACE_TOKEN.get()),
                         ),
                     )
                     .child(
@@ -130,7 +129,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                             .large()
                             .h_11()
                             .primary()
-                            .label("Save token")
+                            .label(crate::i18n::UI_SAVE_TOKEN.get())
                             .on_press("settings.save_token", cx.listener(|ws, _, _, cx| ws.save_token(cx))),
                     ),
             ),
@@ -173,7 +172,7 @@ fn entry_row(entry: &SecretInfo, can_clear: bool, cx: &mut Context<Workspace>) -
                 Button::new(SharedString::from(format!("secret-clear-{name}")))
                     .fit(Height::Inline)
                     .ghost()
-                    .label("Clear")
+                    .label(crate::i18n::UI_CLEAR.get())
                     .on_press(
                         "settings.clear_secret",
                         cx.listener(move |ws, _, _, cx| ws.clear_secret(&name, cx)),

@@ -50,7 +50,7 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                                 .outline()
                                 .label(crate::pages::chat::mode_menu::title(&ws.status.mode))
                                 .dropdown_caret(true)
-                                .tooltip("Pick a mode")
+                                .tooltip(crate::i18n::UI_PICK_A_MODE.get())
                                 .on_press(
                                     "settings.mode",
                                     cx.listener(|ws, _, _, cx| {
@@ -126,7 +126,7 @@ pub fn render(ws: &mut Workspace, page: SettingsPage, cx: &mut Context<Workspace
                             Button::new("branch-prefix-save")
                                 .fit(Height::Form)
                                 .outline()
-                                .label("Save")
+                                .label(crate::i18n::UI_SAVE.get())
                                 .on_press(
                                     "settings.branch_prefix_save",
                                     cx.listener(|ws, _, _, cx| ws.save_branch_prefix(cx)),

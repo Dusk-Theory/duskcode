@@ -122,7 +122,8 @@ pub struct Workspace {
     pub me: crate::pages::settings::about_me::AboutMe,
     pub arbiter: crate::pages::settings::arbiter::ArbiterForm,
     /// The last error, shown until it is dismissed.
-    pub notice: Option<String>,
+    pub notice: Option<chat::messages::error_row::Notice>,
+    pub expanded_error: Option<String>,
     /// A short note over any page, and when it came; see `toast`.
     pub toast: Option<(std::time::Instant, String)>,
     pub git: Option<GitInfo>,
@@ -234,6 +235,8 @@ pub struct Workspace {
     pub models_pending: HashSet<String>,
     /// Counts model loads, so answers from a load a newer one replaced are dropped.
     pub models_round: u64,
+    pub selecting_model: bool,
+    pub send_after_pick: Option<(Option<String>, u64, String)>,
     pub picker: Option<Picker>,
     /// The `custom` section at the end of the models' menu is unfolded.
     pub custom_open: bool,
@@ -374,7 +377,12 @@ impl Workspace {
     /// Shows an error until it is dismissed; also kept in the log.
     pub fn fail(&mut self, error: anyhow::Error, cx: &mut Context<Self>) {
         tracing::warn!("{error:#}");
-        self.notice = Some(format!("{error:#}"));
+        self.notice = Some(chat::messages::error_row::Notice::Failure(format!(
+            "{error:#}"
+        )));
+        if self.expanded_error.as_deref() == Some("workspace") {
+            self.expanded_error = None;
+        }
         cx.notify();
     }
 

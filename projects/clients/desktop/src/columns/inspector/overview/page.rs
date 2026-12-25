@@ -82,7 +82,7 @@ pub fn render(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> 
                             .fit(Height::Compact)
                             .ghost()
                             .icon(IconName::ArrowLeft)
-                            .label("Back")
+                            .label(crate::i18n::UI_BACK.get())
                             .on_press(
                                 "inspector.overview_back",
                                 cx.listener(|ws, _, _, cx| ws.close_overview(cx)),

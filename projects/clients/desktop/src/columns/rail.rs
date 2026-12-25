@@ -76,7 +76,7 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         Part::NewChat => item(
             "rail-new",
             IconName::Plus.path(),
-            "New chat".into(),
+            crate::i18n::UI_NEW_CHAT.get().into(),
             false,
             cx,
         )
@@ -88,7 +88,7 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         Part::Search => item(
             "rail-search",
             IconName::Search.path(),
-            "Search".into(),
+            crate::i18n::UI_SEARCH.get().into(),
             false,
             cx,
         )
@@ -103,7 +103,7 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         Part::Chats => item(
             "rail-chats",
             crate::ui::icons::HOME,
-            "Chats".into(),
+            crate::i18n::UI_CHATS.get().into(),
             matches!(ws.center, Center::Chat | Center::Review | Center::File),
             cx,
         )
@@ -122,7 +122,7 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         Part::Schedules => item(
             "rail-schedules",
             IconName::Calendar.path(),
-            "Scheduled tasks".into(),
+            crate::i18n::UI_SCHEDULED_TASKS.get().into(),
             ws.center == Center::Schedules,
             cx,
         )
@@ -142,7 +142,7 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         Part::Artifacts => item(
             "rail-artifacts",
             IconName::LayoutDashboard.path(),
-            "Artifacts".into(),
+            crate::i18n::UI_ARTIFACTS.get().into(),
             ws.center == Center::Artifacts,
             cx,
         )
@@ -157,7 +157,7 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         Part::Customize => item(
             "rail-customize",
             crate::ui::icons::BLOCKS,
-            "Customize".into(),
+            crate::i18n::UI_CUSTOMIZE.get().into(),
             ws.center == Center::Customize,
             cx,
         )
@@ -174,9 +174,9 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
             "rail-terminal",
             IconName::SquareTerminal.path(),
             if ws.terminal.open {
-                "Hide the terminal"
+                crate::i18n::UI_HIDE_THE_TERMINAL.get()
             } else {
-                "Terminal"
+                crate::i18n::UI_TERMINAL.get()
             }
             .into(),
             ws.terminal.open,
@@ -190,7 +190,9 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         Part::Temporary => item(
             "rail-temporary",
             crate::ui::icons::TEMPORARY,
-            "Temporary chat outside projects · Gone when the app closes".into(),
+            crate::i18n::UI_TEMPORARY_CHAT_OUTSIDE_PROJECTS_GONE_WHEN_THE
+                .get()
+                .into(),
             ws.temporary_draft_in(None),
             cx,
         )
@@ -223,7 +225,7 @@ fn place(ws: &Workspace, part: Part, cx: &mut Context<Workspace>) -> Option<AnyE
         Part::Settings => {
             let tip = match &ws.status.available_update {
                 Some(tag) => format!("Settings: {tag} is out"),
-                None => "Settings".to_owned(),
+                None => crate::i18n::UI_SETTINGS.get().to_owned(),
             };
             item(
                 "rail-settings",

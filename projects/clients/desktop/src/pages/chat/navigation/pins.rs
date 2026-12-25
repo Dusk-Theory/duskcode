@@ -200,7 +200,7 @@ fn list_row(
                 .ghost()
                 .xsmall()
                 .icon(IconName::Close)
-                .tooltip("Unpin")
+                .tooltip(crate::i18n::UI_UNPIN.get())
                 .disabled(ws.pins.busy)
                 // Faded, not hidden, so its tooltip still hears the pointer leave
                 // (see the tools of a sent message).
@@ -387,7 +387,7 @@ pub fn fork_button(
             .ghost()
             .small()
             .icon(Icon::default().path(icons::GIT_FORK))
-            .tooltip("Fork from here")
+            .tooltip(crate::i18n::UI_FORK_FROM_HERE.get())
             .on_press(
                 "chat.fork",
                 cx.listener(move |ws, _, _, cx| ws.fork_at(&thread_id, &message_id, cx)),
@@ -412,7 +412,7 @@ pub fn delete_button(
             .ghost()
             .small()
             .icon(IconName::Delete)
-            .tooltip("Delete only this message")
+            .tooltip(crate::i18n::UI_DELETE_ONLY_THIS_MESSAGE.get())
             .on_press(
                 "chat.delete_message",
                 cx.listener(move |ws, _, _, cx| {

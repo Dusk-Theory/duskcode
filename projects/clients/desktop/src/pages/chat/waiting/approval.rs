@@ -245,7 +245,7 @@ pub fn render(ws: &Workspace, window: &Window, cx: &mut Context<Workspace>) -> S
             actions = actions.child(
                 Button::new("answer-chosen")
                     .primary()
-                    .label("Answer")
+                    .label(crate::i18n::UI_ANSWER.get())
                     .on_press(
                         "approval.answer",
                         cx.listener(|ws, _, _, cx| ws.answer_picked(cx)),
@@ -429,10 +429,13 @@ fn light_question(
 
 /// Leaves the question to the agent: a quiet button, since the choice is the main thing.
 fn skip_button(cx: &mut Context<Workspace>) -> Button {
-    Button::new("skip-question").ghost().label("Skip").on_press(
-        "approval.skip",
-        cx.listener(|ws, _, _, cx| ws.skip_question(cx)),
-    )
+    Button::new("skip-question")
+        .ghost()
+        .label(crate::i18n::UI_SKIP.get())
+        .on_press(
+            "approval.skip",
+            cx.listener(|ws, _, _, cx| ws.skip_question(cx)),
+        )
 }
 
 fn card(cx: &App) -> Div {

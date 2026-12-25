@@ -47,7 +47,7 @@ pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .flex_wrap()
         .gap_2()
         .items_center()
-        .child(div().title().child("Usage"))
+        .child(div().title().child(crate::i18n::UI_USAGE.get()))
         .child(div().flex_1());
     for (days, label) in [(7, "7 days"), (30, "30 days"), (0, "All time")] {
         head = head.child(
@@ -70,20 +70,25 @@ pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     }
     let body = div().flex().flex_col().gap_3().child(head);
     let Some(table) = &ws.usage_table else {
-        return body.child(widgets::muted("Counting calls…", cx));
+        return body.child(widgets::muted(crate::i18n::UI_COUNTING_CALLS.get(), cx));
     };
     let body = if table.models.is_empty() {
         body.child(widgets::muted(
-            "No recorded model calls in this period.",
+            crate::i18n::UI_NO_RECORDED_MODEL_CALLS_IN_THIS_PERIOD.get(),
             cx,
         ))
     } else {
         models(body, table, cx)
     };
-    let body = body.child(div().mt_3().title().child("Skill activity"));
+    let body = body.child(
+        div()
+            .mt_3()
+            .title()
+            .child(crate::i18n::UI_SKILL_ACTIVITY.get()),
+    );
     if table.skills.is_empty() {
         return body.child(widgets::muted(
-            "No recorded skill activity in this period.",
+            crate::i18n::UI_NO_RECORDED_SKILL_ACTIVITY_IN_THIS_PERIOD.get(),
             cx,
         ));
     }
@@ -107,7 +112,12 @@ pub(super) fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let mut list = div().min_w(px(760.)).child(
         row()
             .text_color(muted)
-            .child(div().flex_1().small().child("Skill / Last activity"))
+            .child(
+                div()
+                    .flex_1()
+                    .small()
+                    .child(crate::i18n::UI_SKILL_LAST_ACTIVITY.get()),
+            )
             .children(
                 [
                     "Turns", "Chats", "Loads", "Errors", "Passed", "Failed", "Fixed", "Edits",
@@ -219,7 +229,12 @@ fn models(body: Div, table: &dusk_protocol::system::UsageTable, cx: &App) -> Div
     let mut rows = div().min_w(px(670.)).child(
         row()
             .text_color(muted)
-            .child(div().flex_1().small().child("Model / Provider"))
+            .child(
+                div()
+                    .flex_1()
+                    .small()
+                    .child(crate::i18n::UI_MODEL_PROVIDER.get()),
+            )
             .child(cell("Chats".into(), 55.))
             .child(cell("API calls".into(), 76.))
             .child(cell("Input".into(), 108.))

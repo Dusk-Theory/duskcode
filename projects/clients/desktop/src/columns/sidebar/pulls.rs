@@ -213,7 +213,7 @@ pub fn unread_row(index: usize, kept: &ThreadPull, cx: &App) -> Stateful<Div> {
                         .size_3()
                         .text_color(muted),
                 )
-                .child("State unknown"),
+                .child(crate::i18n::UI_STATE_UNKNOWN.get()),
         )
         .child(
             div()

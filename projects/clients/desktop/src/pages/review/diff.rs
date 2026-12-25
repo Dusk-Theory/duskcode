@@ -101,7 +101,7 @@ pub fn diff(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Div {
                 .fit(Height::Compact)
                 .ghost()
                 .icon(IconName::Undo2)
-                .label("Discard")
+                .label(crate::i18n::UI_DISCARD.get())
                 .on_press(
                     "review.discard",
                     cx.listener(move |ws, _, _, cx| {
@@ -118,7 +118,7 @@ pub fn diff(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Div {
                     .fit(Height::Compact)
                     .ghost()
                     .icon(IconName::File)
-                    .label("Open file")
+                    .label(crate::i18n::UI_OPEN_FILE.get())
                     .on_press(
                         "review.open_file",
                         cx.listener(move |ws, _, _, cx| {

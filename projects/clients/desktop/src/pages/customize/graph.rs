@@ -99,7 +99,8 @@ pub fn render(ws: &Workspace, tree: &AgentTree, cx: &mut Context<Workspace>) -> 
             page.child(div().pl_3().border_l_1().border_color(border).child(cards))
         });
     if children.is_empty() {
-        page = page.child(widgets::muted("This agent asks no one of its own.", cx).px_0());
+        page = page
+            .child(widgets::muted(crate::i18n::UI_THIS_AGENT_ASKS_NO_ONE_OF_ITS.get(), cx).px_0());
     }
     page.children(problems("Could not be read", &tree.problems, cx))
         .children(problems(

@@ -202,7 +202,7 @@ pub fn render(
         .border_color(gpui_kit::transparent_black())
         .focus_visible(move |slider| slider.border_color(ring))
         .role(Role::Slider)
-        .aria_label("Effort")
+        .aria_label(crate::i18n::UI_EFFORT.get())
         .track_focus(&ws.effort_focus)
         .tab_stop(true)
         .tab_index(0)
