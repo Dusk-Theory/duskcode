@@ -384,10 +384,10 @@ async fn compact_early_compacts_at_sixty_percent_only_between_turns() {
             assert!(started.unwrap() < turn.unwrap(), "before the turn");
         }
     }
-    // On unless switched off.
+    // Early compaction is opt-in.
     let state = thread_state("tail_early_default").await;
     let config = live_config("tail_early_default_config");
-    assert!(config.current().limits().compact_early);
+    assert!(!config.current().limits().compact_early);
     assert!(config.current().limits().compact_tail);
     drop(state);
 }

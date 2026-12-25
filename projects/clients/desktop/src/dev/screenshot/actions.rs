@@ -10,6 +10,16 @@ pub(super) fn act(
     cx: &mut Context<Workspace>,
 ) {
     match name {
+        "error" => {
+            if value.is_empty() {
+                ws.notice = None;
+            } else {
+                ws.fail(anyhow::anyhow!("{}", value.replace("\\n", "\n")), cx);
+            }
+        }
+        "error-details" => {
+            ws.expanded_error = Some("workspace".into());
+        }
         "expect-draft" => assert_eq!(ws.composer.read(cx).value().to_string(), value),
         "fake" if value == "usage" => usage::table(ws, cx),
         "project" => {

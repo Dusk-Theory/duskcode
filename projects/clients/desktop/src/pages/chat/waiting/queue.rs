@@ -1,5 +1,5 @@
 //! Messages written while the agent works. Each waits above the composer and stays
-//! editable; when the turn ends they go as one message, and "Now" interrupts the turn.
+//! editable; when the turn ends they go as one message, and crate::i18n::UI_NOW.get() interrupts the turn.
 //! One sent while the context is compacted goes to the core at once, which takes it in
 //! when the summary is written; it shows here until then. Up over the empty composer, or
 //! Edit, takes the newest back into the composer and it is not sent.
@@ -81,7 +81,7 @@ pub fn render(
                 .child(
                     row_text(narrow).child(
                         Input::new(&pending.text)
-                            .aria_label("Queued message")
+                            .aria_label(crate::i18n::UI_QUEUED_MESSAGE.get())
                             .appearance(false)
                             .small(),
                     ),
@@ -94,8 +94,8 @@ pub fn render(
                     Button::new(("pending-edit", index))
                         .ghost()
                         .small()
-                        .label("Edit")
-                        .tooltip("Move back to the composer")
+                        .label(crate::i18n::UI_EDIT.get())
+                        .tooltip(crate::i18n::UI_MOVE_BACK_TO_THE_COMPOSER.get())
                         .on_press(
                             "composer.edit_pending",
                             cx.listener(move |ws, _, _, cx| ws.edit_pending(index, cx)),
@@ -106,7 +106,7 @@ pub fn render(
                         .ghost()
                         .small()
                         .icon(IconName::ArrowUp)
-                        .tooltip("Send now and interrupt the current turn")
+                        .tooltip(crate::i18n::UI_SEND_NOW_AND_MOVE_COMMANDS_TO_THE.get())
                         .on_press(
                             "composer.send_pending_now",
                             cx.listener(move |ws, _, _, cx| ws.send_pending(index, true, cx)),
@@ -117,7 +117,7 @@ pub fn render(
                         .ghost()
                         .small()
                         .icon(IconName::Close)
-                        .tooltip("Remove")
+                        .tooltip(crate::i18n::UI_REMOVE.get())
                         .on_press(
                             "composer.remove_pending",
                             cx.listener(move |ws, _, _, cx| {
@@ -138,7 +138,7 @@ pub fn render(
         .py_2()
         .group_name()
         .child(widgets::icon(IconName::Inbox, faint))
-        .child("Queued")
+        .child(crate::i18n::UI_QUEUED.get())
         .child(
             div()
                 .meta()
@@ -231,8 +231,8 @@ fn sent_row(
         Button::new(("pending-edit", index))
             .ghost()
             .small()
-            .label("Edit")
-            .tooltip("Move back to the composer")
+            .label(crate::i18n::UI_EDIT.get())
+            .tooltip(crate::i18n::UI_MOVE_BACK_TO_THE_COMPOSER.get())
             .on_press(
                 "composer.edit_pending",
                 cx.listener(move |ws, _, _, cx| ws.edit_pending(index, cx)),
@@ -240,7 +240,12 @@ fn sent_row(
     });
     queue_row(cx)
         .child(row_text(narrow).truncate().text_sm().child(text))
-        .child(div().text_xs().text_color(faint).child("After compaction"))
+        .child(
+            div()
+                .text_xs()
+                .text_color(faint)
+                .child(crate::i18n::UI_AFTER_COMPACTION.get()),
+        )
         .children(edit)
 }
 
@@ -308,6 +313,7 @@ impl Workspace {
     pub fn held_heard(&mut self, thread_id: &str, event: &ThreadEvent) {
         match event {
             ThreadEvent::UserMessage(_) | ThreadEvent::Rejected { .. } => {
+                self.drafts.acknowledged(Some(thread_id));
                 self.core_took_in(thread_id, false)
             }
             ThreadEvent::TurnFinished(_) | ThreadEvent::Idle | ThreadEvent::Failed(_) => {

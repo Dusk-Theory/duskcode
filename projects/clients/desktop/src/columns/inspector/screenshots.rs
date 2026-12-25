@@ -23,7 +23,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .map(|chat| chat.screenshots().collect())
         .unwrap_or_default();
     if shots.is_empty() {
-        return div().child(widgets::muted("Screenshots the model takes show here.", cx));
+        return div().child(widgets::muted(
+            crate::i18n::UI_SCREENSHOTS_THE_MODEL_TAKES_SHOW_HERE.get(),
+            cx,
+        ));
     }
     let theme = cx.theme();
     let (surface, muted) = (theme.muted, theme.muted_foreground);

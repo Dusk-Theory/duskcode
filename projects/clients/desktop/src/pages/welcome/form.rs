@@ -21,10 +21,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .flex()
         .flex_col()
         .gap_1()
-        .child(div().title().child("Connect a model"))
-        .child(div().body().text_color(cx.theme().muted_foreground).child(
-            "A provider with a key, an account to sign in to, or a server on this machine.",
-        ));
+        .child(div().title().child(crate::i18n::UI_CONNECT_A_MODEL.get()))
+        .child(
+            div()
+                .body()
+                .text_color(cx.theme().muted_foreground)
+                .child(crate::i18n::UI_A_PROVIDER_WITH_A_KEY_AN_ACCOUNT.get()),
+        );
     let page = div().flex().flex_col().gap_5().child(heading);
     match connected(ws) {
         Some(name) => page.child(joined(ws, name, cx)),

@@ -39,10 +39,7 @@ use gpui_kit::{
     *,
 };
 
-use crate::{
-    ui::{Type, motion},
-    workspace::Workspace,
-};
+use crate::{ui::motion, workspace::Workspace};
 
 pub use glide::Glide;
 
@@ -55,64 +52,6 @@ pub fn render(
     composer::show_draft(ws, window, cx);
     composer::show_suggestion(ws, window, cx);
     code::show(ws.shown.as_ref(), cx);
-    let theme = cx.theme();
-    let danger = theme.danger;
-    // The words can be selected, so the banner goes away from its own button, not from
-    // a click anywhere on it, which a drag to select would end with. It fades in and
-    // settles, and fades where it stands once put away.
-    let notice = motion::linger(
-        "chat-notice",
-        ws.notice.clone(),
-        (motion::OPEN, motion::CLOSE),
-        window,
-        cx,
-    )
-    .map(|shown| {
-        let text = shown.value.clone();
-        let permission = dusk_protocol::system::PermissionKind::named_in(&text).is_some();
-        let banner = div()
-            .mx_4()
-            .mt_2()
-            .pl_3()
-            .pr_1()
-            .py_1()
-            .flex()
-            .items_start()
-            .gap_2()
-            .rounded(px(crate::ui::radius::S))
-            .meta()
-            .text_color(danger)
-            .bg(danger.opacity(0.1))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .py_1()
-                    .child(gpui_kit::base::SelectableText::new("notice-text", text)),
-            )
-            .when(permission, |notice| {
-                notice.child(
-                    div()
-                        .py_0p5()
-                        .child(open_permissions("notice-permissions", cx)),
-                )
-            })
-            .child(
-                Button::new("notice-close")
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::Close)
-                    .tooltip("Dismiss")
-                    .on_press(
-                        "chat.dismiss_notice",
-                        cx.listener(|ws, _, _, cx| {
-                            ws.notice = None;
-                            cx.notify();
-                        }),
-                    ),
-            );
-        shown.dress(div().child(banner), motion::RISE)
-    });
     let body = if ws.shown.is_some() {
         messages::render(ws, window, cx).into_any_element()
     } else {
@@ -151,7 +90,6 @@ pub fn render(
         .child(quote::track(cx))
         .children(quote::render(ws, window, cx))
         .children(quote::back(ws, cx))
-        .children(notice)
         .children(crate::pages::schedules::report::render(ws, cx))
         .children(pins::handle(ws, cx))
         .child(
@@ -332,7 +270,7 @@ fn end_button(
                 .secondary()
                 .rounded(gpui_kit::component::button::ButtonRounded::Size(px(999.)))
                 .icon(IconName::ArrowDown)
-                .tooltip("To the newest message")
+                .tooltip(crate::i18n::UI_TO_THE_NEWEST_MESSAGE.get())
                 .on_press("chat.to_end", to_end),
         )
 }
@@ -342,7 +280,7 @@ pub fn open_permissions(id: impl Into<ElementId>, cx: &mut Context<Workspace>) -
     Button::new(id)
         .outline()
         .xsmall()
-        .label("Open Permissions")
+        .label(crate::i18n::UI_OPEN_PERMISSIONS.get())
         .on_press(
             "chat.open_permissions",
             cx.listener(|ws, _, _, cx| {

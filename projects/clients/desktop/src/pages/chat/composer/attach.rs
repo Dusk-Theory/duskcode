@@ -65,7 +65,12 @@ pub fn strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Div
                     .min_w_0()
                     .flex_1()
                     .gap_1()
-                    .child(div().meta().text_color(muted).child("Quote"))
+                    .child(
+                        div()
+                            .meta()
+                            .text_color(muted)
+                            .child(crate::i18n::UI_QUOTE.get()),
+                    )
                     .child(div().small().truncate().child(preview)),
             )
             .on_press(
@@ -82,7 +87,7 @@ pub fn strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Div
             .ghost()
             .small()
             .icon(IconName::Close)
-            .tooltip("Remove quote")
+            .tooltip(crate::i18n::UI_REMOVE_QUOTE.get())
             .on_press(
                 "composer.remove_quote",
                 cx.listener(move |ws, _, _, cx| {
@@ -117,7 +122,7 @@ pub fn strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Div
             .ghost()
             .small()
             .icon(IconName::Close)
-            .tooltip("Remove the attachment")
+            .tooltip(crate::i18n::UI_REMOVE_THE_ATTACHMENT.get())
             .on_press(
                 "composer.remove_attachment",
                 cx.listener(move |ws, _, _, cx| {
@@ -197,7 +202,7 @@ pub fn strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Div
                         .ghost()
                         .small()
                         .icon(IconName::Close)
-                        .tooltip("Remove the pasted text")
+                        .tooltip(crate::i18n::UI_REMOVE_THE_PASTED_TEXT.get())
                         .on_press(
                             "composer.remove_paste",
                             cx.listener(move |ws, _, _, cx| {
@@ -211,7 +216,12 @@ pub fn strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Div
         );
     }
     if ws.copying_files() {
-        row = row.child(div().small().text_color(muted).child("Saving attachments…"));
+        row = row.child(
+            div()
+                .small()
+                .text_color(muted)
+                .child(crate::i18n::UI_SAVING_ATTACHMENTS.get()),
+        );
     }
     Some(row)
 }
@@ -259,7 +269,7 @@ pub fn attach_menu(has_chat: bool, cx: &mut Context<Workspace>) -> Stateful<Div>
                     IconName::File,
                     theme.muted_foreground,
                 ))
-                .child("Files")
+                .child(crate::i18n::UI_FILES.get())
                 .on_press(
                     "composer.attach_files",
                     cx.listener(|ws, _, window, cx| ws.attach(false, window, cx)),
@@ -271,7 +281,7 @@ pub fn attach_menu(has_chat: bool, cx: &mut Context<Workspace>) -> Stateful<Div>
                     IconName::FileText,
                     theme.muted_foreground,
                 ))
-                .child("Plan")
+                .child(crate::i18n::UI_PLAN.get())
                 .on_press(
                     "composer.attach_plan",
                     cx.listener(|ws, _, _, cx| {
@@ -286,7 +296,7 @@ pub fn attach_menu(has_chat: bool, cx: &mut Context<Workspace>) -> Stateful<Div>
                     IconName::Folder,
                     theme.muted_foreground,
                 ))
-                .child("Folders")
+                .child(crate::i18n::UI_FOLDERS.get())
                 .on_press(
                     "composer.attach_folders",
                     cx.listener(|ws, _, window, cx| ws.attach(true, window, cx)),

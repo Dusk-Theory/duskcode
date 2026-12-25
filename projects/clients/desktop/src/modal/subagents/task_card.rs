@@ -39,7 +39,7 @@ pub fn render(ws: &Workspace, task_id: &str, cx: &mut Context<Workspace>) -> Div
             .p_5()
             .small()
             .text_color(muted)
-            .child("This task is no longer in the plan.");
+            .child(crate::i18n::UI_THIS_TASK_IS_NO_LONGER_IN_THE.get());
     };
     let color = widgets::tone(card.status.tone(), cx);
     let mut fields = div().flex().flex_col().gap_2();
@@ -77,7 +77,7 @@ pub fn render(ws: &Workspace, task_id: &str, cx: &mut Context<Workspace>) -> Div
         Button::new("task-card-retry")
             .fit(Height::Form)
             .primary()
-            .label("Retry")
+            .label(crate::i18n::UI_RETRY.get())
             .tooltip(RETRY_TIP)
             .on_press(
                 "subagents.retry_task",

@@ -29,19 +29,22 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Self {
         let search = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("Find a chat by its title or by what was said")
+            InputState::new(window, cx)
+                .placeholder(crate::i18n::UI_FIND_A_CHAT_BY_ITS_TITLE_OR.get())
         });
         cx.subscribe_in(&search, window, |ws, _, _: &InputEvent, _, cx| {
             ws.search_text(cx);
             cx.notify();
         })
         .detach();
-        let shelf_search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
+        let shelf_search =
+            cx.new(|cx| InputState::new(window, cx).placeholder(crate::i18n::UI_SEARCH.get()));
         cx.subscribe_in(&shelf_search, window, |_, _, _: &InputEvent, _, cx| {
             cx.notify()
         })
         .detach();
-        let font_search = cx.new(|cx| InputState::new(window, cx).placeholder("Find a font"));
+        let font_search =
+            cx.new(|cx| InputState::new(window, cx).placeholder(crate::i18n::UI_FIND_A_FONT.get()));
         cx.subscribe_in(&font_search, window, |_, _, _: &InputEvent, _, cx| {
             cx.notify()
         })
@@ -54,7 +57,8 @@ impl Workspace {
             |_, _, _: &InputEvent, _, cx| cx.notify(),
         )
         .detach();
-        let models_search = cx.new(|cx| InputState::new(window, cx).placeholder("Search models"));
+        let models_search = cx
+            .new(|cx| InputState::new(window, cx).placeholder(crate::i18n::UI_SEARCH_MODELS.get()));
         cx.subscribe_in(
             &models_search,
             window,
@@ -65,11 +69,19 @@ impl Workspace {
         )
         .detach();
         let model_input = cx.new(|cx| InputState::new(window, cx).placeholder("provider/model"));
-        cx.subscribe_in(&model_input, window, |ws, _, event: &InputEvent, _, cx| {
-            if let InputEvent::PressEnter { .. } = event {
-                ws.use_typed_model(cx);
-            }
-        })
+        cx.subscribe_in(
+            &model_input,
+            window,
+            |ws, _, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. })
+                    && ws.model_input.focus_handle(cx).is_focused(window)
+                    && (ws.center == Center::Settings
+                        || (ws.custom_open && ws.picker == Some(super::Picker::Model)))
+                {
+                    ws.use_typed_model(window, cx);
+                }
+            },
+        )
         .detach();
         let limit_edit = crate::pages::settings::LimitEdit::new(window, cx);
         let compact_slider = crate::pages::settings::compaction::default_slider(cx);
@@ -103,7 +115,12 @@ impl Workspace {
             window,
             |this, _, event: &InputEvent, window, cx| {
                 match event {
-                    InputEvent::PressEnter { shift: false, .. } => this.send(window, cx),
+                    InputEvent::PressEnter { shift: false, .. }
+                        if this.composer.focus_handle(cx).is_focused(window)
+                            && this.picker != Some(super::Picker::Model) =>
+                    {
+                        this.send(window, cx)
+                    }
                     // An `@` word lists what it may name above the box.
                     InputEvent::Change => this.completion_changed(cx),
                     _ => {}
@@ -190,7 +207,8 @@ impl Workspace {
             drafts: Default::default(),
             me: crate::pages::settings::about_me::AboutMe::new(window, cx),
             arbiter: crate::pages::settings::arbiter::ArbiterForm::new(window, cx),
-            notice,
+            notice: notice.map(crate::pages::chat::messages::error_row::Notice::Info),
+            expanded_error: None,
             toast: None,
             pending: Vec::new(),
             rates: HashMap::new(),
@@ -259,6 +277,8 @@ impl Workspace {
             models_loading: false,
             models_pending: HashSet::new(),
             models_round: 0,
+            selecting_model: false,
+            send_after_pick: None,
             picker: None,
             custom_open: false,
             effort_drag: None,

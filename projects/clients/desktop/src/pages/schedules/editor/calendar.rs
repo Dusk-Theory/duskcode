@@ -65,7 +65,7 @@ pub(super) fn time_field(editor: &Editor, cx: &mut Context<Workspace>) -> Div {
                 .fit_square(Height::Form)
                 .ghost()
                 .icon(IconName::ChevronDown)
-                .tooltip("Pick a time")
+                .tooltip(crate::i18n::UI_PICK_A_TIME.get())
                 .on_press(
                     "schedules.time_list",
                     cx.listener(|ws, _, _, cx| {

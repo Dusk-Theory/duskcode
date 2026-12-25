@@ -68,7 +68,7 @@ pub fn render(
     let Some(settings) = ws.settings.clone() else {
         return div()
             .id("customize")
-            .child(widgets::muted("Loading...", cx));
+            .child(widgets::muted(crate::i18n::UI_LOADING.get(), cx));
     };
     ws.ensure_store(cx);
     // The Skills shelf groups by pack; the Workshop reads them otherwise.

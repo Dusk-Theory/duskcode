@@ -30,7 +30,7 @@ pub fn render(ws: &Workspace, down: bool, cx: &mut Context<Workspace>) -> Statef
         .map(|settings| settings.modes.clone())
         .unwrap_or_default();
     if modes.is_empty() {
-        list = list.child(widgets::muted("Loading the modes...", cx));
+        list = list.child(widgets::muted(crate::i18n::UI_LOADING_THE_MODES.get(), cx));
     }
     let mut previous = "";
     for mode in modes {

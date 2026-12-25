@@ -205,8 +205,8 @@ pub fn copy_field(id: &'static str, press: &'static str, value: SharedString, cx
                 .ghost()
                 .small()
                 .icon(clipboard::icon(&key, cx))
-                .label("Copy")
-                .tooltip("Copy the whole address")
+                .label(crate::i18n::UI_COPY.get())
+                .tooltip(crate::i18n::UI_COPY_THE_WHOLE_ADDRESS.get())
                 .on_press(press, move |_, _, cx| {
                     clipboard::copy(&key, copied.to_string(), cx)
                 }),

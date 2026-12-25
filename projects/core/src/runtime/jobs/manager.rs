@@ -245,6 +245,38 @@ impl JobManager {
         }
     }
 
+    /// Wait for adoption before interrupting the tool future. Dropping that
+    /// future immediately after signalling would also drop its child process.
+    pub(crate) async fn detach_for_send(&self, owner: &str) -> Result<()> {
+        let switches = {
+            let live = self.live.lock().await;
+            let foreground = self.foreground.lock();
+            let switches: Vec<_> = foreground
+                .values()
+                .filter(|(thread, _)| thread == owner)
+                .map(|(_, switch)| switch.clone())
+                .collect();
+            ensure!(
+                live.len() + switches.len() <= MAX_RUNNING
+                    && live.values().filter(|job| job.owner == owner).count() + switches.len()
+                        <= MAX_RUNNING_PER_THREAD,
+                "No background slots available. Wait for a command to finish."
+            );
+            for switch in &switches {
+                switch.send_replace(true);
+            }
+            switches
+        };
+        for switch in switches {
+            tokio::time::timeout(Duration::from_secs(5), switch.closed())
+                .await
+                .map_err(|_| {
+                    anyhow::anyhow!("Command is still moving to the background. Retry sending.")
+                })?;
+        }
+        Ok(())
+    }
+
     /// Asks the foreground command of `call_id` to go to the background, if it may.
     pub async fn send_to_background(&self, owner: &str, call_id: &str) -> Result<()> {
         {
@@ -544,6 +576,27 @@ mod tests {
             .fetch_one(&state.pool)
             .await
             .unwrap()
+    }
+
+    #[tokio::test]
+    async fn send_now_waits_only_for_its_own_commands() {
+        let (state, database) = open("job-send-now").await;
+        let manager = manager(&state, &database).await;
+        let other = manager.foreground("other", "outside");
+        let first = manager.foreground("thread", "first");
+        let second = manager.foreground("thread", "second");
+        let request = manager.detach_for_send("thread");
+        tokio::pin!(request);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(20), &mut request)
+                .await
+                .is_err()
+        );
+        assert!(
+            *first.request().borrow() && *second.request().borrow() && !*other.request().borrow()
+        );
+        drop((first, second));
+        request.await.unwrap();
     }
 
     /// The user's switch reaches only the thread's own command, and the command taken

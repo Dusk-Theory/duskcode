@@ -5,6 +5,24 @@ Stable releases are tagged on `main`. Entries of unreleased changes live in `cha
 
 ## Unreleased
 
+## 0.82.1 - 2026-12-25
+
+### Added
+
+- Desktop now offers Russian and English language catalogs and imports local text conversations from supported ChatGPT, Claude, OpenCode and Hermes exports.
+- Press Up in an empty composer to edit your previous message.
+- Windows builds include the app icon and a title bar that follows the desktop theme.
+
+### Changed
+
+- Refined subagent activity, expandable chat sections and error messages. Improved scrolling in long chats and context usage updates.
+- Eligible running commands can continue as background jobs when you send a new message.
+
+### Fixed
+
+- Model search keeps keyboard focus. Model selection and draft handling are more reliable when sending with Enter.
+- Improved command descriptions during execution and corrected overlapping corners in the chat layout.
+
 ## 0.82.0 - 2026-12-22
 
 ### Added

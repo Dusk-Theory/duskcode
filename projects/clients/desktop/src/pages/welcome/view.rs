@@ -105,7 +105,7 @@ fn skip(cx: &mut Context<Workspace>) -> Stateful<Div> {
         .text_color(muted)
         .hover(|link| link.text_color(foreground))
         .cursor_pointer()
-        .child("Skip setup")
+        .child(crate::i18n::UI_SKIP_SETUP.get())
         .on_press(
             "welcome.skip",
             cx.listener(|ws, _, _, cx| ws.welcome_finish(cx)),
@@ -156,7 +156,7 @@ fn nav(ws: &Workspace, page: Page, cx: &mut Context<Workspace>) -> Div {
         .fit(Height::Form)
         .large()
         .ghost()
-        .label("Back")
+        .label(crate::i18n::UI_BACK.get())
         .on_press(
             "welcome.back",
             cx.listener(|ws, _, window, cx| ws.welcome_turn(-1, window, cx)),
@@ -196,7 +196,7 @@ fn hello(cx: &mut Context<Workspace>) -> Div {
                 .body()
                 .text_center()
                 .text_color(muted)
-                .child("An agent that works in your projects, on the model you choose."),
+                .child(crate::i18n::UI_AN_AGENT_THAT_WORKS_IN_YOUR_PROJECTS.get()),
         )
 }
 
@@ -212,7 +212,7 @@ fn permissions(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(div().title().child("Permissions"))
+                .child(div().title().child(crate::i18n::UI_PERMISSIONS.get()))
                 .child(div().body().text_color(muted).child(
                     "Your system asks before an app may see the screen or listen. Grant \
                      what you switched on; the rest can wait.",
@@ -223,7 +223,7 @@ fn permissions(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             div()
                 .small()
                 .text_color(muted)
-                .child("This list stays in Settings, under Permissions."),
+                .child(crate::i18n::UI_THIS_LIST_STAYS_IN_SETTINGS_UNDER_PERMISSIONS.get()),
         )
 }
 
@@ -243,14 +243,14 @@ fn ready(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .flex_col()
         .items_center()
         .gap_3()
-        .child(div().title().child("You are ready"))
+        .child(div().title().child(crate::i18n::UI_YOU_ARE_READY.get()))
         .child(div().body().text_center().text_color(muted).child(model))
         .child(
             div()
                 .small()
                 .text_center()
                 .text_color(muted)
-                .child("Tools can be switched on or off later in Customize."),
+                .child(crate::i18n::UI_TOOLS_CAN_BE_SWITCHED_ON_OR_OFF.get()),
         )
         .when(waiting > 0, |page| {
             page.child(div().small().text_color(muted).text_center().child(format!(

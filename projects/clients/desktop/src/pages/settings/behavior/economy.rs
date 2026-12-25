@@ -30,7 +30,7 @@ pub(in crate::pages::settings) fn render(
         ),
     };
     group(
-        "Economy",
+        crate::i18n::UI_ECONOMY.get(),
         [
             saver(
                 ws,

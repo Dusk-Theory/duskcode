@@ -307,7 +307,9 @@ impl Workspace {
         match then {
             Then::Nothing => {}
             Then::Notice(notice) => {
-                self.notice = Some(notice);
+                self.notice = Some(crate::pages::chat::messages::error_row::Notice::Failure(
+                    notice,
+                ));
                 cx.notify();
             }
             Then::Pick => self.open_interface_picker(window, cx),

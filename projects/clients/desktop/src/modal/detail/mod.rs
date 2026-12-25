@@ -72,12 +72,15 @@ pub fn render(ws: &Workspace, detail: &Detail, cx: &mut Context<Workspace>) -> D
     );
     let page = div().flex().flex_col().gap_3().p_5();
     let Some(settings) = &ws.settings else {
-        return page.child(widgets::muted("Loading...", cx));
+        return page.child(widgets::muted(crate::i18n::UI_LOADING.get(), cx));
     };
     let shown = match detail {
         Detail::Mcp(name) => {
             let Some(server) = settings.mcp.iter().find(|server| &server.name == name) else {
-                return page.child(widgets::muted("This server is gone.", cx));
+                return page.child(widgets::muted(
+                    crate::i18n::UI_THIS_SERVER_IS_GONE.get(),
+                    cx,
+                ));
             };
             let (state, color) = match &server.state {
                 McpState::Off => ("Off".to_owned(), muted),
@@ -99,8 +102,10 @@ pub fn render(ws: &Workspace, detail: &Detail, cx: &mut Context<Workspace>) -> D
                 page = page.child(memory_menu(ws, cx));
             }
             if server.tools.is_empty() {
-                page = page
-                    .child(widgets::muted("Its tools show once the server is ready.", cx).px_0());
+                page = page.child(
+                    widgets::muted(crate::i18n::UI_ITS_TOOLS_SHOW_ONCE_THE_SERVER_IS.get(), cx)
+                        .px_0(),
+                );
             }
             for tool in &server.tools {
                 let short = tool
@@ -124,7 +129,7 @@ pub fn render(ws: &Workspace, detail: &Detail, cx: &mut Context<Workspace>) -> D
         }
         Detail::Tool(name) => {
             let Some(tool) = settings.tools.iter().find(|tool| &tool.name == name) else {
-                return page.child(widgets::muted("This tool is gone.", cx));
+                return page.child(widgets::muted(crate::i18n::UI_THIS_TOOL_IS_GONE.get(), cx));
             };
             page.child(row(
                 kind_label(tool.kind.name()),
@@ -145,7 +150,10 @@ pub fn render(ws: &Workspace, detail: &Detail, cx: &mut Context<Workspace>) -> D
         }
         Detail::Plugin(name) => {
             let Some(plugin) = ws.status.plugins.iter().find(|plugin| &plugin.name == name) else {
-                return page.child(widgets::muted("This plugin is gone.", cx));
+                return page.child(widgets::muted(
+                    crate::i18n::UI_THIS_PLUGIN_IS_GONE.get(),
+                    cx,
+                ));
             };
             let mut page = page
                 .child(div().meta().text_color(muted).child(format!(
@@ -196,7 +204,7 @@ pub fn render(ws: &Workspace, detail: &Detail, cx: &mut Context<Workspace>) -> D
                                         format!("secret-{key}"),
                                     ))
                                     .fit(Height::Form)
-                                    .label("Use for this run")
+                                    .label(crate::i18n::UI_USE_FOR_THIS_RUN.get())
                                     .on_press(
                                         "detail.use_for_run",
                                         cx.listener(move |ws, _, window, cx| {
@@ -235,7 +243,7 @@ pub fn render(ws: &Workspace, detail: &Detail, cx: &mut Context<Workspace>) -> D
             file: Some(file),
         } => skill(ws, page, name, file, cx),
         Detail::Skill { file, .. } | Detail::Agent { file, .. } => match file {
-            None => page.child(widgets::muted("Loading...", cx)),
+            None => page.child(widgets::muted(crate::i18n::UI_LOADING.get(), cx)),
             Some(file) => {
                 let mut page = page;
                 for (key, value) in &file.metadata {

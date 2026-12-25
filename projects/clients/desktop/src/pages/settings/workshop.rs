@@ -43,7 +43,7 @@ impl Repositories {
             }),
             key: cx.new(|cx| {
                 InputState::new(window, cx)
-                    .placeholder("Its public key, base64; leave empty for an unverified source")
+                    .placeholder(crate::i18n::UI_ITS_PUBLIC_KEY_BASE64_LEAVE_EMPTY_FOR.get())
             }),
             probe: None,
             problem: None,
@@ -70,8 +70,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let theme = cx.theme();
     let (muted, danger, warning) = (section_hint_color(cx), theme.danger, theme.warning);
     let form = &ws.repositories;
-    let mut add = section(
-        "Add a repository",
+    let mut add = section(crate::i18n::UI_ADD_A_REPOSITORY.get(),
         "A list of skills and plugins. With its key its items are marked Community: added by you, no key of duskcode vouches for them. Without a key the list is read unsigned and marked Unverified: only skills, packs and agents pinned to a GitHub commit are taken, never plugins. The repository sees your address each time the store is read.",
         cx,
     )
@@ -80,8 +79,8 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .flex()
             .flex_col()
             .gap_2()
-            .child(Input::new(&form.url).fit(Height::Form).large().aria_label("Repository address"))
-            .child(Input::new(&form.key).fit(Height::Form).large().aria_label("Repository key")),
+            .child(Input::new(&form.url).fit(Height::Form).large().aria_label(crate::i18n::UI_REPOSITORY_ADDRESS.get()))
+            .child(Input::new(&form.key).fit(Height::Form).large().aria_label(crate::i18n::UI_REPOSITORY_KEY.get())),
     );
     if let Some(problem) = &form.problem {
         add = add.child(div().small().text_color(danger).child(problem.clone()));
@@ -90,7 +89,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         Button::new("repository-check")
             .fit(Height::Form)
             .large()
-            .label("Check")
+            .label(crate::i18n::UI_CHECK.get())
             .on_press(
                 "settings.repository_check",
                 cx.listener(|ws, _, _, cx| ws.probe_repository(cx)),
@@ -119,7 +118,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .fit(Height::Form)
                 .large()
                 .primary()
-                .label("Add")
+                .label(crate::i18n::UI_ADD.get())
                 .on_press(
                     "settings.repository_add",
                     cx.listener(|ws, _, _, cx| ws.add_repository(cx)),
@@ -128,11 +127,13 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     }
     add = add.child(buttons);
     let rows = match &form.rows {
-        None => div().child(widgets::muted("Reading the repositories...", cx).px_0()),
+        None => {
+            div().child(widgets::muted(crate::i18n::UI_READING_THE_REPOSITORIES.get(), cx).px_0())
+        }
         Some(rows) if rows.is_empty() => div()
             .small()
             .text_color(muted)
-            .child("No repositories added."),
+            .child(crate::i18n::UI_NO_REPOSITORIES_ADDED.get()),
         Some(rows) => {
             let drawn: Vec<Div> = rows.iter().map(|row| source_row(row, cx)).collect();
             list(drawn, cx)
@@ -176,7 +177,7 @@ fn source_row(row: &SourceRow, cx: &mut Context<Workspace>) -> Div {
             Button::new(SharedString::from(format!("repository-remove-{name}")))
                 .fit(Height::Inline)
                 .ghost()
-                .label("Remove")
+                .label(crate::i18n::UI_REMOVE.get())
                 .on_press(
                     "settings.repository_remove",
                     cx.listener(move |ws, _, _, cx| ws.remove_repository(&name, cx)),

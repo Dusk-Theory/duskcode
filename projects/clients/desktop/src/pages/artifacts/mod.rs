@@ -75,7 +75,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
             .fit_square(Height::Compact)
             .ghost()
             .icon(IconName::RefreshCw)
-            .tooltip("Read the files again")
+            .tooltip(crate::i18n::UI_READ_THE_FILES_AGAIN.get())
             .on_press(
                 "artifacts.refresh",
                 cx.listener(|ws, _, _, cx| ws.load_outputs(cx)),
@@ -95,7 +95,7 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
                 .fit_square(Height::Compact)
                 .ghost()
                 .icon(IconName::Delete)
-                .tooltip("Delete every file shown")
+                .tooltip(crate::i18n::UI_DELETE_EVERY_FILE_SHOWN.get())
                 .on_press(
                     "artifacts.delete_all",
                     cx.listener(move |ws, _, _, cx| {
@@ -138,13 +138,13 @@ pub fn render(ws: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) -
         let mut items = div().flex().flex_col().gap_3();
         if has_images {
             if groups {
-                items = items.child(div().group_name().child("Images"));
+                items = items.child(div().group_name().child(crate::i18n::UI_IMAGES.get()));
             }
             items = items.child(images);
         }
         if has_documents {
             if groups {
-                items = items.child(div().group_name().pt_2().child("Files"));
+                items = items.child(div().group_name().pt_2().child(crate::i18n::UI_FILES.get()));
             }
             items = items.child(documents);
         }

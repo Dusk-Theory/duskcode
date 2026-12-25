@@ -5,6 +5,7 @@ pub mod about_me;
 pub mod ai;
 mod appearance;
 mod behavior;
+mod import;
 mod models;
 pub mod permissions;
 mod search;
@@ -102,6 +103,7 @@ pub fn sidebar(ws: &Workspace, width: f32, cx: &mut Context<Workspace>) -> Div {
     div()
         .w(px(width))
         .h_full()
+        .rounded_tl_xl()
         .bg(cx.theme().sidebar)
         .child(menu(ws, cx))
 }
@@ -122,7 +124,7 @@ fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .ghost()
                 .fit_square(Height::Compact)
                 .icon(Icon::default().path(icons::HOME))
-                .tooltip("Back to chats")
+                .tooltip(crate::i18n::UI_BACK_TO_CHATS.get())
                 .on_press(
                     "settings.home",
                     cx.listener(|ws, _, _, cx| ws.leave_settings(cx)),
@@ -132,7 +134,7 @@ fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             div()
                 .body()
                 .font_weight(FontWeight::SEMIBOLD)
-                .child("Settings"),
+                .child(crate::i18n::UI_SETTINGS.get()),
         );
     let mut list = div()
         .id("settings-menu")
@@ -162,7 +164,7 @@ fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .when(index > 0, |name| name.pt_3())
                 .meta()
                 .text_color(muted.opacity(0.8))
-                .child(group.label()),
+                .child(crate::i18n::shared(group.label())),
         );
         let listed = SettingsPage::ALL
             .into_iter()
@@ -171,7 +173,7 @@ fn menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .filter_map(|page| Some((page, glyph(page)?)));
         let tab = crate::plugins::settings_tab(ws);
         list = list.children(listed.flat_map(|(page, icon)| {
-            let label = page.label();
+            let label = crate::i18n::shared(page.label());
             let shown = ws.settings_page == page;
             let path = match icon {
                 Glyph::Kit(name) => name.path(),
@@ -297,7 +299,11 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                             .items_start()
                             .justify_between()
                             .gap_4()
-                            .child(crate::ui::page_title(page.label(), page.about(), cx))
+                            .child(crate::ui::page_title(
+                                crate::i18n::shared(page.label()),
+                                crate::i18n::shared(page.about()),
+                                cx,
+                            ))
                             .children(reset),
                     )
                     .child(body),
@@ -380,7 +386,7 @@ pub fn group(title: &str, rows: impl IntoIterator<Item = Div>, cx: &App) -> Div 
 
 /// What a page shows until the core's settings arrive, so it is never blank.
 pub fn loading(cx: &App) -> Div {
-    widgets::muted("Loading settings...", cx).px_0()
+    widgets::muted(crate::i18n::UI_LOADING_SETTINGS.get(), cx).px_0()
 }
 
 fn section(title: &str, hint: &str, cx: &App) -> Div {

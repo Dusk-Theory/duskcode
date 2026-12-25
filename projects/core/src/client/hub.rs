@@ -61,6 +61,27 @@ impl Hub {
         })
     }
 
+    /// Local desktop imports only. No pending inputs or live runners.
+    pub async fn import_history(&self, chats: Vec<(String, Vec<(bool, String)>)>) -> Result<usize> {
+        let runtime = self
+            .owner
+            .upgrade()
+            .ok_or_else(|| anyhow!("the core stopped"))?;
+        let mode = runtime.config().current().mode().to_owned();
+        let prompt =
+            crate::catalog::modes::Modes::new(&runtime.paths().modes_dir()).prompt(&mode)?;
+        runtime
+            .state()
+            .import_history(
+                chats,
+                &mode,
+                prompt
+                    .as_deref()
+                    .unwrap_or(crate::agent::conversation::NO_PROMPT),
+            )
+            .await
+    }
+
     /// Local attachment storage. A new chat has no dated folder until its first send.
     pub async fn attachment_folder(
         &self,

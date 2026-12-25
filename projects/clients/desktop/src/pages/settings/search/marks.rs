@@ -50,7 +50,7 @@ pub fn names(ws: &Workspace, row: SettingRow, hint: &str, cx: &App) -> Div {
                 .flex_row()
                 .items_center()
                 .gap_2()
-                .child(div().body().child(row.label()))
+                .child(div().body().child(crate::i18n::shared(row.label())))
                 .children(dot),
         )
         .when(!hint.is_empty(), |names| {
@@ -58,7 +58,7 @@ pub fn names(ws: &Workspace, row: SettingRow, hint: &str, cx: &App) -> Div {
                 div()
                     .small()
                     .text_color(theme.muted_foreground)
-                    .child(hint.to_owned()),
+                    .child(crate::i18n::shared(hint).to_owned()),
             )
         })
 }
@@ -76,8 +76,8 @@ pub fn reset(ws: &Workspace, row: SettingRow, cx: &mut Context<Workspace>) -> Op
                 Button::new(SharedString::from(format!("reset-{row:?}")))
                     .fit(Height::Compact)
                     .ghost()
-                    .label("Reset")
-                    .tooltip("Back to the default")
+                    .label(crate::i18n::UI_RESET.get())
+                    .tooltip(crate::i18n::UI_BACK_TO_THE_DEFAULT.get())
                     .on_press(
                         "settings.reset",
                         cx.listener(move |ws, _, _, cx| {
@@ -169,7 +169,7 @@ pub fn page_reset(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace
             Button::new("page-reset-cancel")
                 .fit(Height::Form)
                 .ghost()
-                .label("Cancel")
+                .label(crate::i18n::UI_CANCEL.get())
                 .on_press(
                     "settings.reset_page_cancel",
                     cx.listener(|ws, _, _, cx| {
@@ -182,7 +182,7 @@ pub fn page_reset(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace
             Button::new("page-reset-confirm")
                 .fit(Height::Form)
                 .danger()
-                .label("Reset")
+                .label(crate::i18n::UI_RESET.get())
                 .on_press(
                     "settings.reset_page_confirm",
                     cx.listener(move |ws, _, _, cx| {
@@ -196,8 +196,8 @@ pub fn page_reset(ws: &Workspace, page: SettingsPage, cx: &mut Context<Workspace
             Button::new("page-reset")
                 .fit(Height::Form)
                 .ghost()
-                .label("Reset page")
-                .tooltip("Every changed setting on this page back to its default")
+                .label(crate::i18n::UI_RESET_PAGE.get())
+                .tooltip(crate::i18n::UI_EVERY_CHANGED_SETTING_ON_THIS_PAGE_BACK.get())
                 .on_press(
                     "settings.reset_page",
                     cx.listener(move |ws, _, _, cx| {

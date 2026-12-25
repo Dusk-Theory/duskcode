@@ -46,7 +46,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .flex()
         .flex_col()
         .gap_1()
-        .child(div().title().child("How much freedom?"))
+        .child(div().title().child(crate::i18n::UI_HOW_MUCH_FREEDOM.get()))
         .child(div().body().text_color(muted).child(
             "One choice sets how new chats work. It is your machine and your call; \
              every option is a fine one.",

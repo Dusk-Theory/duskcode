@@ -68,7 +68,7 @@ pub fn window(
                         .flex_1()
                         .small()
                         .font_weight(FontWeight::MEDIUM)
-                        .child("CI monitoring"),
+                        .child(crate::i18n::UI_CI_MONITORING.get()),
                 )
                 .when(!page.is_empty(), |header| {
                     header.child(
@@ -76,7 +76,7 @@ pub fn window(
                             .ghost()
                             .xsmall()
                             .icon(IconName::ExternalLink)
-                            .tooltip("Open the checks in the browser")
+                            .tooltip(crate::i18n::UI_OPEN_THE_CHECKS_IN_THE_BROWSER.get())
                             .on_press("inspector.open_checks", move |_, _, cx| open(&page, cx)),
                     )
                 }),

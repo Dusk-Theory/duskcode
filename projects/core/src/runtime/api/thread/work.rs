@@ -21,6 +21,14 @@ use std::{
 const MAX_DEPTH: usize = 16;
 
 impl Runtime {
+    pub(crate) async fn detach_for_send(&self, thread_id: &str) -> Result<()> {
+        self.of(thread_id)
+            .await
+            .jobs
+            .detach_for_send(thread_id)
+            .await
+    }
+
     /// Sends a running foreground command of the thread to the background.
     pub async fn send_to_background(&self, thread_id: &str, call_id: &str) -> Result<()> {
         let launcher = self.of(thread_id).await;

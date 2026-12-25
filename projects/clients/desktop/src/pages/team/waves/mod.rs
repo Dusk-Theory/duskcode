@@ -309,7 +309,7 @@ fn task_block(
             TaskStatus::Running => Some(
                 div()
                     .text_color(theme.foreground.opacity(0.8))
-                    .child("Running"),
+                    .child(crate::i18n::UI_RUNNING.get()),
             ),
             // A run with no length known says nothing rather than "0s".
             TaskStatus::Done => run

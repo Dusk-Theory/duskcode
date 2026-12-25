@@ -41,7 +41,7 @@ pub fn render(checks: &Checks, cx: &App) -> AnyElement {
                     div()
                         .small()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("Checks"),
+                        .child(crate::i18n::UI_CHECKS.get()),
                 )
                 .child(
                     div()

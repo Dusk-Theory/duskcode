@@ -163,7 +163,7 @@ pub fn render(ws: &Workspace, full: bool, cx: &mut Context<Workspace>) -> Div {
                         .ghost()
                         .small()
                         .icon(IconName::Close)
-                        .tooltip("Take it out of the chat")
+                        .tooltip(crate::i18n::UI_TAKE_IT_OUT_OF_THE_CHAT.get())
                         .on_press(
                             "inspector.remove_source",
                             cx.listener(move |ws, _, _, cx| ws.remove_source(&remove, cx)),

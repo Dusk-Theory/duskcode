@@ -56,7 +56,11 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         .flex()
         .flex_col()
         .gap_3()
-        .child(div().font_weight(FontWeight::MEDIUM).child("Auto mode"))
+        .child(
+            div()
+                .font_weight(FontWeight::MEDIUM)
+                .child(crate::i18n::UI_AUTO_MODE.get()),
+        )
         .child(list(
             [setting(ws, SettingRow::ArbiterModel, cx).child(
                 div()
@@ -97,7 +101,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                             Button::new("arbiter-save")
                                 .fit(Height::Form)
                                 .primary()
-                                .label("Save")
+                                .label(crate::i18n::UI_SAVE.get())
                                 .on_press(
                                     "settings.arbiter_save",
                                     cx.listener(|ws, _, _, cx| ws.save_arbiter(false, cx)),
@@ -107,7 +111,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                             Button::new("arbiter-reset")
                                 .fit(Height::Form)
                                 .outline()
-                                .label("Reset to default")
+                                .label(crate::i18n::UI_RESET_TO_DEFAULT.get())
                                 .on_press(
                                     "settings.arbiter_reset",
                                     cx.listener(|ws, _, _, cx| ws.save_arbiter(true, cx)),

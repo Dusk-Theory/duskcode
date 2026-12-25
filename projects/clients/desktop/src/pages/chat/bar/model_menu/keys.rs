@@ -38,7 +38,9 @@ impl Workspace {
     /// typing after a pick or an Escape lands in the message again; in Settings, where no
     /// composer shows, and over a window such as the scheduled task's, to the window.
     pub fn leave_models_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.models_search.focus_handle(cx).is_focused(window) {
+        if self.picker != Some(Picker::Model)
+            && !self.models_search.focus_handle(cx).is_focused(window)
+        {
             return;
         }
         match self.center {
@@ -54,12 +56,17 @@ impl Workspace {
     /// after this runs, so the keys go back once it settled: to the composer when it
     /// landed on nothing that takes them, such as the page around the menu.
     pub fn leave_models_search_after_click(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.models_search.focus_handle(cx).is_focused(window) {
+        if !self.models_search.focus_handle(cx).is_focused(window)
+            && !self.model_input.focus_handle(cx).is_focused(window)
+        {
             return;
         }
         cx.defer_in(window, |ws, window, cx| {
             let search = ws.models_search.focus_handle(cx);
-            if search.is_focused(window) || ws.focus.is_focused(window) {
+            if search.is_focused(window)
+                || ws.model_input.focus_handle(cx).is_focused(window)
+                || ws.focus.is_focused(window)
+            {
                 ws.composer
                     .update(cx, |composer, cx| composer.focus(window, cx));
             }
@@ -113,9 +120,9 @@ impl Workspace {
             .parse::<usize>()
             .ok()
             .filter(|d| (1..=FIRST).contains(d));
-        // Digits typed into a box are text, not picks; the search takes them only once
-        // something is typed there, which is also when the hints go away.
+        // A model name can start with a digit. Shortcuts belong outside text fields.
         if picker != Picker::Model
+            || self.models_search.focus_handle(cx).is_focused(window)
             || self.model_input.focus_handle(cx).is_focused(window)
             || !super::more::models_query(self, cx).is_empty()
         {

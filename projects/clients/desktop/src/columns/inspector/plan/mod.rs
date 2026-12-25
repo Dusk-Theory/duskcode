@@ -68,7 +68,7 @@ impl Plan {
             input: cx.new(|cx| {
                 TextareaState::new(window, cx)
                     .auto_grow(6, 20)
-                    .placeholder("The plan, as Markdown")
+                    .placeholder(crate::i18n::UI_THE_PLAN_AS_MARKDOWN.get())
             }),
             fill: None,
             calls: HashSet::new(),
@@ -107,7 +107,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                         Button::new("plan-save")
                             .small()
                             .primary()
-                            .label("Save")
+                            .label(crate::i18n::UI_SAVE.get())
                             .on_press(
                                 "inspector.save_plan",
                                 cx.listener(|ws, _, _, cx| ws.save_plan(cx)),
@@ -117,7 +117,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                         Button::new("plan-cancel")
                             .small()
                             .ghost()
-                            .label("Cancel")
+                            .label(crate::i18n::UI_CANCEL.get())
                             .on_press(
                                 "inspector.cancel_plan",
                                 cx.listener(|ws, _, _, cx| {
@@ -134,8 +134,8 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         Button::new("plan-delete")
             .small()
             .ghost()
-            .label("Delete")
-            .tooltip("Delete this plan; the model stops reading it")
+            .label(crate::i18n::UI_DELETE.get())
+            .tooltip(crate::i18n::UI_DELETE_THIS_PLAN_THE_MODEL_STOPS_READING.get())
             .on_press(
                 "inspector.delete_plan",
                 cx.listener(move |ws, _, _, cx| ws.ask_delete_plan(plan.clone(), cx)),
@@ -156,8 +156,8 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                     Button::new("plan-edit")
                         .small()
                         .ghost()
-                        .label("Edit")
-                        .tooltip("Change the plan; the model reads it with every message")
+                        .label(crate::i18n::UI_EDIT.get())
+                        .tooltip(crate::i18n::UI_CHANGE_THE_PLAN_THE_MODEL_READS_IT.get())
                         .on_press(
                             "inspector.edit_plan",
                             cx.listener(|ws, _, _, cx| ws.edit_plan(cx)),
@@ -212,7 +212,7 @@ fn older(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                         .ghost()
                         .xsmall()
                         .icon(IconName::Delete)
-                        .tooltip("Delete this plan")
+                        .tooltip(crate::i18n::UI_DELETE_THIS_PLAN.get())
                         .on_press(
                             "inspector.delete_plan",
                             cx.listener(move |ws, _, _, cx| ws.ask_delete_plan(chosen.clone(), cx)),
@@ -229,7 +229,7 @@ fn older(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
             } else {
                 format!("Delete {old} old plans")
             })
-            .tooltip("Delete the plans a newer one replaced and the finished ones")
+            .tooltip(crate::i18n::UI_DELETE_THE_PLANS_A_NEWER_ONE_REPLACED.get())
             .on_press(
                 "inspector.delete_old_plans",
                 cx.listener(|ws, _, _, cx| ws.ask_delete_old_plans(cx)),
@@ -243,7 +243,12 @@ fn older(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
             .pt_2()
             .border_t_1()
             .border_color(cx.theme().border.opacity(0.5))
-            .child(div().meta().text_color(muted).child("Earlier plans"))
+            .child(
+                div()
+                    .meta()
+                    .text_color(muted)
+                    .child(crate::i18n::UI_EARLIER_PLANS.get()),
+            )
             .child(list)
             .children(clear.map(|clear| div().flex().flex_row().child(clear))),
     )
@@ -298,7 +303,7 @@ pub fn confirm(delete: &PlanDelete, cx: &mut Context<Workspace>) -> Div {
                 .child(
                     Button::new("plan-delete-cancel")
                         .ghost()
-                        .label("Keep")
+                        .label(crate::i18n::UI_KEEP.get())
                         .on_press(
                             "inspector.keep_plan",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),

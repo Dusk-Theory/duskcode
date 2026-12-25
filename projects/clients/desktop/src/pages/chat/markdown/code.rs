@@ -78,7 +78,7 @@ pub fn actions(block: &CodeBlock, _: &mut Window, cx: &mut App) -> Div {
             .ghost()
             .small()
             .icon(clipboard::icon(&id, cx))
-            .tooltip("Copy")
+            .tooltip(crate::i18n::UI_COPY.get())
             .on_press("chat.copy_code", move |_, _, cx| {
                 clipboard::copy(&id, text.clone(), cx)
             })
@@ -91,7 +91,7 @@ pub fn actions(block: &CodeBlock, _: &mut Window, cx: &mut App) -> Div {
                 .ghost()
                 .small()
                 .icon(IconName::Play)
-                .tooltip("Run in the chat's folder")
+                .tooltip(crate::i18n::UI_RUN_IN_THE_CHAT_S_FOLDER.get())
                 .on_press("chat.run_code", move |_, window, cx| {
                     let command = command.clone();
                     window.dispatch_action(Box::new(RunCode { command }), cx)
@@ -116,7 +116,7 @@ fn stop(run: u64) -> Div {
         .ghost()
         .small()
         .icon(IconName::Close)
-        .tooltip("Stop")
+        .tooltip(crate::i18n::UI_STOP.get())
         .on_press("chat.stop_code", move |_, window, cx| {
             window.dispatch_action(Box::new(StopCode { run }), cx)
         });
@@ -221,8 +221,8 @@ pub fn table_actions(markdown: &str, cx: &App) -> Div {
             .ghost()
             .small()
             .icon(clipboard::icon(&id, cx))
-            .label("Copy table")
-            .tooltip("Copy as Markdown")
+            .label(crate::i18n::UI_COPY_TABLE.get())
+            .tooltip(crate::i18n::UI_COPY_AS_MARKDOWN.get())
             .on_press("chat.copy_table", move |_, _, cx| {
                 clipboard::copy(&id, source.clone(), cx)
             }),

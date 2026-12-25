@@ -115,7 +115,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             Button::new("review-back")
                 .ghost()
                 .icon(IconName::ArrowLeft)
-                .label("Chat")
+                .label(crate::i18n::UI_CHAT.get())
                 .on_press(
                     "review.back",
                     cx.listener(|ws, _, _, cx| {
@@ -128,7 +128,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             div()
                 .body()
                 .font_weight(FontWeight::SEMIBOLD)
-                .child("Changes"),
+                .child(crate::i18n::UI_CHANGES.get()),
         )
         .child(stat(
             ws.review.files.len(),
@@ -143,7 +143,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             Button::new("review-refresh")
                 .ghost()
                 .icon(IconName::RefreshCw)
-                .tooltip("Read the changes again")
+                .tooltip(crate::i18n::UI_READ_THE_CHANGES_AGAIN.get())
                 .on_press(
                     "review.refresh",
                     cx.listener(|ws, _, _, cx| ws.open_review(cx)),
@@ -151,7 +151,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
         );
     let diff = if ws.review.files.is_empty() {
         let state = if ws.review.loading {
-            widgets::muted("Reading the changes...", cx)
+            widgets::muted(crate::i18n::UI_READING_THE_CHANGES.get(), cx)
         } else {
             crate::ui::empty(
                 Icon::default().path(crate::ui::icons::GIT_COMPARE),

@@ -169,8 +169,8 @@ pub(super) fn picker(
             // has the keys, so `key=` steps type into it. `custom` unfolds the
             // section at the list's end too.
             other => {
-                ws.custom_open = other == "custom";
                 ws.toggle_models(window, cx);
+                ws.custom_open = other == "custom";
             }
         }
     }

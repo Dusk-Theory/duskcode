@@ -36,7 +36,9 @@ pub struct SettingsFind {
 
 impl SettingsFind {
     pub fn new(window: &mut Window, cx: &mut Context<Workspace>) -> Self {
-        let query = cx.new(|cx| InputState::new(window, cx).placeholder("Search settings"));
+        let query = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(crate::i18n::UI_SEARCH_SETTINGS.get())
+        });
         cx.subscribe_in(&query, window, |ws, _, event: &InputEvent, window, cx| {
             if let InputEvent::PressEnter { .. } = event
                 && let Some(hit) = hits(ws, cx).first().copied()
@@ -68,8 +70,24 @@ impl SettingsFind {
 /// The hits on what this app shows.
 pub fn hits(ws: &Workspace, cx: &App) -> Vec<SearchHit> {
     let query = ws.settings_find.query.read(cx).value().to_string();
-    search(&query)
-        .into_iter()
+    let mut hits = search(&query);
+    let needle = query.trim().to_lowercase();
+    if !needle.is_empty() {
+        for hit in SettingsPage::ALL
+            .into_iter()
+            .map(SearchHit::Page)
+            .chain(SettingRow::ALL.into_iter().map(SearchHit::Row))
+        {
+            if crate::i18n::shared(hit.label())
+                .to_lowercase()
+                .contains(&needle)
+                && !hits.contains(&hit)
+            {
+                hits.push(hit);
+            }
+        }
+    }
+    hits.into_iter()
         .filter(|hit| super::super::listed(ws, hit.page()))
         .collect()
 }
@@ -96,7 +114,7 @@ pub fn field(ws: &Workspace, cx: &mut Context<Workspace>) -> (Div, Option<Div>) 
                 .px_2()
                 .small()
                 .text_color(muted)
-                .child("Nothing found"),
+                .child(crate::i18n::UI_NOTHING_FOUND.get()),
         );
     }
     for (index, hit) in found.into_iter().enumerate() {
@@ -119,8 +137,13 @@ pub fn field(ws: &Workspace, cx: &mut Context<Workspace>) -> (Div, Option<Div>) 
                     .flex_col()
                     .gap_0p5()
                     .min_w_0()
-                    .child(div().truncate().child(hit.label()))
-                    .child(div().meta().text_color(muted).child(place)),
+                    .child(div().truncate().child(crate::i18n::shared(hit.label())))
+                    .child(
+                        div()
+                            .meta()
+                            .text_color(muted)
+                            .child(crate::i18n::shared(place)),
+                    ),
             )
             .on_press(
                 "settings.search_result",

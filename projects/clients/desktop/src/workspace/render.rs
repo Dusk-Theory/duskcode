@@ -42,6 +42,17 @@ impl Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !self.selecting_model
+            && let Some((chat, generation, text)) = self.send_after_pick.take()
+            && self.center == Center::Chat
+            && self.shown == chat
+            && self.drafts.generation() == generation
+            && self.composer.read(cx).value() == text
+            && self.modal.is_none()
+            && self.picker.is_none()
+        {
+            self.send(window, cx);
+        }
         self.record_place();
         crate::plugins::settle(self, window, cx);
         welcome::settle(self, window, cx);
@@ -51,6 +62,8 @@ impl Render for Workspace {
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
         let (frame, theme_border) = (rail::color(cx), theme.border);
+        #[cfg(windows)]
+        crate::platform::caption::apply(window, frame, foreground);
         let center = match self.center {
             Center::Chat if welcome::shown(self) => welcome::render(self, cx).into_any_element(),
             Center::Chat => chat::render(self, window, cx).into_any_element(),
@@ -186,6 +199,7 @@ impl Render for Workspace {
                                     .overflow_hidden()
                                     .flex()
                                     .flex_col()
+                                    .children(chat::messages::error_row::banner(self, window, cx))
                                     .child(center)
                                     .children(terminal)
                                     .children(bottom_dock),

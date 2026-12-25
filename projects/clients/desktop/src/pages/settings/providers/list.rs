@@ -39,15 +39,15 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     .flex_1()
                     .body()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Providers"),
+                    .child(crate::i18n::UI_PROVIDERS.get()),
             )
             .when_some((!ws.providers.is_empty()).then_some(()), |row, _| {
                 row.child(
                     Button::new("provider-check-all")
                         .fit(Height::Form)
                         .outline()
-                        .label("Check all")
-                        .tooltip("Ask every provider whether it answers")
+                        .label(crate::i18n::UI_CHECK_ALL.get())
+                        .tooltip(crate::i18n::UI_ASK_EVERY_PROVIDER_WHETHER_IT_ANSWERS.get())
                         .on_press(
                             "settings.provider_check_all",
                             cx.listener(|ws, _, _, cx| ws.check_all_providers(cx)),
@@ -59,7 +59,11 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         column = column.child(if ws.models_loading {
             crate::ui::loading("Asking the providers...", cx)
         } else {
-            widgets::muted("No providers connected. Connect one below.", cx).p_0()
+            widgets::muted(
+                crate::i18n::UI_NO_PROVIDERS_CONNECTED_CONNECT_ONE_BELOW.get(),
+                cx,
+            )
+            .p_0()
         });
     }
     for provider in &ws.providers {
@@ -117,9 +121,9 @@ fn provider_card(
             Button::new(SharedString::from(format!("provider-check-{name}")))
                 .fit(Height::Inline)
                 .outline()
-                .label("Check")
+                .label(crate::i18n::UI_CHECK.get())
                 .disabled(running || !enabled)
-                .tooltip("Check the connection now and reload its models")
+                .tooltip(crate::i18n::UI_CHECK_THE_CONNECTION_NOW_AND_RELOAD_ITS.get())
                 .on_press(
                     "settings.provider_check",
                     cx.listener(move |ws, _, _, cx| ws.check_provider(&check_name, cx)),
@@ -129,7 +133,7 @@ fn provider_card(
             Button::new(SharedString::from(format!("proxy-{name}")))
                 .fit(Height::Inline)
                 .ghost()
-                .label("Proxy")
+                .label(crate::i18n::UI_PROXY.get())
                 .disabled(ws.providers_page.proxy_busy)
                 .on_press(
                     "settings.proxy",
@@ -142,8 +146,8 @@ fn provider_card(
             Button::new(SharedString::from(format!("provider-again-{name}")))
                 .fit(Height::Inline)
                 .ghost()
-                .label("Reconnect")
-                .tooltip("Connect again, with a new key if the old one stopped working")
+                .label(crate::i18n::UI_RECONNECT.get())
+                .tooltip(crate::i18n::UI_CONNECT_AGAIN_WITH_A_NEW_KEY_IF.get())
                 .on_press(
                     "settings.provider_reconnect",
                     cx.listener(move |ws, _, _, cx| ws.start_reconnect(&again_name, cx)),
@@ -153,7 +157,7 @@ fn provider_card(
             Button::new(SharedString::from(format!("provider-remove-{name}")))
                 .fit(Height::Inline)
                 .ghost()
-                .label("Remove")
+                .label(crate::i18n::UI_REMOVE.get())
                 .disabled(in_use)
                 .tooltip(if in_use {
                     "It holds the chosen model; choose another first"
@@ -187,7 +191,7 @@ fn provider_card(
         .child(if enabled {
             check.line("Connected", cx)
         } else {
-            widgets::muted("Off: not asked, its key is kept", cx)
+            widgets::muted(crate::i18n::UI_OFF_NOT_ASKED_ITS_KEY_IS_KEPT.get(), cx)
                 .px_0()
                 .opacity(0.5)
         });
@@ -218,7 +222,7 @@ fn provider_card(
         let field = field.clone();
         let save = Button::new("proxy-save")
             .fit(Height::Form)
-            .label("Save proxies")
+            .label(crate::i18n::UI_SAVE_PROXIES.get())
             .disabled(ws.providers_page.proxy_busy)
             .on_press(
                 "settings.proxy_save",
@@ -233,7 +237,7 @@ fn provider_card(
         let cancel = Button::new("proxy-close")
             .fit(Height::Form)
             .ghost()
-            .label("Cancel")
+            .label(crate::i18n::UI_CANCEL.get())
             .disabled(ws.providers_page.proxy_busy)
             .on_press(
                 "settings.proxy_close",
@@ -246,12 +250,12 @@ fn provider_card(
                     Clear all to reset. Credentials are stored in the private config. \
                     Leave @ rows unchanged to keep passwords.";
         card = card
-            .child("Proxy pool")
+            .child(crate::i18n::UI_PROXY_POOL.get())
             .child(widgets::muted(hint.to_owned(), cx))
             .child(
                 gpui_kit::component::input::Textarea::new(&field)
                     .large()
-                    .aria_label("Proxy pool"),
+                    .aria_label(crate::i18n::UI_PROXY_POOL.get()),
             )
             .child(div().flex().gap_2().child(save).child(cancel));
     }
@@ -271,7 +275,7 @@ fn provider_card(
                         Button::new("provider-again-go")
                             .fit(Height::Form)
                             .primary()
-                            .label("Reconnect")
+                            .label(crate::i18n::UI_RECONNECT.get())
                             .on_press(
                                 "settings.provider_reconnect_go",
                                 cx.listener(|ws, _, window, cx| ws.reconnect(window, cx)),
@@ -281,7 +285,7 @@ fn provider_card(
                         Button::new("provider-again-cancel")
                             .fit(Height::Form)
                             .ghost()
-                            .label("Cancel")
+                            .label(crate::i18n::UI_CANCEL.get())
                             .on_press(
                                 "settings.provider_reconnect_cancel",
                                 cx.listener(|ws, _, _, cx| {

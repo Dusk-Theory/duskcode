@@ -42,8 +42,8 @@ pub fn render(
     let chat = ws.center == Center::Chat && ws.shown.is_some();
     let menu_x = window.viewport_size().width - px(220.);
     let status = match sky {
-        Some(sky::Sky::Waiting) => Some(("Needs input", theme.warning)),
-        Some(sky::Sky::Working(_)) => Some(("Working", theme.primary)),
+        Some(sky::Sky::Waiting) => Some((crate::i18n::UI_NEEDS_INPUT.get(), theme.warning)),
+        Some(sky::Sky::Working(_)) => Some((crate::i18n::UI_WORKING.get(), theme.primary)),
         _ => None,
     }
     .filter(|_| !ws.quiet && chat && window.viewport_size().width >= px(1000.));
@@ -246,15 +246,15 @@ fn nav(ws: &Workspace, width: Pixels, border: Hsla, cx: &mut Context<Workspace>)
 fn title(ws: &Workspace, muted: Hsla, cx: &App) -> Stateful<Div> {
     let page = match ws.center {
         Center::Chat => None,
-        Center::Artifacts => Some("Artifacts"),
-        Center::Customize => Some("Customize"),
-        Center::Settings => Some("Settings"),
-        Center::Schedules => Some("Scheduled tasks"),
-        Center::Review => Some("Changes"),
-        Center::File => Some("File"),
-        Center::Overview => Some("Overview"),
-        Center::Team => Some("Team"),
-        Center::Archive => Some("Archive"),
+        Center::Artifacts => Some(crate::i18n::UI_ARTIFACTS.get()),
+        Center::Customize => Some(crate::i18n::UI_CUSTOMIZE.get()),
+        Center::Settings => Some(crate::i18n::UI_SETTINGS.get()),
+        Center::Schedules => Some(crate::i18n::UI_SCHEDULED_TASKS.get()),
+        Center::Review => Some(crate::i18n::UI_CHANGES.get()),
+        Center::File => Some(crate::i18n::UI_FILE.get()),
+        Center::Overview => Some(crate::i18n::UI_OVERVIEW.get()),
+        Center::Team => Some(crate::i18n::UI_TEAM.get()),
+        Center::Archive => Some(crate::i18n::UI_ARCHIVE.get()),
     };
     let base = div()
         .id("top-title")
@@ -276,7 +276,7 @@ fn title(ws: &Workspace, muted: Hsla, cx: &App) -> Stateful<Div> {
             ws.threads.iter().find(|t| &t.id == shown)?.title.clone()
         })
         .map_or_else(
-            || "New chat".to_owned(),
+            || crate::i18n::UI_NEW_CHAT.get().to_owned(),
             |title| crate::pages::chat::keys::mask(&title, cx).into_owned(),
         );
     let project = ws.selected_project().map(|project| project.name.clone());

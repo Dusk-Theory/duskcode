@@ -413,7 +413,7 @@ fn physical_input_follows_the_one_switch_in_every_mode() {
 #[test]
 fn the_kept_tail_is_on_and_stays_inside_its_bounds() {
     let plain = parse(PROVIDERS).unwrap().limits();
-    assert!(plain.compact_tail && plain.compact_early);
+    assert!(plain.compact_tail && !plain.compact_early);
     assert_eq!(plain.compact_tail_tokens, 16_000);
     let set = parse(
         "limits:\n  compact_tail: false\n  compact_early: false\n  compact_tail_tokens: 2000\n",

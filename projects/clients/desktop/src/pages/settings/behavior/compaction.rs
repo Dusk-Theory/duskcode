@@ -54,7 +54,7 @@ pub fn render(
                 div().flex_1().child(
                     Slider::new(&ws.compact_slider)
                         .disabled(!on)
-                        .accessibility_label("Compact at"),
+                        .accessibility_label(crate::i18n::UI_COMPACT_AT.get()),
                 ),
             )
             .child(
@@ -67,12 +67,16 @@ pub fn render(
                     .child(format!("{percent}%")),
             ),
     );
-    let warning = (!on).then(|| {
+    let warning = (!on || settings.compact_early).then(|| {
         div()
             .px_1()
             .small()
             .text_color(cx.theme().warning)
-            .child(OFF_WARNING)
+            .child(if on {
+                crate::i18n::UI_EARLY_COMPACTION_IS_ENABLED_BETWEEN_TURNS_THE.get()
+            } else {
+                OFF_WARNING
+            })
     });
     (vec![switch, slider], warning)
 }

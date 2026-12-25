@@ -132,6 +132,9 @@ impl Draft {
 pub struct Drafts {
     /// The chat whose draft is in the composer.
     held: Option<String>,
+    /// Bridge the gap between pressing Enter and the transcript echo, even
+    /// while the first message is still waiting for its thread ID.
+    submitted: Option<(Option<String>, String)>,
     /// The held chat was deleted: what the composer has is not kept.
     dropped: bool,
     kept: HashMap<Option<String>, Draft>,
@@ -142,6 +145,23 @@ pub struct Drafts {
 }
 
 impl Drafts {
+    pub fn submitted(&mut self, thread: Option<String>, text: String) {
+        self.submitted = Some((thread, text));
+    }
+
+    pub fn recall(&self, thread: Option<&str>) -> Option<&str> {
+        self.submitted
+            .as_ref()
+            .filter(|(id, _)| id.as_deref() == thread)
+            .map(|(_, text)| text.as_str())
+    }
+
+    pub fn acknowledged(&mut self, thread: Option<&str>) {
+        if self.recall(thread).is_some() {
+            self.submitted = None;
+        }
+    }
+
     /// The identity of the unsent chat currently being composed.
     pub fn generation(&self) -> u64 {
         self.generation
@@ -149,6 +169,7 @@ impl Drafts {
 
     /// A new unsent chat invalidates delayed work from the previous one.
     pub fn new_chat(&mut self) {
+        self.acknowledged(None);
         self.generation = self.generation.wrapping_add(1);
     }
 
@@ -216,6 +237,11 @@ impl Drafts {
         if generation != self.generation {
             return false;
         }
+        if let Some((id, _)) = &mut self.submitted
+            && id.is_none()
+        {
+            *id = Some(thread_id.to_owned());
+        }
         self.started.insert(generation, thread_id.to_owned());
         if self.held.is_none() && !self.dropped {
             self.held = Some(thread_id.to_owned());
@@ -227,6 +253,7 @@ impl Drafts {
 
     /// A deleted chat takes its draft with it.
     pub fn forget(&mut self, thread_id: &str) {
+        self.acknowledged(Some(thread_id));
         self.forgotten.insert(thread_id.to_owned());
         self.kept.remove(&Some(thread_id.to_owned()));
         if self.held.as_deref() == Some(thread_id) {
@@ -238,6 +265,23 @@ impl Drafts {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recall_tracks_a_new_chat_until_its_echo() {
+        let mut drafts = Drafts::default();
+        drafts.submitted(None, "hello".into());
+        assert_eq!(drafts.recall(None), Some("hello"));
+        assert!(drafts.started("a", 0));
+        assert_eq!(drafts.recall(None), None);
+        assert_eq!(drafts.recall(Some("a")), Some("hello"));
+        drafts.acknowledged(Some("b"));
+        assert_eq!(drafts.recall(Some("a")), Some("hello"));
+        drafts.acknowledged(Some("a"));
+        assert_eq!(drafts.recall(Some("a")), None);
+        drafts.submitted(None, "private".into());
+        drafts.new_chat();
+        assert_eq!(drafts.recall(None), None);
+    }
 
     #[test]
     fn quotes_follow_the_draft_through_queue_edits_and_retries() {

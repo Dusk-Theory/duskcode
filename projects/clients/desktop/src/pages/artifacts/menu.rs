@@ -55,7 +55,7 @@ pub fn menu(
                 .child(
                     widgets::menu_item("artifact-menu-open", cx)
                         .child(widgets::icon(IconName::Eye, muted))
-                        .child("Open")
+                        .child(crate::i18n::UI_OPEN.get())
                         .on_press(
                             "artifacts.open",
                             cx.listener(move |ws, _, _, cx| {
@@ -67,7 +67,7 @@ pub fn menu(
                 .child(
                     widgets::menu_item("artifact-menu-copy", cx)
                         .child(widgets::icon(IconName::Copy, muted))
-                        .child("Copy path")
+                        .child(crate::i18n::UI_COPY_PATH.get())
                         .on_press(
                             "artifacts.copy_path",
                             cx.listener(move |ws, _, _, cx| {
@@ -102,7 +102,7 @@ pub fn menu(
                     widgets::menu_item("artifact-menu-delete", cx)
                         .text_color(danger)
                         .child(widgets::icon(IconName::Delete, danger))
-                        .child("Delete")
+                        .child(crate::i18n::UI_DELETE.get())
                         .on_press(
                             "artifacts.delete",
                             cx.listener(move |ws, _, _, cx| {

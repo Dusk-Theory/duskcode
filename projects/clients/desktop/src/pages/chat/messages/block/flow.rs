@@ -78,7 +78,7 @@ pub fn render(
                 Button::new(SharedString::from(format!("flow-less-{shown}-{at}")))
                     .ghost()
                     .small()
-                    .label("Show fewer")
+                    .label(crate::i18n::UI_SHOW_FEWER.get())
                     .on_press(
                         "chat.flow_fewer",
                         cx.listener(move |ws, _, _, cx| ws.fold(&chat, at | FOLD, cx)),

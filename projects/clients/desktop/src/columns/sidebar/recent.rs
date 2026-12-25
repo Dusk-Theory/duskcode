@@ -12,7 +12,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
     let threads: Vec<_> = super::listed(ws, cx).take(SHOWN).cloned().collect();
     let mut list = div().flex().flex_col().gap_0p5().pt_1();
     if threads.is_empty() {
-        return list.child(widgets::muted("No chats yet.", cx));
+        return list.child(widgets::muted(crate::i18n::UI_NO_CHATS_YET.get(), cx));
     }
     for thread in &threads {
         list = list.child(chat_row(ws, thread, place(ws, thread), cx));

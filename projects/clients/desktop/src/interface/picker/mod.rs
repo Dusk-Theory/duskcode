@@ -78,7 +78,9 @@ pub struct Picking {
 
 impl Picking {
     pub fn new(window: &mut Window, cx: &mut Context<Workspace>) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search interfaces"));
+        let search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(crate::i18n::UI_SEARCH_INTERFACES.get())
+        });
         cx.subscribe_in(&search, window, |ws, _, event: &InputEvent, window, cx| {
             if let InputEvent::PressEnter { .. } = event {
                 ws.pick_lit_interface(window, cx);
@@ -124,7 +126,7 @@ pub struct Entry {
 pub fn entries(plugins: &[PluginInfo], listings: &[Listing], query: &str) -> Vec<Entry> {
     let mut rows = vec![Entry {
         choice: Choice::Native,
-        title: "Native".to_owned(),
+        title: crate::i18n::UI_NATIVE.get().to_owned(),
         authors: "Duskcode".to_owned(),
         tier: None,
         asks: "The window built into the app".to_owned(),
@@ -201,7 +203,7 @@ fn shown(ws: &Workspace, cx: &App) -> Vec<Entry> {
 /// The chosen interface by its title, for the button that opens the list.
 pub fn current_title(ws: &Workspace, cx: &App) -> String {
     match &cx.global::<Preference>().saved {
-        Choice::Native => "Native".to_owned(),
+        Choice::Native => crate::i18n::UI_NATIVE.get().to_owned(),
         Choice::Plugin(name) => ws
             .status
             .plugins

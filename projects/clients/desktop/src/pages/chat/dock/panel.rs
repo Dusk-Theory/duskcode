@@ -61,9 +61,9 @@ pub fn tab(
         .track_focus(&ws.dock.panel_focus)
         .role(Role::Button)
         .aria_label(if open {
-            "Close the panel"
+            crate::i18n::UI_CLOSE_THE_PANEL.get()
         } else {
-            "Open the panel"
+            crate::i18n::UI_OPEN_THE_PANEL.get()
         })
         .w(px(TAB.0))
         .h(px(TAB.1))
@@ -84,12 +84,22 @@ pub fn tab(
                     let peak = base - (TAB.1 - 1.) * progress;
                     let profile = |mut path: PathBuilder| {
                         path.move_to(at(0., base));
-                        path.cubic_bezier_to(at(20., peak), at(12., base), at(8., peak));
-                        path.line_to(at(TAB.0 - 20., peak));
+                        let r = 4. * progress;
+                        let right = TAB.0 - 8.;
+                        path.cubic_bezier_to(at(8., base - r), at(7., base), at(8., base));
+                        path.line_to(at(8., peak + r));
+                        path.cubic_bezier_to(at(13., peak), at(8., peak), at(10., peak));
+                        path.line_to(at(right - 5., peak));
+                        path.cubic_bezier_to(
+                            at(right, peak + r),
+                            at(right - 2., peak),
+                            at(right, peak),
+                        );
+                        path.line_to(at(right, base - r));
                         path.cubic_bezier_to(
                             at(TAB.0, base),
-                            at(TAB.0 - 8., peak),
-                            at(TAB.0 - 12., base),
+                            at(right, base),
+                            at(right + 1., base),
                         );
                         path
                     };

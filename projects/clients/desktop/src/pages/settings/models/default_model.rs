@@ -40,7 +40,7 @@ pub fn picker(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 .outline()
                 .label(label)
                 .dropdown_caret(true)
-                .tooltip("Pick the model new chats start with")
+                .tooltip(crate::i18n::UI_PICK_THE_MODEL_NEW_CHATS_START_WITH.get())
                 .on_press(
                     "settings.default_model",
                     cx.listener(|ws, _, window, cx| ws.toggle_default_models(window, cx)),
@@ -91,7 +91,7 @@ pub fn effort(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .outline()
         .label(widgets::capitalize(current))
         .dropdown_caret(true)
-        .tooltip("The effort new chats start with")
+        .tooltip(crate::i18n::UI_THE_EFFORT_NEW_CHATS_START_WITH.get())
         .dropdown_menu(move |mut menu, _, _| {
             for level in EFFORTS {
                 let workspace = workspace.clone();
@@ -132,6 +132,14 @@ impl Workspace {
         if let Some((provider, _)) = current.and_then(|m| m.split_once('/')) {
             self.models_open.insert(provider.to_owned());
         }
+        self.custom_open = false;
+        // A button can take focus at mouse-up, after its press handler.
+        cx.on_next_frame(window, move |ws, window, cx| {
+            if ws.picker == Some(picker) && !ws.custom_open {
+                ws.models_search
+                    .update(cx, |search, cx| search.focus(window, cx));
+            }
+        });
         self.models_search.update(cx, |search, cx| {
             search.set_value("", window, cx);
             search.focus(window, cx);

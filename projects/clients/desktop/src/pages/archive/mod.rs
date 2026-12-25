@@ -52,7 +52,9 @@ pub struct Archived {
 
 impl Archived {
     pub fn new(window: &mut Window, cx: &mut Context<Workspace>) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search the archive"));
+        let search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(crate::i18n::UI_SEARCH_THE_ARCHIVE.get())
+        });
         cx.subscribe_in(&search, window, |_, _, _: &InputEvent, _, cx| cx.notify())
             .detach();
         Self {
@@ -108,13 +110,16 @@ pub fn render(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> 
             cx,
         ));
     } else if projects.is_empty() && chats.is_empty() {
-        body = body.child(widgets::muted("Nothing in the archive matches.", cx));
+        body = body.child(widgets::muted(
+            crate::i18n::UI_NOTHING_IN_THE_ARCHIVE_MATCHES.get(),
+            cx,
+        ));
     }
     if !projects.is_empty() {
         let rows: Vec<Div> = (projects.iter())
             .map(|project| project_row(ws, project, cx))
             .collect();
-        body = body.child(section("Projects", list(rows, cx), cx));
+        body = body.child(section(crate::i18n::UI_PROJECTS.get(), list(rows, cx), cx));
     }
     if !chats.is_empty() {
         let mut groups = div().flex().flex_col().gap_3();
@@ -134,7 +139,7 @@ pub fn render(ws: &mut Workspace, cx: &mut Context<Workspace>) -> Stateful<Div> 
                     .child(list(rows, cx)),
             );
         }
-        body = body.child(section("Chats", groups, cx));
+        body = body.child(section(crate::i18n::UI_CHATS.get(), groups, cx));
     }
     div()
         .id("archive-page")
@@ -176,7 +181,7 @@ fn toolbar(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .child(
                 Button::new("archive-restore-picked")
                     .fit(Height::Form)
-                    .label("Restore selected")
+                    .label(crate::i18n::UI_RESTORE_SELECTED.get())
                     .on_press(
                         "archive.restore_selected",
                         cx.listener(|ws, _, _, cx| {
@@ -189,7 +194,7 @@ fn toolbar(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                 Button::new("archive-delete-picked")
                     .fit(Height::Form)
                     .danger()
-                    .label("Delete selected")
+                    .label(crate::i18n::UI_DELETE_SELECTED.get())
                     .on_press(
                         "archive.delete_selected",
                         cx.listener(|ws, _, _, cx| {
@@ -335,7 +340,7 @@ fn row(
                 .ghost()
                 .fit(Height::Inline)
                 .icon(Icon::default().path(icons::RESTORE))
-                .label("Restore")
+                .label(crate::i18n::UI_RESTORE.get())
                 .on_press(
                     "archive.restore",
                     cx.listener(move |ws, _, _, cx| ws.restore(vec![restore.clone()], cx)),
@@ -346,7 +351,7 @@ fn row(
                 .ghost()
                 .fit_square(Height::Inline)
                 .icon(IconName::Delete)
-                .tooltip("Delete permanently")
+                .tooltip(crate::i18n::UI_DELETE_PERMANENTLY.get())
                 .on_press(
                     "archive.delete",
                     cx.listener(move |ws, _, _, cx| {
@@ -388,7 +393,7 @@ pub fn delete_dialog(
                     Button::new("archive-delete-keep")
                         .ghost()
                         .fit(Height::Form)
-                        .label("Keep them")
+                        .label(crate::i18n::UI_KEEP_THEM.get())
                         .on_press(
                             "archive.delete_keep",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -398,7 +403,7 @@ pub fn delete_dialog(
                     Button::new("archive-delete-confirm")
                         .danger()
                         .fit(Height::Form)
-                        .label("Delete for good")
+                        .label(crate::i18n::UI_DELETE_FOR_GOOD.get())
                         .on_press(
                             "archive.delete_confirm",
                             cx.listener(|ws, _, _, cx| ws.delete_archived(cx)),
@@ -440,7 +445,7 @@ pub fn archive_dialog(
                     Button::new("archive-keep")
                         .ghost()
                         .fit(Height::Form)
-                        .label("Keep it running")
+                        .label(crate::i18n::UI_KEEP_IT_RUNNING.get())
                         .on_press(
                             "archive.stop_keep",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -450,7 +455,7 @@ pub fn archive_dialog(
                     Button::new("archive-confirm")
                         .primary()
                         .fit(Height::Form)
-                        .label("Stop and archive")
+                        .label(crate::i18n::UI_STOP_AND_ARCHIVE.get())
                         .on_press(
                             "archive.stop_confirm",
                             cx.listener(|ws, _, _, cx| ws.archive_confirmed(cx)),
@@ -560,7 +565,7 @@ pub fn undo(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> {
                         Button::new("archive-undo-button")
                             .ghost()
                             .fit(Height::Compact)
-                            .label("Undo")
+                            .label(crate::i18n::UI_UNDO.get())
                             .on_press(
                                 "archive.undo",
                                 cx.listener(move |ws, _, _, cx| {

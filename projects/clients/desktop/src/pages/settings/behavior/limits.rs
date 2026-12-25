@@ -86,7 +86,7 @@ pub(in crate::pages::settings) fn groups(
     let agents = settings.max_agents_at_work as u64;
     let bounds = |min: u32, max: u32| (u64::from(min), u64::from(max));
     let work = group(
-        "Agents",
+        crate::i18n::UI_AGENTS.get(),
         [
             setting(ws, SettingRow::AgentsAtOnce, cx).child(stepper(
                 ws,
@@ -117,7 +117,7 @@ pub(in crate::pages::settings) fn groups(
         cx,
     );
     let calls = group(
-        "Model calls",
+        crate::i18n::UI_MODEL_CALLS.get(),
         [
             setting(ws, SettingRow::ModelTimeout, cx).child(stepper(
                 ws,
@@ -146,7 +146,7 @@ pub(in crate::pages::settings) fn groups(
         cx,
     );
     let restarts = group(
-        "Restarts",
+        crate::i18n::UI_RESTARTS.get(),
         [setting(ws, SettingRow::ResumeWithin, cx).child(stepper(
             ws,
             "resume",
@@ -193,7 +193,7 @@ fn apply_bar(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             Button::new("limits-discard")
                 .fit(Height::Form)
                 .outline()
-                .label("Discard")
+                .label(crate::i18n::UI_DISCARD.get())
                 .disabled(idle)
                 .on_press(
                     "settings.limits_discard",
@@ -204,7 +204,7 @@ fn apply_bar(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             Button::new("limits-apply")
                 .fit(Height::Form)
                 .primary()
-                .label("Apply")
+                .label(crate::i18n::UI_APPLY.get())
                 .disabled(idle)
                 .on_press(
                     "settings.limits_apply",

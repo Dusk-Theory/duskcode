@@ -58,14 +58,16 @@ pub fn render(
                 .fit(Height::Compact)
                 .ghost()
                 .icon(IconName::ExternalLink)
-                .label("Open in the system")
+                .label(crate::i18n::UI_OPEN_IN_THE_SYSTEM.get())
                 .on_press(
                     "viewer.open_external",
                     cx.listener(move |_, _, _, cx| cx.open_with_system(&shown)),
                 ),
         );
     let body = match content {
-        ViewerContent::Loading => widgets::muted("Loading...", cx).into_any_element(),
+        ViewerContent::Loading => {
+            widgets::muted(crate::i18n::UI_LOADING.get(), cx).into_any_element()
+        }
         ViewerContent::Markdown(text) => {
             links::markdown("viewer-markdown", text.clone(), links::Links::Paths).into_any_element()
         }
@@ -85,7 +87,8 @@ pub fn render(
             .object_fit(ObjectFit::Contain)
             .into_any_element(),
         ViewerContent::External => {
-            widgets::muted("This kind of file opens in its own app.", cx).into_any_element()
+            widgets::muted(crate::i18n::UI_THIS_KIND_OF_FILE_OPENS_IN_ITS.get(), cx)
+                .into_any_element()
         }
         ViewerContent::Error(error) => widgets::muted(error.clone(), cx).into_any_element(),
     };

@@ -130,7 +130,7 @@ pub fn card(ws: &Workspace, key: &str, clip: &Clip, cx: &mut Context<Workspace>)
                 .ghost()
                 .rounded(ButtonRounded::Size(px(999.)))
                 .icon(IconName::Ellipsis)
-                .tooltip("More")
+                .tooltip(crate::i18n::UI_MORE.get())
                 .on_press(
                     "chat.audio_menu",
                     cx.listener(move |ws, event: &ClickEvent, _, cx| {

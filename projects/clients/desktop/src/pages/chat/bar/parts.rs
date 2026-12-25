@@ -38,7 +38,7 @@ fn place(
             .ghost()
             .rounded(ButtonRounded::Size(px(999.)))
             .icon(IconName::Plus)
-            .tooltip("Attach files or folders")
+            .tooltip(crate::i18n::UI_ATTACH_FILES_OR_FOLDERS.get())
             .on_press(
                 "composer.attach",
                 cx.listener(|ws, _, _, cx| {
@@ -88,7 +88,7 @@ fn send(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
     let stop = Button::new("stop")
         .rounded(ButtonRounded::Size(px(999.)))
         .icon(IconName::Square)
-        .tooltip("Stop")
+        .tooltip(crate::i18n::UI_STOP.get())
         .on_press("composer.stop", cx.listener(|ws, _, _, cx| ws.cancel(cx)));
     let typed = !ws.composer.read(cx).value().trim().is_empty()
         || !ws.attachments.is_empty()

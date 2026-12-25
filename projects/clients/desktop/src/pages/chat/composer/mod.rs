@@ -409,6 +409,14 @@ pub fn render(
                 // a box with text keeps its own Up.
                 if ws.edit_last_pending(cx) {
                     cx.stop_propagation();
+                } else if let Some(text) = ws
+                    .drafts
+                    .recall(ws.shown.as_deref())
+                    .or_else(|| ws.shown_chat().and_then(|chat| chat.last_sent()))
+                    .map(str::to_owned)
+                {
+                    ws.write_composer(&text, window, cx);
+                    cx.stop_propagation();
                 }
             } else if matches!(keys.key.as_str(), "up" | "down")
                 && !keys.modifiers.modified()

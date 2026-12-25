@@ -308,7 +308,7 @@ pub fn mention_menu(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Div> 
                     .justify_between()
                     .meta()
                     .text_color(muted)
-                    .child("Add to message")
+                    .child(crate::i18n::UI_ADD_TO_MESSAGE.get())
                     .child("↑ ↓   ·   Tab   ·   Esc"),
             )
             .child(list),

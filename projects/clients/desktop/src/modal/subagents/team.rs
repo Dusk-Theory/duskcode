@@ -36,7 +36,7 @@ pub fn stop(cx: &mut Context<Workspace>) -> Div {
         .flex_col()
         .gap_3()
         .p_5()
-        .child("Stop the team?")
+        .child(crate::i18n::UI_STOP_THE_TEAM.get())
         .child(div().small().text_color(muted).child(
             "Members at work are stopped and their tasks go back to open. The plan and \
              what is done stay; running the plan again starts a new team.",
@@ -51,7 +51,7 @@ pub fn stop(cx: &mut Context<Workspace>) -> Div {
                     Button::new("team-stop-cancel")
                         .fit(Height::Form)
                         .ghost()
-                        .label("Keep it running")
+                        .label(crate::i18n::UI_KEEP_IT_RUNNING.get())
                         .on_press(
                             "subagents.stop_team_keep",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -61,7 +61,7 @@ pub fn stop(cx: &mut Context<Workspace>) -> Div {
                     Button::new("team-stop-confirm")
                         .fit(Height::Form)
                         .danger()
-                        .label("Stop team")
+                        .label(crate::i18n::UI_STOP_TEAM.get())
                         .on_press(
                             "subagents.stop_team_confirm",
                             cx.listener(|ws, _, _, cx| ws.stop_team(cx)),
@@ -114,7 +114,7 @@ pub fn at_once(form: &AtOnceForm, cx: &mut Context<Workspace>) -> Div {
                     Button::new("team-at-once-cancel")
                         .fit(Height::Form)
                         .ghost()
-                        .label("Cancel")
+                        .label(crate::i18n::UI_CANCEL.get())
                         .on_press(
                             "subagents.at_once_cancel",
                             cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -124,7 +124,7 @@ pub fn at_once(form: &AtOnceForm, cx: &mut Context<Workspace>) -> Div {
                     Button::new("team-at-once-save")
                         .fit(Height::Form)
                         .primary()
-                        .label("Save")
+                        .label(crate::i18n::UI_SAVE.get())
                         .on_press(
                             "subagents.at_once_save",
                             cx.listener(|ws, _, _, cx| ws.save_team_at_once(cx)),

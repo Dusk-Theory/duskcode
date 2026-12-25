@@ -117,7 +117,12 @@ pub fn block(
     let mut block = div().flex().flex_col().gap_1().child(header);
     let Some(diff) = diff else {
         // A secret, or a file too large to read: the header says it changed.
-        return block.child(div().meta().text_color(muted).child("No diff kept"));
+        return block.child(
+            div()
+                .meta()
+                .text_color(muted)
+                .child(crate::i18n::UI_NO_DIFF_KEPT.get()),
+        );
     };
     let hunks = unified_hunks(diff);
     let total: usize = hunks.iter().map(|hunk| hunk.lines.len()).sum();
@@ -220,7 +225,7 @@ pub fn block(
             div()
                 .meta()
                 .text_color(muted)
-                .child("The diff was cut at its cap"),
+                .child(crate::i18n::UI_THE_DIFF_WAS_CUT_AT_ITS_CAP.get()),
         );
     }
     block

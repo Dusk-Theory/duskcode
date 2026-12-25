@@ -116,8 +116,8 @@ fn skill_row(
             Button::new(SharedString::from(format!("skill-undo-{shown}-{id}")))
                 .ghost()
                 .small()
-                .label("Undo")
-                .tooltip("Put the skill back as it was before this change")
+                .label(crate::i18n::UI_UNDO.get())
+                .tooltip(crate::i18n::UI_PUT_THE_SKILL_BACK_AS_IT_WAS.get())
                 .disabled(busy)
                 .on_press(
                     "chat.undo_skill",
@@ -214,7 +214,12 @@ fn diff_view(shown: &str, id: i64, row: &SkillRow, cx: &mut Context<Workspace>) 
     }
     let mut block = div().flex().flex_col().gap_1().child(lines);
     if diff.cut {
-        block = block.child(div().meta().text_color(muted).child("More lines follow"));
+        block = block.child(
+            div()
+                .meta()
+                .text_color(muted)
+                .child(crate::i18n::UI_MORE_LINES_FOLLOW.get()),
+        );
     }
     block
 }

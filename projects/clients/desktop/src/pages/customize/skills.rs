@@ -60,7 +60,7 @@ pub fn installed(
     }
     // Until the packs are read, any skill would show as the user's own.
     let Some(packs) = ws.workshop.packs.as_deref() else {
-        return div().child(crate::ui::widgets::muted("Loading...", cx));
+        return div().child(crate::ui::widgets::muted(crate::i18n::UI_LOADING.get(), cx));
     };
     // duskcode's own packs first; the core's order otherwise.
     let mut ordered: Vec<&SkillPack> = packs.iter().collect();
@@ -151,7 +151,7 @@ fn section(pack: Option<&SkillPack>, skills: &[&SkillInfo], cx: &mut Context<Wor
         head = head.child(
             Switch::new(SharedString::from(format!("skill-pack-{}", pack.name)))
                 .checked(pack.enabled)
-                .tooltip("Off hides all its skills")
+                .tooltip(crate::i18n::UI_OFF_HIDES_ALL_ITS_SKILLS.get())
                 .on_click(cx.listener(move |ws, on: &bool, _, cx| {
                     crate::ui::reported::report("customize.switch_skill_pack", cx);
                     ws.pack_switch(CoreSwitch::SkillPack(name.clone()), *on, cx)

@@ -121,7 +121,7 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
                     .flex_none()
                     .small()
                     .text_color(theme.primary)
-                    .child("Review"),
+                    .child(crate::i18n::UI_REVIEW.get()),
             )
             .on_press(
                 "team.review",

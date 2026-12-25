@@ -83,7 +83,7 @@ pub fn turn_activity(
             header
                 .self_start()
                 .ml(px(-8.))
-                .aria_label("How the turn worked")
+                .aria_label(crate::i18n::UI_HOW_THE_TURN_WORKED.get())
                 .child(worked(began, ended, spend.clone(), cx))
                 .child(disclosure_icon(open, step_muted(cx))),
             "How the turn worked".to_owned(),
@@ -157,7 +157,11 @@ fn rail(cx: &App) -> Div {
         .ml_4()
         .pl_2()
         .border_l_1()
-        .border_color(cx.theme().border)
+        .border_color(cx.theme().primary.opacity(0.35))
+        .py_1()
+        .pr_1()
+        .rounded_r_md()
+        .bg(cx.theme().primary.opacity(0.025))
         .flex()
         .flex_col()
         .gap_1()

@@ -64,7 +64,7 @@ const FAREWELL: Duration = Duration::from_millis(2500);
 /// The last group of the Advanced page: what cannot be undone, apart from the rest.
 pub fn danger_zone(cx: &mut Context<Workspace>) -> Div {
     super::super::group(
-        "Danger zone",
+        crate::i18n::UI_DANGER_ZONE.get(),
         [
             line(
                 "Remove all providers",
@@ -75,7 +75,7 @@ pub fn danger_zone(cx: &mut Context<Workspace>) -> Div {
                 Button::new("provider-remove-all")
                     .fit(Height::Form)
                     .danger()
-                    .label("Remove all...")
+                    .label(crate::i18n::UI_REMOVE_ALL_ALT.get())
                     .on_press(
                         "settings.remove_providers",
                         cx.listener(|ws, _, _, cx| {
@@ -94,7 +94,7 @@ pub fn danger_zone(cx: &mut Context<Workspace>) -> Div {
                     .fit(Height::Form)
                     .danger()
                     .icon(IconName::Delete)
-                    .label("Remove...")
+                    .label(crate::i18n::UI_REMOVE_ALT.get())
                     .on_press(
                         "settings.uninstall",
                         cx.listener(|ws, _, window, cx| {
@@ -158,7 +158,7 @@ pub fn render(state: &Uninstall, cx: &mut Context<Workspace>) -> Div {
         column = column.child(
             Checkbox::new("uninstall-files")
                 .checked(state.files)
-                .label("Also delete the files the chats made, in ~/Documents/duskcode")
+                .label(crate::i18n::UI_ALSO_DELETE_THE_FILES_THE_CHATS_MADE.get())
                 .pulsed("settings.uninstall_choice")
                 .on_click(cx.listener(|ws, checked: &bool, _, cx| {
                     crate::ui::reported::report("settings.uninstall_delete_files", cx);
@@ -173,7 +173,7 @@ pub fn render(state: &Uninstall, cx: &mut Context<Workspace>) -> Div {
                 div()
                     .small()
                     .text_color(danger)
-                    .child("These files are your work. They will not come back either."),
+                    .child(crate::i18n::UI_THESE_FILES_ARE_YOUR_WORK_THEY_WILL.get()),
             );
         }
     }
@@ -199,7 +199,7 @@ pub fn render(state: &Uninstall, cx: &mut Context<Workspace>) -> Div {
                 Button::new("uninstall-cancel")
                     .fit(Height::Form)
                     .ghost()
-                    .label("Cancel")
+                    .label(crate::i18n::UI_CANCEL.get())
                     .on_press(
                         "settings.uninstall_cancel",
                         cx.listener(|ws, _, _, cx| ws.close_modal(cx)),
@@ -242,7 +242,7 @@ fn removed(kept: Option<&str>, cx: &mut Context<Workspace>) -> Div {
             div()
                 .small()
                 .text_color(muted)
-                .child("This window closes in a moment."),
+                .child(crate::i18n::UI_THIS_WINDOW_CLOSES_IN_A_MOMENT.get()),
         )
 }
 
@@ -258,7 +258,7 @@ fn failed(error: &str, cx: &mut Context<Workspace>) -> Div {
             div()
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(theme.danger)
-                .child("The removal did not finish"),
+                .child(crate::i18n::UI_THE_REMOVAL_DID_NOT_FINISH.get()),
         )
         .child(div().small().child(error.to_owned()))
         .child(div().small().text_color(theme.muted_foreground).child(
@@ -269,7 +269,7 @@ fn failed(error: &str, cx: &mut Context<Workspace>) -> Div {
             div().flex().flex_row().justify_end().child(
                 Button::new("uninstall-quit")
                     .fit(Height::Form)
-                    .label("Close duskcode")
+                    .label(crate::i18n::UI_CLOSE_DUSKCODE.get())
                     .on_press("settings.uninstall_quit", |_, _, cx| cx.quit()),
             ),
         )

@@ -172,7 +172,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                         .ghost()
                         .xsmall()
                         .icon(IconName::Close)
-                        .tooltip("Close this terminal")
+                        .tooltip(crate::i18n::UI_CLOSE_THIS_TERMINAL.get())
                         .on_press(
                             "terminal.close",
                             cx.listener(move |ws, _, window, cx| {
@@ -201,7 +201,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .ghost()
                 .small()
                 .icon(IconName::Plus)
-                .tooltip("New terminal")
+                .tooltip(crate::i18n::UI_NEW_TERMINAL.get())
                 .on_press(
                     "terminal.new",
                     cx.listener(|ws, _, window, cx| ws.new_terminal(window, cx)),
@@ -212,7 +212,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 .ghost()
                 .small()
                 .icon(IconName::ChevronDown)
-                .tooltip("Hide the terminal; the shells go on")
+                .tooltip(crate::i18n::UI_HIDE_THE_TERMINAL_THE_SHELLS_GO_ON.get())
                 .on_press(
                     "terminal.hide",
                     cx.listener(|ws, _, window, cx| ws.toggle_terminal(window, cx)),
@@ -228,7 +228,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
             Rc::clone(&ws.terminal.measured),
         )
         .into_any_element(),
-        None => widgets::muted("No terminal is open.", cx).into_any_element(),
+        None => widgets::muted(crate::i18n::UI_NO_TERMINAL_IS_OPEN.get(), cx).into_any_element(),
     };
     Some(
         div()

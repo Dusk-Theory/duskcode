@@ -218,7 +218,10 @@ impl Server {
                     .await
                     .context("cannot keep the paste")?;
                 match now {
-                    true => open.input.send_now(text).await?,
+                    true => {
+                        runtime.detach_for_send(&thread_id).await?;
+                        open.input.send_now(text).await?
+                    }
                     false => open.input.send(text).await?,
                 }
                 Response::Done

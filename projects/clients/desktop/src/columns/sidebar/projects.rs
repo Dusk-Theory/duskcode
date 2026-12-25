@@ -100,12 +100,12 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
     if ws.projects.is_empty() {
         list = list
             .child(widgets::muted(
-                "A project is a folder the agents work in. Its chats gather under it.",
+                crate::i18n::UI_A_PROJECT_IS_A_FOLDER_THE_AGENTS.get(),
                 cx,
             ))
             .child(
                 div().px_3().pb_2().child(
-                    crate::ui::action("sidebar-empty-project", "Add a project")
+                    crate::ui::action("sidebar-empty-project", crate::i18n::UI_ADD_A_PROJECT.get())
                         .small()
                         .on_press(
                             "sidebar.add_project",
@@ -194,7 +194,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                             .ghost()
                             .small()
                             .icon(IconName::Plus)
-                            .tooltip("New chat in this project")
+                            .tooltip(crate::i18n::UI_NEW_CHAT_IN_THIS_PROJECT.get())
                             .track_focus(&tools.focus[1])
                             .on_press(
                                 "sidebar.new_project_chat",
@@ -212,7 +212,7 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
                             .ghost()
                             .small()
                             .icon(Icon::default().path(crate::ui::icons::PENCIL))
-                            .tooltip("Edit the project")
+                            .tooltip(crate::i18n::UI_EDIT_THE_PROJECT.get())
                             .track_focus(&tools.focus[2])
                             .on_press(
                                 "sidebar.edit_project",
@@ -305,7 +305,11 @@ pub fn render(ws: &Workspace, window: &mut Window, cx: &mut Context<Workspace>) 
             rows = rows.child(threads::chat_row(ws, thread, None, cx));
         }
         list = list
-            .child(widgets::caption("Recent", cx).px_3().pt_3())
+            .child(
+                widgets::caption(crate::i18n::UI_RECENT.get(), cx)
+                    .px_3()
+                    .pt_3(),
+            )
             .child(rows);
     }
     list

@@ -166,7 +166,7 @@ pub(super) fn layer(
             let thread_id = thread_id.clone();
             let width = (window.viewport_size().width.as_f32() - 32.).clamp(220., 860.);
             (
-                "Subagents".to_owned(),
+                crate::i18n::UI_SUBAGENTS.get().to_owned(),
                 width,
                 agents::render(ws, &thread_id, width >= 720., cx),
             )
@@ -222,7 +222,7 @@ pub(super) fn layer(
                 .fit_square(Height::Inline)
                 .ghost()
                 .icon(IconName::ArrowLeft)
-                .tooltip("Back to the subagents")
+                .tooltip(crate::i18n::UI_BACK_TO_THE_SUBAGENTS.get())
                 .on_press(
                     "modal.back",
                     cx.listener(move |ws, _, _, cx| {
@@ -313,7 +313,7 @@ pub(super) fn layer(
                             .fit_square(Height::Inline)
                             .ghost()
                             .icon(IconName::Close)
-                            .tooltip("Close")
+                            .tooltip(crate::i18n::UI_CLOSE.get())
                             .on_press(
                                 "modal.close",
                                 cx.listener(|ws, _, window, cx| {

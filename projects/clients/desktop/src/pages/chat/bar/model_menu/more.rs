@@ -87,7 +87,12 @@ pub fn all_models(
                 .pl_3()
                 .pr_1()
                 .h(px(ROW))
-                .child(div().small().text_color(picker_hint(cx)).child("Providers"))
+                .child(
+                    div()
+                        .small()
+                        .text_color(picker_hint(cx))
+                        .child(crate::i18n::UI_PROVIDERS.get()),
+                )
                 .child(refresh(ws, cx)),
         )
         .child(search(ws))
@@ -96,10 +101,10 @@ pub fn all_models(
 
 /// The box that filters the list as it is typed in.
 pub fn search(ws: &Workspace) -> Div {
-    div()
-        .px_1()
-        .pb_1()
-        .child(Styled::h(Input::new(&ws.models_search), px(ROW)).aria_label("Search models"))
+    div().px_1().pb_1().child(
+        Styled::h(Input::new(&ws.models_search), px(ROW))
+            .aria_label(crate::i18n::UI_SEARCH_MODELS.get()),
+    )
 }
 
 /// The favourites the list shows at its top: those of a provider that is listed and
@@ -144,7 +149,7 @@ pub fn list(
     let starred = favorites(ws, &kept, &query);
     let mut matched = !starred.is_empty();
     if !starred.is_empty() {
-        scroll = scroll.child(picker_heading("Favorites", cx));
+        scroll = scroll.child(picker_heading(crate::i18n::UI_FAVORITES.get(), cx));
     }
     for name in starred {
         let (provider, id) = name.split_once('/').unwrap_or(("", name));
@@ -233,15 +238,18 @@ pub fn list(
         scroll = scroll.children(usage(provider, cx));
         // Its own section says it is still being asked; the others are already usable.
         if ws.models_pending.contains(&provider.name) {
-            scroll = scroll.child(widgets::muted("Loading the models...", cx));
+            scroll = scroll.child(widgets::muted(crate::i18n::UI_LOADING_THE_MODELS.get(), cx));
             continue;
         }
         match &provider.models {
             Ok(listed) if listed.is_empty() => {
-                scroll = scroll.child(widgets::muted("No listed models", cx));
+                scroll = scroll.child(widgets::muted(crate::i18n::UI_NO_LISTED_MODELS.get(), cx));
             }
             Ok(_) if models.is_empty() => {
-                scroll = scroll.child(widgets::muted("Every model is hidden in Settings", cx));
+                scroll = scroll.child(widgets::muted(
+                    crate::i18n::UI_EVERY_MODEL_IS_HIDDEN_IN_SETTINGS.get(),
+                    cx,
+                ));
             }
             Ok(_) => {
                 // The digits pick from the list as it stands unfiltered, as `first_models` does,
@@ -273,7 +281,7 @@ pub fn list(
         }
     }
     if searching && !matched && !has_top {
-        scroll = scroll.child(widgets::muted("No models match", cx));
+        scroll = scroll.child(widgets::muted(crate::i18n::UI_NO_MODELS_MATCH.get(), cx));
     }
     if typed {
         scroll = custom(ws, scroll, cx);
@@ -321,7 +329,7 @@ fn custom(ws: &Workspace, scroll: Stateful<Div>, cx: &mut Context<Workspace>) ->
     let scroll = scroll.child(
         widgets::row("models-custom", false, cx)
             .role(Role::Button)
-            .aria_label("Custom model")
+            .aria_label(crate::i18n::UI_CUSTOM_MODEL.get())
             .aria_expanded(open)
             .h(px(ROW + 4.))
             .flex_none()
@@ -343,7 +351,7 @@ fn custom(ws: &Workspace, scroll: Stateful<Div>, cx: &mut Context<Workspace>) ->
                     .body()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(foreground)
-                    .child(RESERVED_NAME),
+                    .child(crate::i18n::UI_CUSTOM.get()),
             )
             .on_press(
                 "composer.fold_custom_model",
@@ -374,18 +382,18 @@ fn custom(ws: &Workspace, scroll: Stateful<Div>, cx: &mut Context<Workspace>) ->
                 .child(
                     div().flex_1().min_w_0().child(
                         Styled::h(Input::new(&ws.model_input), px(ROW))
-                            .aria_label("Custom model (provider/model)"),
+                            .aria_label(crate::i18n::UI_CUSTOM_MODEL_PROVIDER_MODEL.get()),
                     ),
                 )
                 .child(
                     Button::new("use-custom-model")
                         .h(px(ROW))
                         .outline()
-                        .label("Use")
+                        .label(crate::i18n::UI_USE.get())
                         .disabled(reserved)
                         .on_press(
                             "composer.use_custom_model",
-                            cx.listener(|ws, _, _, cx| ws.use_typed_model(cx)),
+                            cx.listener(|ws, _, window, cx| ws.use_typed_model(window, cx)),
                         ),
                 ),
         )
@@ -423,7 +431,7 @@ pub fn refresh(ws: &Workspace, cx: &mut Context<Workspace>) -> AnyElement {
         false => Button::new("models-refresh")
             .ghost()
             .icon(Icon::default().path(REFRESH))
-            .tooltip("Ask the providers for their models again")
+            .tooltip(crate::i18n::UI_ASK_THE_PROVIDERS_FOR_THEIR_MODELS_AGAIN.get())
             .on_press(
                 "composer.refresh_models",
                 cx.listener(|ws, _, _, cx| ws.load_models(cx)),
@@ -507,6 +515,7 @@ impl Workspace {
         if query.is_empty() {
             return;
         }
+        let favorites = favorites(self, &crate::ui::theme::prefs(cx).favorite_models, &query);
         let first = match self.picker {
             Some(Picker::Tier(_)) if crate::pages::settings::tiers::same_matches(&query) => {
                 Some(None)
@@ -514,6 +523,7 @@ impl Workspace {
             Some(Picker::Schedule) if crate::pages::schedules::editor::chosen_matches(&query) => {
                 Some(None)
             }
+            Some(_) if !favorites.is_empty() => Some(Some(favorites[0].clone())),
             Some(_) => {
                 let current = self.listed_current();
                 self.providers

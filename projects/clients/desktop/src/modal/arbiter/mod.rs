@@ -36,9 +36,10 @@ pub fn render(ws: &Workspace, thread_id: &str, cx: &mut Context<Workspace>) -> D
         theme.foreground,
     );
     let Some(chat) = ws.chats.get(thread_id) else {
-        return div()
-            .p_5()
-            .child(widgets::muted("This chat is closed.", cx));
+        return div().p_5().child(widgets::muted(
+            crate::i18n::UI_THIS_CHAT_IS_CLOSED.get(),
+            cx,
+        ));
     };
     let count = |kind: ExchangeKind| chat.exchanges.iter().filter(|e| e.kind == kind).count();
     let (asked, allowed, denied) = (
@@ -57,7 +58,11 @@ pub fn render(ws: &Workspace, thread_id: &str, cx: &mut Context<Workspace>) -> D
         .flex()
         .flex_col()
         .gap_1()
-        .child(widgets::caption("Agents", cx).px_0().pt_0())
+        .child(
+            widgets::caption(crate::i18n::UI_AGENTS.get(), cx)
+                .px_0()
+                .pt_0(),
+        )
         .child(
             div()
                 .flex()
@@ -66,7 +71,11 @@ pub fn render(ws: &Workspace, thread_id: &str, cx: &mut Context<Workspace>) -> D
                 .gap_2()
                 .h(px(32.))
                 .child(widgets::icon(IconName::Inbox, accent))
-                .child(div().font_weight(FontWeight::MEDIUM).child("The chat")),
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(crate::i18n::UI_THE_CHAT.get()),
+                ),
         );
     let mut branch = div()
         .flex()
@@ -121,7 +130,7 @@ pub fn render(ws: &Workspace, thread_id: &str, cx: &mut Context<Workspace>) -> D
         );
     }
     agents = if chat.agents.is_empty() {
-        agents.child(widgets::muted("No agents asked yet.", cx).px_0())
+        agents.child(widgets::muted(crate::i18n::UI_NO_AGENTS_ASKED_YET.get(), cx).px_0())
     } else {
         agents.child(branch)
     };
@@ -199,12 +208,14 @@ pub fn render(ws: &Workspace, thread_id: &str, cx: &mut Context<Workspace>) -> D
         );
     // Right: what passed, newest first, each on a line down the side with a mark that
     // says what kind of thing it was.
-    let mut timeline = div()
-        .flex()
-        .flex_col()
-        .child(widgets::caption("What passed", cx).px_0().pt_0().pb_2());
+    let mut timeline = div().flex().flex_col().child(
+        widgets::caption(crate::i18n::UI_WHAT_PASSED.get(), cx)
+            .px_0()
+            .pt_0()
+            .pb_2(),
+    );
     if chat.exchanges.is_empty() {
-        timeline = timeline.child(widgets::muted("Nothing yet.", cx).px_0());
+        timeline = timeline.child(widgets::muted(crate::i18n::UI_NOTHING_YET.get(), cx).px_0());
     }
     let name = |who: &str| {
         if who == CHAT {

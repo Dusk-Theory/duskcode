@@ -35,14 +35,18 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .flex()
         .flex_col()
         .gap_1()
-        .child(div().title().child("What may the agent use?"))
+        .child(
+            div()
+                .title()
+                .child(crate::i18n::UI_WHAT_MAY_THE_AGENT_USE.get()),
+        )
         .child(div().body().text_color(muted).child(
             "The screen stays off until you switch it on. The next page checks the \
              permissions your choices need.",
         ));
     let page = div().flex().flex_col().gap_4().child(heading);
     let Some(settings) = &ws.settings else {
-        return page.child(widgets::muted("Loading...", cx));
+        return page.child(widgets::muted(crate::i18n::UI_LOADING.get(), cx));
     };
     let (screen, pointer): (Vec<&ToolInfo>, Vec<&ToolInfo>) = settings
         .tools

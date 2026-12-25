@@ -67,13 +67,13 @@ impl AboutMe {
             about: cx.new(|cx| {
                 TextareaState::new(window, cx)
                     .auto_grow(4, 14)
-                    .placeholder("Who you are, what you work on, how you like answers")
+                    .placeholder(crate::i18n::UI_WHO_YOU_ARE_WHAT_YOU_WORK_ON.get())
             }),
             snippet_name: cx.new(|cx| InputState::new(window, cx).placeholder("name")),
             snippet_text: cx.new(|cx| {
                 TextareaState::new(window, cx)
                     .auto_grow(4, 14)
-                    .placeholder("What @name brings into the message")
+                    .placeholder(crate::i18n::UI_WHAT_NAME_BRINGS_INTO_THE_MESSAGE.get())
             }),
             open: None,
             fill_about: None,
@@ -154,14 +154,18 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
     let muted = section_hint_color(cx);
     let profile_note = save_note(ws.me.profile_dirty(cx), &ws.me.profile_save, cx);
     let Some(profile) = &ws.me.profile else {
-        return div().child(widgets::muted("Reading...", cx).px_0());
+        return div().child(widgets::muted(crate::i18n::UI_READING.get(), cx).px_0());
     };
     let mut body = section(
-        "@me profile",
+        crate::i18n::UI_ME_PROFILE.get(),
         "Write @me in a message to send this, with the files marked to send.",
         cx,
     )
-    .child(Textarea::new(&ws.me.about).large().aria_label("About me"));
+    .child(
+        Textarea::new(&ws.me.about)
+            .large()
+            .aria_label(crate::i18n::UI_ABOUT_ME.get()),
+    );
     for (index, file) in profile.files.iter().enumerate() {
         let path = file.path.display().to_string();
         let name = file.path.file_name().map_or_else(
@@ -186,7 +190,12 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                             .child(div().body().truncate().child(name))
                             .child(div().small().text_color(muted).truncate().child(path)),
                     )
-                    .child(div().small().text_color(muted).child("Send"))
+                    .child(
+                        div()
+                            .small()
+                            .text_color(muted)
+                            .child(crate::i18n::UI_SEND.get()),
+                    )
                     .child(Switch::new(("me-send", index)).checked(file.send).on_click(
                         cx.listener(move |ws, on: &bool, _, cx| {
                             crate::ui::reported::report("settings.profile_file_send", cx);
@@ -207,7 +216,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                             .fit_square(Height::Inline)
                             .ghost()
                             .icon(IconName::Close)
-                            .tooltip("Remove from the profile")
+                            .tooltip(crate::i18n::UI_REMOVE_FROM_THE_PROFILE.get())
                             .on_press(
                                 "settings.profile_file_remove",
                                 cx.listener(move |ws, _, _, cx| {
@@ -234,7 +243,7 @@ pub fn render(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspac
                 Button::new("me-add")
                     .fit(Height::Form)
                     .icon(IconName::Plus)
-                    .label("Add files")
+                    .label(crate::i18n::UI_ADD_FILES.get())
                     .on_press(
                         "settings.profile_add_files",
                         cx.listener(|ws, _, _, cx| ws.add_profile_files(cx)),
@@ -296,12 +305,12 @@ fn save_note(dirty: bool, state: &SaveState, cx: &App) -> Option<Div> {
         ),
         _ if dirty => Some(
             note.text_color(section_hint_color(cx))
-                .child("Unsaved changes"),
+                .child(crate::i18n::UI_UNSAVED_CHANGES.get()),
         ),
         SaveState::Saved => Some(
             note.text_color(section_hint_color(cx))
                 .child(widgets::icon(IconName::Check, theme.primary))
-                .child("Saved"),
+                .child(crate::i18n::UI_SAVED.get()),
         ),
         SaveState::Quiet => None,
     }
@@ -329,7 +338,7 @@ fn snippets(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         Button::new("snippet-new")
             .fit(Height::Form)
             .icon(IconName::Plus)
-            .label("New snippet")
+            .label(crate::i18n::UI_NEW_SNIPPET.get())
             .on_press(
                 "settings.snippet_new",
                 cx.listener(|ws, _, _, cx| {
@@ -345,7 +354,7 @@ fn snippets(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         Button::new("snippet-delete")
             .fit(Height::Form)
             .ghost()
-            .label("Delete")
+            .label(crate::i18n::UI_DELETE.get())
             .disabled(ws.me.snippet_saving)
             .on_press(
                 "settings.snippet_delete",
@@ -357,7 +366,7 @@ fn snippets(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             )
     });
     section(
-        "Snippets",
+        crate::i18n::UI_SNIPPETS.get(),
         "Write @name in a message to bring a snippet in, such as a script or a checklist.",
         cx,
     )
@@ -368,18 +377,18 @@ fn snippets(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
             .flex_col()
             .gap_1()
             .max_w(px(280.))
-            .child(div().group_name().child("Snippet name"))
+            .child(div().group_name().child(crate::i18n::UI_SNIPPET_NAME.get()))
             .child(
                 Input::new(&ws.me.snippet_name)
                     .fit(Height::Form)
                     .large()
-                    .aria_label("Snippet name"),
+                    .aria_label(crate::i18n::UI_SNIPPET_NAME.get()),
             ),
     )
     .child(
         Textarea::new(&ws.me.snippet_text)
             .large()
-            .aria_label("Snippet text"),
+            .aria_label(crate::i18n::UI_SNIPPET_TEXT.get()),
     )
     .child(
         div()

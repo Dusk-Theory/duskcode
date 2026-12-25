@@ -41,7 +41,10 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         .map(|chat| chat.tasks.as_slice())
         .unwrap_or_default();
     if tasks.is_empty() {
-        return div().child(widgets::muted("No tasks in this chat.", cx));
+        return div().child(widgets::muted(
+            crate::i18n::UI_NO_TASKS_IN_THIS_CHAT.get(),
+            cx,
+        ));
     }
     let (over, open): (Vec<&Task>, Vec<&Task>) = tasks.iter().partition(|task| finished(task));
     let mut column = div().flex().flex_col().gap_2().p_2();
@@ -130,7 +133,7 @@ fn card(task: &Task, cx: &mut Context<Workspace>) -> Div {
                 .fit_square(Height::Compact)
                 .ghost()
                 .icon(IconName::Close)
-                .tooltip("Delete task")
+                .tooltip(crate::i18n::UI_DELETE_TASK.get())
                 .on_press(
                     "inspector.delete_task",
                     cx.listener(move |ws, _, _, cx| ws.delete_task(&doomed, cx)),

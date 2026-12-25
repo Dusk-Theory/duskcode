@@ -102,7 +102,7 @@ pub fn render(ws: &Workspace, width: f32, window: &mut Window, cx: &mut Context<
                             None | Some(Effort::Off) => hint,
                             Some(_) => accent,
                         })
-                        .child(title(live)),
+                        .child(crate::i18n::shared(title(live))),
                 )
                 .child(
                     super::with_full_name(div().id("effort-model-name"), &full)
@@ -124,7 +124,11 @@ pub fn render(ws: &Workspace, width: f32, window: &mut Window, cx: &mut Context<
             None,
         ));
     let body = if levels.len() < 2 {
-        widgets::muted("This model takes no level of effort", cx).into_any_element()
+        widgets::muted(
+            crate::i18n::UI_THIS_MODEL_TAKES_NO_LEVEL_OF_EFFORT.get(),
+            cx,
+        )
+        .into_any_element()
     } else {
         slider::render(ws, levels, mark(set, levels), width, window, cx).into_any_element()
     };

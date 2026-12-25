@@ -93,7 +93,7 @@ pub fn render(view: &SourceView, cx: &mut Context<Workspace>) -> Div {
                 .fit(Height::Compact)
                 .ghost()
                 .icon(clipboard::icon(&copy_id, cx))
-                .label("Copy")
+                .label(crate::i18n::UI_COPY.get())
                 .tooltip(if more {
                     "Copy the text shown so far"
                 } else {
@@ -116,20 +116,20 @@ pub fn render(view: &SourceView, cx: &mut Context<Workspace>) -> Div {
                 .fit(Height::Compact)
                 .ghost()
                 .icon(IconName::ExternalLink)
-                .label("Open externally")
+                .label(crate::i18n::UI_OPEN_EXTERNALLY.get())
                 .on_press("viewer.open_external", move |_, _, cx| {
                     cx.open_with_system(&path)
                 })
         }));
     let body = match &view.reading {
-        Reading::Loading => widgets::muted("Loading...", cx).into_any_element(),
+        Reading::Loading => widgets::muted(crate::i18n::UI_LOADING.get(), cx).into_any_element(),
         Reading::Error(error) => widgets::muted(error.clone(), cx).into_any_element(),
-        Reading::Binary { .. } => widgets::muted(
-            "This file is not text, so it is not shown here. Open it in its own app.",
-            cx,
-        )
-        .into_any_element(),
-        Reading::Picture { image: None, .. } => widgets::muted("Loading...", cx).into_any_element(),
+        Reading::Binary { .. } => {
+            widgets::muted(crate::i18n::UI_THIS_FILE_IS_NOT_TEXT_SO_IT.get(), cx).into_any_element()
+        }
+        Reading::Picture { image: None, .. } => {
+            widgets::muted(crate::i18n::UI_LOADING.get(), cx).into_any_element()
+        }
         Reading::Picture {
             image: Some(image), ..
         } => div()

@@ -110,7 +110,9 @@ pub(super) fn details(
                 )
                 .child(div().text_color(muted).child(meta))
         }
-        None => div().text_color(muted).child("Not given to a member yet"),
+        None => div()
+            .text_color(muted)
+            .child(crate::i18n::UI_NOT_GIVEN_TO_A_MEMBER_YET.get()),
     };
     // Its own branch: the name, and where its merge stands.
     let branch = task.branch.as_ref().map(|branch| {
@@ -168,7 +170,7 @@ pub(super) fn details(
             )))
             .fit(Height::Compact)
             .primary()
-            .label("Confirm")
+            .label(crate::i18n::UI_CONFIRM.get())
             .on_press(
                 "team.confirm_task",
                 cx.listener(move |ws, _, _, cx| ws.confirm_task(&id, cx)),
@@ -181,7 +183,7 @@ pub(super) fn details(
             Button::new(SharedString::from(format!("{key}-retry-{}", task.task_id)))
                 .fit(Height::Compact)
                 .primary()
-                .label("Retry")
+                .label(crate::i18n::UI_RETRY.get())
                 .tooltip(RETRY_TIP)
                 .on_press(
                     "team.retry_task",
@@ -195,7 +197,7 @@ pub(super) fn details(
             Button::new(SharedString::from(format!("{key}-chat-{}", task.task_id)))
                 .fit(Height::Compact)
                 .ghost()
-                .label("Open transcript")
+                .label(crate::i18n::UI_OPEN_TRANSCRIPT.get())
                 .on_press(
                     "team.open_transcript",
                     cx.listener(move |ws, _, _, cx| ws.open_agent_chat(&thread, cx)),
@@ -207,7 +209,7 @@ pub(super) fn details(
         Button::new(SharedString::from(format!("{key}-card-{}", task.task_id)))
             .fit(Height::Compact)
             .ghost()
-            .label("Details")
+            .label(crate::i18n::UI_DETAILS.get())
             .on_press(
                 "team.task_details",
                 cx.listener(move |ws, _, _, cx| ws.open_task_card(&id, cx)),

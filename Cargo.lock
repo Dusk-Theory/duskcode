@@ -2264,7 +2264,7 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 
 [[package]]
 name = "dusk_browser"
-version = "0.82.0"
+version = "0.82.1-beta.1"
 dependencies = [
  "console_error_panic_hook",
  "dusk_client_ui",
@@ -2282,7 +2282,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_client_ui"
-version = "0.82.0"
+version = "0.82.1-beta.1"
 dependencies = [
  "dusk_protocol",
  "proptest",
@@ -2291,7 +2291,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_core"
-version = "0.82.0"
+version = "0.82.1-beta.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2347,7 +2347,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_desktop"
-version = "0.82.0"
+version = "0.82.1-beta.1"
 dependencies = [
  "alacritty_terminal",
  "anyhow",
@@ -2359,6 +2359,7 @@ dependencies = [
  "dusk_core",
  "dusk_protocol",
  "dusk_server",
+ "embed-resource",
  "gpui-kit",
  "gpui-pre",
  "gpui-pre-platform",
@@ -2373,6 +2374,7 @@ dependencies = [
  "percent-encoding",
  "pollster 0.4.0",
  "pulldown-cmark",
+ "raw-window-handle",
  "rodio",
  "serde",
  "serde_json",
@@ -2384,7 +2386,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_evals"
-version = "0.82.0"
+version = "0.82.1-beta.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -2400,7 +2402,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_protocol"
-version = "0.82.0"
+version = "0.82.1-beta.1"
 dependencies = [
  "anyhow",
  "getrandom 0.4.4",
@@ -2415,7 +2417,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_server"
-version = "0.82.0"
+version = "0.82.1-beta.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -2440,7 +2442,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_terminal"
-version = "0.82.0"
+version = "0.82.1-beta.1"
 dependencies = [
  "anyhow",
  "chrono",

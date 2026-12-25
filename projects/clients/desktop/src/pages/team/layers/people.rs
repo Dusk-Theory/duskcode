@@ -94,7 +94,12 @@ fn lead(layout: &People, team: &Team, cx: &App) -> Div {
                 .items_center()
                 .gap_1()
                 .child(mark)
-                .child(div().small().font_weight(FontWeight::MEDIUM).child("Lead"))
+                .child(
+                    div()
+                        .small()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(crate::i18n::UI_LEAD.get()),
+                )
                 .child(div().meta().text_color(muted).child("this chat")),
         )
         .child(
