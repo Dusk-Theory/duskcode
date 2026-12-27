@@ -25,6 +25,10 @@ Stable releases are tagged on `main`. Entries of unreleased changes live in `cha
 
 - Tool names and tool-call tags now accept uppercase and mixed case while preserving argument values.
 
+### Security
+
+- Updated zbus to 6.9.0 and backported D-Bus header compatibility fixes for Linux dependencies that still require zbus 5 (RUSTSEC-2026-0724).
+
 ## 0.82.1 - 2026-12-25
 
 ### Added

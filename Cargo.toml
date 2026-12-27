@@ -1,5 +1,6 @@
 [workspace]
 resolver = "3"
+exclude = ["vendor/zbus"]
 members = [
     "projects/protocol",
     "projects/core",
@@ -80,3 +81,7 @@ debug = false
 # Stripped binaries are about a fifth smaller. No LTO: it costs minutes of CI per release.
 [profile.release]
 strip = true
+
+# Remove the local backport when Linux dependencies support zbus >= 6.9.
+[patch.crates-io]
+zbus = { path = "vendor/zbus" }
