@@ -23,10 +23,17 @@ fn meter(fraction: f32, color: Hsla, cx: &App) -> Div {
         )
 }
 
-fn picture(i: &Record, wide: bool, surface: Hsla) -> Option<Div> {
+fn picture(
+    i: &Record,
+    wide: bool,
+    surface: Hsla,
+    id: SharedString,
+    cx: &mut Context<Workspace>,
+) -> Option<AnyElement> {
     let url = i.image.as_ref()?;
-    Some(
+    Some(crate::pages::chat::messages::picture_menu::copy_menu(
         div()
+            .id(id)
             .flex_none()
             .overflow_hidden()
             .rounded(px(radius::L))
@@ -38,7 +45,9 @@ fn picture(i: &Record, wide: bool, surface: Hsla) -> Option<Div> {
                     .size_full()
                     .object_fit(ObjectFit::Cover),
             ),
-    )
+        SharedUri::from(url.to_string()).into(),
+        cx,
+    ))
 }
 
 fn badge(i: &Record, cx: &App) -> Option<Div> {
@@ -184,7 +193,13 @@ pub fn render(
                         .border_color(border)
                         .rounded(px(radius::L))
                 })
-                .children(picture(item, true, surface));
+                .children(picture(
+                    item,
+                    true,
+                    surface,
+                    SharedString::from(format!("panel-image-{shown}-{at}-{idx}")),
+                    cx,
+                ));
         }
         let title = if matches!(kind, Layout::Ranking | Layout::Line | Layout::Bars) {
             format!("{}.  {}", idx + 1, item.name)
@@ -282,7 +297,13 @@ pub fn render(
                 div()
                     .flex()
                     .gap_3()
-                    .children(picture(item, false, surface))
+                    .children(picture(
+                        item,
+                        false,
+                        surface,
+                        SharedString::from(format!("panel-image-{shown}-{at}-{idx}")),
+                        cx,
+                    ))
                     .child(row.flex_1()),
             );
         } else {

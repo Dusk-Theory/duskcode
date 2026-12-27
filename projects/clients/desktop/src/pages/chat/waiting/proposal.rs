@@ -152,6 +152,7 @@ pub fn card(
 impl Workspace {
     /// Starts the proposed session and shows it, as a fork is shown.
     pub fn start_proposal(&mut self, thread_id: &str, proposal_id: &str, cx: &mut Context<Self>) {
+        let navigation = self.history.begin_open();
         let (from, proposal_id) = (thread_id.to_owned(), proposal_id.to_owned());
         self.core.call(
             cx,
@@ -161,12 +162,14 @@ impl Workspace {
                 let history = threads.messages(&thread_id).await?;
                 anyhow::Ok((thread_id, history))
             },
-            |ws, result, cx| match result {
+            move |ws, result, cx| match result {
                 Ok((thread_id, history)) => {
                     ws.chats
                         .insert(thread_id.clone(), Transcript::from_history(&history));
                     ws.reload_threads(cx);
-                    ws.show(thread_id, cx);
+                    if ws.history.navigation() == navigation {
+                        ws.show(thread_id, cx);
+                    }
                 }
                 Err(error) => ws.fail(error, cx),
             },

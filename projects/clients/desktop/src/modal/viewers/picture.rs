@@ -88,11 +88,15 @@ pub fn render(
         .h(px(height))
         .cursor_grab()
         .shadow(shadows(Level::Floating, cx))
-        .child(
-            img(image.clone())
-                .size_full()
-                .object_fit(ObjectFit::Contain),
-        )
+        .child(crate::pages::chat::messages::picture_menu::copy_menu(
+            div().id("zoomed-image").size_full().child(
+                img(image.clone())
+                    .size_full()
+                    .object_fit(ObjectFit::Contain),
+            ),
+            image.clone(),
+            cx,
+        ))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(|ws, event: &MouseDownEvent, _, cx| {

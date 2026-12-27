@@ -240,7 +240,11 @@ impl ChatStream for ProviderStream {
                         self.pending.extend(tags.finish()?);
                         self.pending.push_back(finished);
                     }
-                    other => return Ok(other),
+                    Some(mut native) => {
+                        tags.native_event(&mut native)?;
+                        return Ok(Some(native));
+                    }
+                    None => return Ok(None),
                 }
             }
         })

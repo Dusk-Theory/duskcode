@@ -547,3 +547,50 @@ fn a_meteor_never_writes_over_the_title() {
 fn a_zero_column_label_is_empty() {
     assert_eq!(super::text::wrap::clip("abc", 0), "");
 }
+
+#[test]
+fn clicking_the_body_folds_the_open_entry_even_when_its_header_scrolled_away() {
+    use crate::app::Entry;
+    use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    let mut app = test_app();
+    app.provider_available = true;
+    app.transcript.add_user("go");
+    app.apply(ThreadEvent::Model(ModelEvent::Reasoning(format!(
+        "{}last detail",
+        "thinking line\n".repeat(60)
+    ))));
+    app.activity = Activity::Idle;
+    let index = app
+        .transcript
+        .entries
+        .iter()
+        .position(|e| matches!(e, Entry::Reasoning { .. }))
+        .unwrap();
+    app.transcript.toggle(index - 1);
+    app.transcript.toggle(index);
+    let rows = drawn(&mut app, 80, 24);
+    let row = rows
+        .iter()
+        .position(|r| r.contains("last detail"))
+        .expect("body is visible");
+    let column = app.transcript_area.unwrap().right() - 2;
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        app.mouse(MouseEvent {
+            kind,
+            column,
+            row: row as u16,
+            modifiers: crossterm::event::KeyModifiers::NONE,
+        });
+    }
+    assert!(matches!(
+        app.transcript.entries[index],
+        Entry::Reasoning { open: false, .. }
+    ));
+    assert!(matches!(
+        app.transcript.entries[index - 1],
+        Entry::Activity { open: true }
+    ));
+}

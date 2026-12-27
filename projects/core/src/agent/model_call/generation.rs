@@ -53,6 +53,7 @@ pub async fn generate_reading(
     mut on_event: impl FnMut(&ModelEvent) + Send,
 ) -> Result<Vec<ToolCall>> {
     let mut thinking = Thinking::new(Bound::new(idle, request.effort), repeats);
+    let tools = request.tools;
     let began = tokio::time::Instant::now();
     let streamed = async {
         let mut stream = tokio::time::timeout(idle, provider.stream_chat(request))
@@ -62,8 +63,16 @@ pub async fn generate_reading(
             let next = tokio::time::timeout(idle, stream.next_event())
                 .await
                 .map_err(|_| silent(idle))?;
-            let Some(event) = next? else { break };
-            output.apply(&event)?;
+            let Some(mut event) = next? else { break };
+            if let ModelEvent::ToolCall { name, .. } = &mut event
+                && let Some(tool) = crate::providers::text_calls::offered(tools, name)
+                && tool.name != *name
+            {
+                name.clone_from(&tool.name);
+            }
+            if !output.apply_live(&mut event)? {
+                continue;
+            }
             on_event(&event);
             if let Some(cut) = thinking.observe(&event, began.elapsed()) {
                 return Err(cut.into());

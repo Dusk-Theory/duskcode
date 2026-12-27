@@ -1,17 +1,19 @@
 //! The project form: a name, a description to write at length, and a folder typed in
 //! or picked with the system's own folder dialog.
 
+use crate::i18n::*;
 use crate::ui::Reported;
 use crate::ui::Type;
 use dusk_protocol::project::{Project, ProjectRemoval};
 use gpui_kit::{
     component::{
-        ActiveTheme, IconName,
+        ActiveTheme, Disableable, IconName,
         button::{Button, ButtonVariants},
         input::{Input, InputState, Textarea, TextareaState},
     },
     *,
 };
+use std::path::{Path, PathBuf};
 
 use super::{Modal, ProjectForm};
 use crate::ui::controls::{Fit, Height};
@@ -60,6 +62,7 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
         )
         .child(
             Button::new("project-save")
+                .disabled(form.saving)
                 .fit(Height::Form)
                 .primary()
                 .label(crate::i18n::UI_SAVE.get())
@@ -70,10 +73,10 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
         .flex_col()
         .gap_2()
         .p_5()
-        .child(label("Name"))
+        .child(label(UI_PROJECT_NAME.get()))
         .child(Input::new(&form.name).fit(Height::Form))
         .child(div().h_2())
-        .child(label("Folder"))
+        .child(label(UI_PROJECT_FOLDER.get()))
         .child(
             div()
                 .flex()
@@ -96,11 +99,21 @@ pub fn render(form: &ProjectForm, cx: &mut Context<Workspace>) -> Div {
                 ),
         )
         .child(div().h_2())
-        .child(label(
-            "Description: what the project is, for you and the agents",
-        ))
+        .child(label(UI_PROJECT_DESCRIPTION.get()))
         .child(Textarea::new(&form.description).h(px(120.)))
         .children(form.id.is_some().then(|| variables(form, cx)))
+        .children(form.error.as_ref().map(|message| {
+            let danger = cx.theme().danger;
+            div()
+                .small()
+                .rounded_md()
+                .px_3()
+                .py_2()
+                .bg(danger.opacity(0.09))
+                .text_color(danger)
+                .whitespace_normal()
+                .child(message.clone())
+        }))
         .child(actions)
 }
 
@@ -255,10 +268,21 @@ impl Workspace {
         });
         let known = id.clone();
         self.modal = Some(Modal::Project(ProjectForm {
+            error: None,
+            saving: false,
             id,
-            name: field("My app", name, window, cx),
+            name: field(UI_PROJECT_EXAMPLE.get(), name, window, cx),
             description,
-            dir: field("/Users/me/code/app", dir, window, cx),
+            dir: field(
+                if known.is_none() {
+                    UI_PROJECT_DEFAULT.get()
+                } else {
+                    UI_PROJECT_FOLDER.get()
+                },
+                dir,
+                window,
+                cx,
+            ),
             env: Vec::new(),
             env_name,
             env_value,
@@ -355,29 +379,82 @@ impl Workspace {
     }
 
     pub fn save_form(&mut self, cx: &mut Context<Self>) {
-        let Some(Modal::Project(form)) = &self.modal else {
+        let Some(Modal::Project(form)) = &mut self.modal else {
             return;
         };
+        if form.saving {
+            return;
+        }
         let id = form.id.clone();
         let added = id.is_none();
-        let name = form.name.read(cx).value().to_string();
+        let name = form.name.read(cx).value().trim().to_owned();
         let description = form.description.read(cx).value().to_string();
-        let dir = dusk_core::app::expand_home(form.dir.read(cx).value().trim());
+        let folder = form.dir.read(cx).value().trim().to_owned();
+        if name.is_empty() || (!added && folder.is_empty()) {
+            form.error = Some(
+                if name.is_empty() {
+                    UI_PROJECT_REQUIRED
+                } else {
+                    UI_PROJECT_PATH_REQUIRED
+                }
+                .get()
+                .into(),
+            );
+            cx.notify();
+            return;
+        }
+        let field = form.name.entity_id();
+        form.error = None;
+        form.saving = true;
+        cx.notify();
         self.core.call(
             cx,
-            move |client| async move { client.projects().save(id, name, description, dir).await },
-            move |ws, result, cx| match result {
-                Ok(project) => {
-                    ws.drop_modal();
-                    ws.project = None;
-                    // A new project may sort out of sight: the sidebar shows it.
-                    if added {
-                        ws.reveal = Some(crate::columns::sidebar::Reveal::new(&project.id));
-                    }
-                    ws.select_project(Some(&project.id), cx);
-                    ws.reload_projects(cx);
+            move |client| async move {
+                let automatic = folder.is_empty();
+                let dir = if automatic {
+                    let documents = dirs::document_dir()
+                        .or_else(|| dirs::home_dir().map(|home| home.join("Documents")))
+                        .ok_or_else(|| anyhow::anyhow!(UI_PROJECT_PATH_REQUIRED.get()))?;
+                    create_folder(&documents, &name).await?
+                } else {
+                    dusk_core::app::expand_home(&folder)
+                };
+                let result = client
+                    .projects()
+                    .save(id, name, description, dir.clone())
+                    .await;
+                if automatic && result.is_err() {
+                    // Only remove an empty directory created by this request.
+                    let _ = tokio::fs::remove_dir(dir).await;
                 }
-                Err(error) => ws.fail(error, cx),
+                result
+            },
+            move |ws, result, cx| {
+                let Some(Modal::Project(form)) = &mut ws.modal else {
+                    ws.reload_projects(cx);
+                    return;
+                };
+                if form.name.entity_id() != field {
+                    ws.reload_projects(cx);
+                    return;
+                }
+                form.saving = false;
+                match result {
+                    Ok(project) => {
+                        ws.drop_modal();
+                        ws.project = None;
+                        // A new project may sort out of sight: the sidebar shows it.
+                        if added {
+                            ws.reveal = Some(crate::columns::sidebar::Reveal::new(&project.id));
+                        }
+                        ws.select_project(Some(&project.id), cx);
+                        ws.reload_projects(cx);
+                    }
+                    Err(error) => {
+                        form.error = Some(format!("{error:#}"));
+                        cx.notify();
+                    }
+                }
             },
         );
     }
@@ -433,5 +510,57 @@ impl Workspace {
                 Err(error) => ws.fail(error, cx),
             },
         );
+    }
+}
+
+/// A project label must never become a path outside Documents. A pre-existing
+/// directory requires explicit selection, even if it is empty.
+async fn create_folder(documents: &Path, name: &str) -> anyhow::Result<PathBuf> {
+    anyhow::ensure!(
+        !name.is_empty()
+            && !name.ends_with(['.', ' '])
+            && !name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|'])
+            && !name.chars().any(char::is_control),
+        "{}",
+        UI_PROJECT_INVALID_FOLDER.get()
+    );
+    let path = documents.join(name);
+    tokio::fs::create_dir_all(documents).await.map_err(|e| {
+        anyhow::anyhow!(
+            "{}: {e}",
+            UI_PROJECT_CREATE_FAILED
+                .get()
+                .replace("{}", &documents.display().to_string())
+        )
+    })?;
+    tokio::fs::create_dir(&path).await.map_err(|e| {
+        let shown = path.display().to_string();
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            anyhow::anyhow!("{}", UI_PROJECT_EXISTS.get().replace("{}", &shown))
+        } else {
+            anyhow::anyhow!(
+                "{}: {e}",
+                UI_PROJECT_CREATE_FAILED.get().replace("{}", &shown)
+            )
+        }
+    })?;
+    Ok(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[tokio::test]
+    async fn automatic_project_folder_is_new_and_stays_in_documents() {
+        let docs = std::env::temp_dir().join(format!("dusk-form-{}", std::process::id()));
+        for invalid in ["", ".", "..", "../outside", "a/b", r"a\b", "C:outside"] {
+            assert!(create_folder(&docs, invalid).await.is_err());
+        }
+        let path = create_folder(&docs, "Мой проект").await.unwrap();
+        assert_eq!(path, docs.join("Мой проект"));
+        assert!(path.is_dir());
+        assert!(create_folder(&docs, "Мой проект").await.is_err());
+        std::fs::remove_dir(path).unwrap();
+        std::fs::remove_dir(docs).unwrap();
     }
 }

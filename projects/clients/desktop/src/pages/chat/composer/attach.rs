@@ -133,16 +133,21 @@ pub fn strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Div
                 }),
             );
         row = row.child(if is_picture(path) {
-            div()
-                .relative()
-                .flex_none()
-                .size(px(THUMB))
-                .rounded(px(crate::ui::radius::L))
-                .overflow_hidden()
-                .border_1()
-                .border_color(border)
-                .child(img(path.clone()).size_full().object_fit(ObjectFit::Cover))
-                .child(div().absolute().top_0().right_0().child(remove))
+            crate::pages::chat::messages::picture_menu::copy_menu(
+                div()
+                    .id(("attached-image", index))
+                    .relative()
+                    .flex_none()
+                    .size(px(THUMB))
+                    .rounded(px(crate::ui::radius::L))
+                    .overflow_hidden()
+                    .border_1()
+                    .border_color(border)
+                    .child(img(path.clone()).size_full().object_fit(ObjectFit::Cover))
+                    .child(div().absolute().top_0().right_0().child(remove)),
+                path.clone().into(),
+                cx,
+            )
         } else {
             div()
                 .flex()
@@ -180,6 +185,7 @@ pub fn strip(ws: &Workspace, cx: &mut Context<Workspace>) -> Option<Stateful<Div
                         })
                 })
                 .child(remove)
+                .into_any_element()
         });
     }
     for (index, text) in ws.pastes.iter().enumerate() {

@@ -55,6 +55,10 @@ pub(super) struct Placed {
     pub(super) images: Vec<ImageSpot>,
 }
 
+pub(super) fn separator_before(entries: &[Entry], index: usize) -> bool {
+    index > 0 && !(is_meta(&entries[index - 1]) && is_meta(&entries[index]))
+}
+
 /// Adds the entry at `index`, after a blank line unless it continues a folded run.
 pub(super) fn append_entry(
     transcript: &Transcript,
@@ -67,8 +71,7 @@ pub(super) fn append_entry(
     let text_width = width.saturating_sub(4).max(10);
     let entries = &transcript.entries;
     let entry = &entries[index];
-    let folded_run = index > 0 && is_meta(&entries[index - 1]) && is_meta(entry);
-    if index > 0 && !folded_run {
+    if separator_before(entries, index) {
         placed.lines.push(Line::default());
     }
     placed.starts.push(placed.lines.len());

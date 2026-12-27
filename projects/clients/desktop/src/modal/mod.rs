@@ -165,6 +165,8 @@ pub enum Modal {
 
 /// The form that adds a project, or changes the one with `id`.
 pub struct ProjectForm {
+    error: Option<String>,
+    saving: bool,
     pub id: Option<String>,
     pub name: Entity<InputState>,
     pub description: Entity<TextareaState>,

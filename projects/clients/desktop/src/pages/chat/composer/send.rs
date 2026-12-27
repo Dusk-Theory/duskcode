@@ -112,7 +112,6 @@ impl Workspace {
         let access = std::mem::take(&mut self.access_next);
         let origin = shown.clone();
         let generation = self.drafts.generation();
-        let navigation = self.history.navigation();
         if origin.is_none() {
             self.drafts.begin();
         }
@@ -130,6 +129,7 @@ impl Workspace {
             self.deliver(thread_id, text, origin, generation, draft, cx);
             return;
         }
+        let navigation = self.history.begin_open();
         self.core.call(
             cx,
             move |client| async move {
@@ -172,7 +172,10 @@ impl Workspace {
                             ws.drafts.acknowledged(None);
                         }
                         ws.edit_draft_at(None, generation, super::Change::Restore(draft), cx);
-                        if ws.shown.is_none() && ws.access_next.is_none() {
+                        if ws.drafts.generation() == generation
+                            && ws.shown.is_none()
+                            && ws.access_next.is_none()
+                        {
                             ws.mode_next = mode;
                             ws.access_next = access;
                         }

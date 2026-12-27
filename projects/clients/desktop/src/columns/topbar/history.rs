@@ -40,6 +40,13 @@ impl History {
         self.navigation
     }
 
+    /// Invalidate older pending opens immediately, even when the visible page
+    /// stays the same until the core replies or the next frame is drawn.
+    pub fn begin_open(&mut self) -> u64 {
+        self.moved();
+        self.navigation
+    }
+
     pub fn moved(&mut self) {
         self.navigation = self.navigation.wrapping_add(1);
     }
@@ -153,6 +160,22 @@ mod tests {
             shown: None,
             settings: SettingsPage::Appearance,
         }
+    }
+
+    #[test]
+    fn only_the_last_requested_chat_can_take_focus() {
+        let mut history = History::default();
+        history.record(at(Center::Chat));
+        let first = history.begin_open();
+        let second = history.begin_open();
+        assert_ne!(first, history.navigation());
+        assert_eq!(second, history.navigation());
+        // New Chat while a previous chat is loading, before the next draw.
+        history.moved();
+        assert_ne!(second, history.navigation());
+        let next = history.begin_open();
+        history.record(at(Center::Settings));
+        assert_ne!(next, history.navigation());
     }
 
     #[test]

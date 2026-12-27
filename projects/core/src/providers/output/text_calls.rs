@@ -22,11 +22,62 @@ const FUNCTION_CLOSE: &str = "</function>";
 const PARAMETER: &str = "<parameter=";
 const PARAMETER_CLOSE: &str = "</parameter>";
 
+// Match only ASCII delimiters. All slices still point into the original response.
+fn tags<'a>(text: &'a str, tag: &'a str) -> impl DoubleEndedIterator<Item = usize> + 'a {
+    text.match_indices('<').filter_map(move |(at, _)| {
+        text.get(at..at + tag.len())?
+            .eq_ignore_ascii_case(tag)
+            .then_some(at)
+    })
+}
+
+pub(super) fn find_tag(text: &str, tag: &str) -> Option<usize> {
+    tags(text, tag).next()
+}
+
+fn strip_tag<'a>(text: &'a str, tag: &str) -> Option<&'a str> {
+    let (head, rest) = text.split_at_checked(tag.len())?;
+    head.eq_ignore_ascii_case(tag).then_some(rest)
+}
+
+fn split_tag<'a>(text: &'a str, tag: &str) -> Option<(&'a str, &'a str)> {
+    let at = tags(text, tag).next()?;
+    Some((&text[..at], &text[at + tag.len()..]))
+}
+
+// MCP servers can expose distinct tools that differ only by case. Exact matches
+// always win. Otherwise only an unambiguous advertised spelling is usable.
+pub(crate) fn offered<'a>(tools: &'a [ToolSpec], name: &str) -> Option<&'a ToolSpec> {
+    tools.iter().find(|t| t.name == name).or_else(|| {
+        let mut matches = tools.iter().filter(|t| t.name.eq_ignore_ascii_case(name));
+        let only = matches.next()?;
+        matches.next().is_none().then_some(only)
+    })
+}
+
+fn parameter<'a>(schema: &'a Value, key: &'a str) -> &'a str {
+    let Some(properties) = schema["properties"].as_object() else {
+        return key;
+    };
+    if properties.contains_key(key) {
+        return key;
+    }
+    let mut matches = properties.keys().filter(|k| k.eq_ignore_ascii_case(key));
+    match (matches.next(), matches.next()) {
+        (Some(only), None) => only,
+        _ => key,
+    }
+}
+
+fn envelope_key(call: &Map<String, Value>, field: &str) -> Option<String> {
+    let mut names = call.keys().filter(|k| k.eq_ignore_ascii_case(field));
+    let key = names.next().map(String::as_str).unwrap_or(field);
+    names.next().is_none().then(|| key.to_owned())
+}
+
 /// The answer without its trailing call blocks, and the calls they hold.
 pub fn recover(text: &str, tools: &[ToolSpec]) -> Option<(String, Vec<ToolCall>)> {
-    let starts = text
-        .match_indices(OPEN)
-        .map(|(at, _)| at)
+    let starts = tags(text, OPEN)
         .filter(|&at| text[..at].trim_end_matches([' ', '\t']).ends_with('\n') || at == 0);
     for start in starts {
         if let Some(calls) = blocks(&text[start..], tools) {
@@ -44,9 +95,9 @@ fn blocks(mut rest: &str, tools: &[ToolSpec]) -> Option<Vec<ToolCall>> {
         if rest.is_empty() {
             return (!calls.is_empty()).then_some(calls);
         }
-        rest = rest.strip_prefix(OPEN)?;
+        rest = strip_tag(rest, OPEN)?;
         // A server that stops on the closing tag drops it.
-        let (body, after, closed) = match rest.split_once(CLOSE) {
+        let (body, after, closed) = match split_tag(rest, CLOSE) {
             Some((body, after)) => (body, after, true),
             None => (rest, "", false),
         };
@@ -61,22 +112,25 @@ fn blocks(mut rest: &str, tools: &[ToolSpec]) -> Option<Vec<ToolCall>> {
 }
 
 fn call(body: &str, closed: bool, tools: &[ToolSpec]) -> Option<(String, Value)> {
-    let (name, arguments) = match body.strip_prefix(FUNCTION) {
+    let (name, arguments) = match strip_tag(body, FUNCTION) {
         Some(function) => markup(function, closed, tools)?,
         None => json(body)?,
     };
-    tools
-        .iter()
-        .any(|tool| tool.name == name)
-        .then_some((name, arguments))
+    Some((offered(tools, &name)?.name.clone(), arguments))
 }
 
 /// `{"name": …, "arguments": …}`, the arguments as an object or a string holding one;
 /// the inline tag filter reads the same form.
 pub fn json(body: &str) -> Option<(String, Value)> {
     let mut call: Map<String, Value> = serde_json::from_str(body).ok()?;
-    let name = call.remove("name")?.as_str()?.to_owned();
-    let arguments = match call.remove("arguments").unwrap_or_default() {
+    let name = call
+        .remove(&envelope_key(&call, "name")?)?
+        .as_str()?
+        .to_owned();
+    let arguments = match call
+        .remove(&envelope_key(&call, "arguments")?)
+        .unwrap_or_default()
+    {
         Value::String(raw) => serde_json::from_str(&raw).ok()?,
         Value::Null => Value::Object(Map::new()),
         arguments => arguments,
@@ -94,19 +148,19 @@ fn markup(function: &str, closed: bool, tools: &[ToolSpec]) -> Option<(String, V
 fn strict(function: &str, tools: &[ToolSpec]) -> Option<(String, Value)> {
     let (name, mut rest) = function.split_once('>')?;
     let name = name.trim().to_owned();
-    let schema = &tools.iter().find(|tool| tool.name == name)?.parameters;
+    let schema = &offered(tools, &name)?.parameters;
     let mut arguments = Map::new();
     loop {
         rest = rest.trim_start();
-        if let Some(after) = rest.strip_prefix(FUNCTION_CLOSE) {
+        if let Some(after) = strip_tag(rest, FUNCTION_CLOSE) {
             return after
                 .trim()
                 .is_empty()
                 .then_some((name, Value::Object(arguments)));
         }
-        let (key, after) = rest.strip_prefix(PARAMETER)?.split_once('>')?;
-        let (value, after) = after.split_once(PARAMETER_CLOSE)?;
-        let key = key.trim();
+        let (key, after) = strip_tag(rest, PARAMETER)?.split_once('>')?;
+        let (value, after) = split_tag(after, PARAMETER_CLOSE)?;
+        let key = parameter(schema, key.trim());
         let value = value.strip_prefix('\n').unwrap_or(value);
         let value = value.strip_suffix('\n').unwrap_or(value);
         arguments.insert(key.to_owned(), typed(value, &schema["properties"][key]));
@@ -119,22 +173,23 @@ fn strict(function: &str, tools: &[ToolSpec]) -> Option<(String, Value)> {
 fn tolerant(function: &str, closed: bool, tools: &[ToolSpec]) -> Option<(String, Value)> {
     let (name, mut rest) = function.split_once('>')?;
     let name = name.trim().to_owned();
-    let schema = &tools.iter().find(|tool| tool.name == name)?.parameters;
+    let schema = &offered(tools, &name)?.parameters;
     let mut arguments = Map::new();
     loop {
         rest = rest.trim_start();
-        let ended = match rest.strip_prefix(FUNCTION_CLOSE) {
+        let ended = match strip_tag(rest, FUNCTION_CLOSE) {
             Some(after) => Some(after.trim().is_empty()),
             None => rest.is_empty().then_some(closed),
         };
         if let Some(ended) = ended {
             return ended.then_some((name, Value::Object(arguments)));
         }
-        let (key, after) = rest.strip_prefix(PARAMETER)?.split_once('>')?;
-        let key = key.trim();
-        let (value, after) = match after.split_once(PARAMETER_CLOSE) {
+        let (key, after) = strip_tag(rest, PARAMETER)?.split_once('>')?;
+        let key = parameter(schema, key.trim());
+        let (value, after) = match split_tag(after, PARAMETER_CLOSE) {
             Some((value, after))
-                if !value.contains(PARAMETER) && !value.contains(FUNCTION_CLOSE) =>
+                if find_tag(value, PARAMETER).is_none()
+                    && find_tag(value, FUNCTION_CLOSE).is_none() =>
             {
                 let value = value.strip_prefix('\n').unwrap_or(value);
                 (value.strip_suffix('\n').unwrap_or(value), after)
@@ -143,7 +198,7 @@ fn tolerant(function: &str, closed: bool, tools: &[ToolSpec]) -> Option<(String,
             _ => {
                 let end = [PARAMETER, FUNCTION_CLOSE]
                     .iter()
-                    .filter_map(|tag| after.find(tag))
+                    .filter_map(|tag| find_tag(after, tag))
                     .min();
                 if end.is_none() && !closed {
                     return None;
@@ -163,14 +218,18 @@ fn tolerant(function: &str, closed: bool, tools: &[ToolSpec]) -> Option<(String,
 fn trailing_markup(text: &str) -> Option<&str> {
     let start = [OPEN, FUNCTION]
         .iter()
-        .flat_map(|tag| text.match_indices(tag).map(|(at, _)| at))
+        .flat_map(|tag| tags(text, tag))
         .filter(|&at| at == 0 || text[..at].trim_end_matches([' ', '\t']).ends_with('\n'))
         .filter(|&at| looks_like_call(&text[at..]))
         .min()?;
     let tail = &text[start..];
     let after_last_closer = [CLOSE, FUNCTION_CLOSE]
         .iter()
-        .filter_map(|tag| tail.rfind(tag).map(|at| &tail[at + tag.len()..]))
+        .filter_map(|tag| {
+            tags(tail, tag)
+                .next_back()
+                .map(|at| &tail[at + tag.len()..])
+        })
         .min_by_key(|after| after.len())
         .unwrap_or("");
     after_last_closer.trim().is_empty().then_some(tail)
@@ -178,11 +237,11 @@ fn trailing_markup(text: &str) -> Option<&str> {
 
 /// `<function=NAME>`, or `<tool_call>` then such a tag or a JSON object.
 fn looks_like_call(markup: &str) -> bool {
-    if let Some(body) = markup.strip_prefix(OPEN) {
+    if let Some(body) = strip_tag(markup, OPEN) {
         let body = body.trim_start();
         return body.starts_with('{') || looks_like_call(body);
     }
-    let Some(rest) = markup.strip_prefix(FUNCTION) else {
+    let Some(rest) = strip_tag(markup, FUNCTION) else {
         return false;
     };
     let name_end = rest.find(|c: char| !(c.is_alphanumeric() || "_-.:".contains(c)));
@@ -200,7 +259,7 @@ pub fn ends_in_call(text: &str) -> bool {
 pub fn stranded(text: &str, tools: &[ToolSpec]) -> Option<String> {
     let tail = trailing_markup(text)?;
     let mut note = String::from("You wrote a tool call as text, so it did not run.");
-    if let Some(name) = called_name(tail).filter(|name| !tools.iter().any(|t| t.name == *name)) {
+    if let Some(name) = called_name(tail).filter(|name| offered(tools, name).is_none()) {
         note.push_str(&format!(" There is no tool named {name}"));
         if let Some(closest) = closest(&name, tools) {
             note.push_str(&format!("; the closest is {closest}"));
@@ -213,17 +272,19 @@ pub fn stranded(text: &str, tools: &[ToolSpec]) -> Option<String> {
 
 /// The tool name in call markup, short enough to quote back.
 fn called_name(markup: &str) -> Option<String> {
-    let name = match markup.find(FUNCTION) {
+    let name = match find_tag(markup, FUNCTION) {
         Some(at) => {
             let rest = &markup[at + FUNCTION.len()..];
             let end = rest.find(|c: char| c == '>' || c == '<' || c.is_whitespace());
             rest[..end.unwrap_or(rest.len())].to_owned()
         }
         None => {
-            let body = markup.strip_prefix(OPEN)?;
-            let body = body.split_once(CLOSE).map_or(body, |(body, _)| body);
+            let body = strip_tag(markup, OPEN)?;
+            let body = split_tag(body, CLOSE).map_or(body, |(body, _)| body);
             let call: Map<String, Value> = serde_json::from_str(body.trim()).ok()?;
-            call.get("name")?.as_str()?.to_owned()
+            call.get(&envelope_key(&call, "name")?)?
+                .as_str()?
+                .to_owned()
         }
     };
     let name: String = name.trim().chars().take(64).collect();
@@ -284,6 +345,40 @@ mod tests {
                 parameters: schema.clone(),
             })
             .into()
+    }
+
+    #[test]
+    fn caps_preserve_argument_values_and_normalize_only_known_names() {
+        let input = r#"Привет
+<TOOL_CALL><FUNCTION=WRITE_FILE><PARAMETER=PATH>Src/ReadMe.MD</PARAMETER></Function></Tool_Call>
+<TOOL_CALL>{"NAME":"Run_Command","ARGUMENTS":{"command":"echo $HOME","env":{"Key":"VaL"}}}</TOOL_CALL>"#;
+        let (prefix, calls) = recover(input, &tools()).unwrap();
+        assert_eq!(prefix, "Привет");
+        assert_eq!(calls[0].name, "write_file");
+        assert_eq!(calls[0].arguments, json!({"path":"Src/ReadMe.MD"}));
+        assert_eq!(calls[1].name, "run_command");
+        assert_eq!(
+            calls[1].arguments,
+            json!({"command":"echo $HOME","env":{"Key":"VaL"}})
+        );
+        assert!(ends_in_call(input));
+        assert!(recover(&format!("{input} prose"), &tools()).is_none());
+        assert!(json(r#"{"name":"a","NAME":"b"}"#).is_none());
+    }
+
+    #[test]
+    fn exact_names_win_and_ambiguous_names_do_not_run() {
+        let mut specs = tools();
+        specs[1].name = "Write_File".into();
+        assert!(offered(&specs, "WRITE_FILE").is_none());
+        assert_eq!(offered(&specs, "Write_File").unwrap().name, "Write_File");
+        assert!(
+            recover(
+                "<TOOL_CALL><FUNCTION=WRITE_FILE></FUNCTION></TOOL_CALL>",
+                &specs
+            )
+            .is_none()
+        );
     }
 
     #[test]

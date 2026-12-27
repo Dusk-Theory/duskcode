@@ -132,16 +132,16 @@ pub fn render(view: &SourceView, cx: &mut Context<Workspace>) -> Div {
         }
         Reading::Picture {
             image: Some(image), ..
-        } => div()
-            .flex()
-            .justify_center()
-            .child(
+        } => crate::pages::chat::messages::picture_menu::copy_menu(
+            div().id("source-image").flex().justify_center().child(
                 img(image.clone())
                     .max_w_full()
                     .max_h(px(560.))
                     .object_fit(ObjectFit::Contain),
-            )
-            .into_any_element(),
+            ),
+            image.clone().into(),
+            cx,
+        ),
         Reading::Text {
             text, next, more, ..
         } => {

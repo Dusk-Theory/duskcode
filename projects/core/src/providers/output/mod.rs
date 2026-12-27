@@ -5,7 +5,7 @@
 pub mod inline_tags;
 pub mod text_calls;
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
@@ -31,13 +31,16 @@ pub struct ModelOutput {
     pub text: String,
     pub reasoning: String,
     pub usage: Option<Usage>,
-    calls: Vec<PendingCall>,
+    // A provider index is a key, not an offset. Keep provider order for execution
+    // without allocating holes for sparse indexes.
+    calls: BTreeMap<u32, PendingCall>,
     finish: Option<FinishReason>,
     size: usize,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 struct PendingCall {
+    live_index: u32,
     id: String,
     name: String,
     arguments: String,
@@ -67,31 +70,55 @@ impl ModelOutput {
             ModelEvent::Reasoning(text) => self.grow(text, |output| &mut output.reasoning)?,
             ModelEvent::Text(text) => self.grow(text, |output| &mut output.text)?,
             ModelEvent::ToolCall { index, id, name } => {
-                ensure!(
-                    *index as usize == self.calls.len(),
-                    "tool calls arrived out of order"
-                );
                 ensure!(!name.trim().is_empty(), "tool call has no name");
                 self.size += id.len() + name.len();
                 ensure!(self.size <= MAX_OUTPUT_BYTES, "model answer is too large");
-                self.calls.push(PendingCall {
-                    id: id.clone(),
-                    name: name.clone(),
-                    arguments: String::new(),
-                });
+                if let Some(call) = self.calls.get(index) {
+                    // Some compatible servers repeat the name on each argument delta.
+                    ensure!(
+                        call.name == *name && call.id == *id,
+                        "conflicting tool calls at the same index"
+                    );
+                    return Ok(());
+                }
+                self.calls.insert(
+                    *index,
+                    PendingCall {
+                        live_index: self.calls.len() as u32,
+                        id: id.clone(),
+                        name: name.clone(),
+                        arguments: String::new(),
+                    },
+                );
             }
             ModelEvent::ToolArguments { index, fragment } => {
-                let index = *index as usize;
-                ensure!(
-                    index < self.calls.len(),
-                    "arguments for an unknown tool call"
-                );
-                self.grow(fragment, |output| &mut output.calls[index].arguments)?;
+                let call = self
+                    .calls
+                    .get_mut(index)
+                    .context("arguments for an unknown tool call")?;
+                self.size += fragment.len();
+                ensure!(self.size <= MAX_OUTPUT_BYTES, "model answer is too large");
+                call.arguments.push_str(fragment);
             }
             ModelEvent::Usage(usage) => self.usage = Some(*usage),
             ModelEvent::Finished(reason) => self.finish = Some(*reason),
         }
         Ok(())
+    }
+
+    /// Clients use zero to start a new set of drafts. Give them dense indexes in
+    /// arrival order, and do not restart a draft on a repeated header.
+    pub(crate) fn apply_live(&mut self, event: &mut ModelEvent) -> Result<bool> {
+        let before = self.calls.len();
+        self.apply(event)?;
+        match event {
+            ModelEvent::ToolCall { .. } if self.calls.len() == before => return Ok(false),
+            ModelEvent::ToolCall { index, .. } | ModelEvent::ToolArguments { index, .. } => {
+                *index = self.calls[index].live_index;
+            }
+            _ => {}
+        }
+        Ok(true)
     }
 
     /// Checks that the model finished normally and parses the tool call arguments.
@@ -103,7 +130,7 @@ impl ModelOutput {
         }
         let mut calls = self
             .calls
-            .iter()
+            .values()
             .map(|call| {
                 // An empty string is how some servers send "no arguments". Text that is not
                 // JSON is kept as it came: the tool call fails, and the model is told why.
@@ -181,6 +208,54 @@ mod tests {
             index,
             fragment: fragment.into(),
         }
+    }
+
+    #[test]
+    fn sparse_calls_can_arrive_in_reverse_order_with_repeated_headers() {
+        let (output, calls) = assemble(&[
+            ModelEvent::Text("Starting".into()),
+            call(u32::MAX, "b", "second"),
+            arguments(u32::MAX, r#"{"b":"#),
+            call(2, "a", "first"),
+            arguments(2, r#"{"a":1}"#),
+            call(u32::MAX, "b", "second"),
+            arguments(u32::MAX, "2}"),
+            ModelEvent::Finished(FinishReason::ToolCalls),
+        ])
+        .unwrap();
+        assert_eq!(output.text, "Starting");
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[0].arguments, json!({"a":1}));
+        assert_eq!(calls[1].arguments, json!({"b":2}));
+    }
+
+    #[test]
+    fn live_indexes_stay_with_their_calls_and_only_one_header_starts_a_draft() {
+        let mut output = ModelOutput::default();
+        let mut live = vec![];
+        for mut event in [
+            call(7, "a", "first"),
+            call(0, "b", "second"),
+            call(7, "a", "first"),
+            arguments(7, "{}"),
+            arguments(0, "{}"),
+        ] {
+            if output.apply_live(&mut event).unwrap() {
+                live.push(event);
+            }
+        }
+        assert_eq!(
+            live,
+            [
+                call(0, "a", "first"),
+                call(1, "b", "second"),
+                arguments(0, "{}"),
+                arguments(1, "{}")
+            ]
+        );
+        assert!(output.apply(&call(7, "other", "first")).is_err());
+        assert!(output.apply(&call(7, "a", "other")).is_err());
+        assert!(output.apply(&arguments(9, "{}")).is_err());
     }
 
     #[test]

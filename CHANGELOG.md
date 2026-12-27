@@ -5,6 +5,30 @@ Stable releases are tagged on `main`. Entries of unreleased changes live in `cha
 
 ## Unreleased
 
+## 0.82.2 - 2026-12-27
+
+### Changed
+
+- Right-click images in the desktop app to copy them to the clipboard. Creating a project with just a name makes a new folder in Documents.
+
+- Click anywhere inside an expanded terminal entry to collapse it, even with its header off screen.
+
+### Fixed
+
+- Desktop: opening a new chat prevents late replies from switching the composer back to a previous conversation.
+
+- Shell commands follow a renamed project folder in the same parent and allow explicit recovery from the chat workspace when the project is missing.
+
+- The desktop project dialog shows validation and save errors inside the form.
+
+- Sparse, reordered or repeated tool-call headers no longer interrupt streamed replies.
+
+- Tool names and tool-call tags now accept uppercase and mixed case while preserving argument values.
+
+### Security
+
+- Updated zbus to 6.9.0 and backported D-Bus header compatibility fixes for Linux dependencies that still require zbus 5 (RUSTSEC-2026-0724).
+
 ## 0.82.1 - 2026-12-25
 
 ### Added

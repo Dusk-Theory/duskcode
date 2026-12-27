@@ -28,10 +28,16 @@ pub fn menu(
         cx,
     )?;
     let (path, at) = shown.value.clone();
+    let image =
+        ws.outputs.iter().any(|file| {
+            file.path == path && file.kind == dusk_protocol::project::OutputKind::Image
+        }) || crate::modal::viewer::kind(&path) == dusk_protocol::project::OutputKind::Image;
+    let height = MENU_HEIGHT + if image { 36. } else { 0. };
+    let original = path.clone();
     // Near the bottom the menu opens upward, so it stays whole on screen.
     let room = window.viewport_size().height - at.y;
-    let top = if room < px(MENU_HEIGHT + 8.) {
-        at.y - px(MENU_HEIGHT)
+    let top = if room < px(height + 8.) {
+        at.y - px(height)
     } else {
         at.y
     };
@@ -46,7 +52,7 @@ pub fn menu(
                 .left(at.x)
                 .top(top)
                 .occlude()
-                .w(px(200.))
+                .w(px(234.))
                 .p_1()
                 .flex()
                 .flex_col()
@@ -64,6 +70,24 @@ pub fn menu(
                             }),
                         ),
                 )
+                .children(image.then(|| {
+                    widgets::menu_item("artifact-menu-image", cx)
+                        .child(widgets::icon(IconName::Copy, muted))
+                        .child(crate::i18n::UI_COPY_IMAGE.get())
+                        .on_press(
+                            "artifacts.copy_image",
+                            cx.listener(move |ws, _, _, cx| {
+                                ws.artifact_menu = None;
+                                ws.copy_picture(
+                                    crate::pages::chat::messages::picture_menu::Bytes::File(
+                                        original.clone(),
+                                    ),
+                                    cx,
+                                );
+                                cx.notify();
+                            }),
+                        )
+                }))
                 .child(
                     widgets::menu_item("artifact-menu-copy", cx)
                         .child(widgets::icon(IconName::Copy, muted))
