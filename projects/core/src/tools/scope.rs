@@ -6,13 +6,17 @@
 use std::{
     io::ErrorKind,
     path::{Component, Path, PathBuf},
+    sync::Arc,
 };
 
 use anyhow::{Context, Result, bail, ensure};
+use same_file::Handle;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolScope {
     cwd: PathBuf,
+    cwd_handle: Option<Arc<Handle>>,
+    workspace_handle: Option<Arc<Handle>>,
     workspace: PathBuf,
     protected: Option<PathBuf>,
     /// Folders open to the tools wherever they are, the protected one included.
@@ -29,6 +33,8 @@ impl ToolScope {
     /// Both directories must exist.
     pub fn new(cwd: &Path, workspace: &Path) -> Result<Self> {
         Ok(Self {
+            cwd_handle: Handle::from_path(cwd).ok().map(Arc::new),
+            workspace_handle: Handle::from_path(workspace).ok().map(Arc::new),
             cwd: cwd
                 .canonicalize()
                 .context("working directory is not accessible")?,
@@ -61,11 +67,81 @@ impl ToolScope {
             "the worktree is inside the dusk config folder"
         );
         Ok(Self {
+            cwd_handle: Handle::from_path(&cwd).ok().map(Arc::new),
             cwd,
             project: Some(project.to_owned()),
             git_writable,
             ..self.clone()
         })
+    }
+
+    /// Follow a rename only when the open directory handle proves the identity.
+    /// Never pick another checkout by name, or run relative commands in the parent.
+    fn renamed_root(&self) -> Option<PathBuf> {
+        let handle = self.cwd_handle.as_deref()?;
+        let parent = self.cwd.parent()?;
+        std::fs::read_dir(parent).ok()?.flatten().find_map(|entry| {
+            if !entry.file_type().ok()?.is_dir() || &Handle::from_path(entry.path()).ok()? != handle
+            {
+                return None;
+            }
+            let path = entry.path().canonicalize().ok()?;
+            (path.parent() == Some(parent)
+                && !self.protected.as_ref().is_some_and(|p| path.starts_with(p)))
+            .then_some(path)
+        })
+    }
+
+    pub(crate) fn command_root_matches(&self) -> bool {
+        self.cwd.is_dir()
+            && self.cwd.canonicalize().is_ok_and(|path| path == self.cwd)
+            && self.cwd_handle.as_deref().is_none_or(|handle| {
+                Handle::from_path(&self.cwd).is_ok_and(|current| &current == handle)
+            })
+    }
+
+    /// The replacement scope lasts for this call only. A later call automatically
+    /// resumes at the original path once the directory has been restored.
+    pub(crate) fn command_scope(self: Arc<Self>, recover: bool) -> Result<Arc<Self>> {
+        let root = if self.command_root_matches() {
+            ensure!(
+                !recover,
+                "project is available again; retry without recover_in_workspace"
+            );
+            return Ok(self);
+        } else {
+            self.renamed_root()
+        };
+        let mut scope = (*self).clone();
+        if let Some(root) = root {
+            ensure!(
+                !recover,
+                "project found at {}; retry without recover_in_workspace",
+                root.display()
+            );
+            if scope.workspace == scope.cwd {
+                scope.workspace = root.clone();
+            }
+            scope.cwd = root;
+        } else {
+            ensure!(
+                self.workspace_handle.is_some() && self.workspace != self.cwd,
+                "project and recovery workspace unavailable; command was not run"
+            );
+            ensure!(
+                recover,
+                "project directory {} missing or replaced; command was not run. Use recover_in_workspace=true to run a recovery command from {} with absolute paths.",
+                self.cwd.display(),
+                self.workspace.display()
+            );
+            scope.cwd.clone_from(&self.workspace);
+            scope.cwd_handle.clone_from(&self.workspace_handle);
+        }
+        ensure!(
+            scope.command_root_matches(),
+            "command directory changed or unavailable; command was not run"
+        );
+        Ok(Arc::new(scope))
     }
 
     /// The folder of the project the work belongs to: `cwd`, or for a worktree the

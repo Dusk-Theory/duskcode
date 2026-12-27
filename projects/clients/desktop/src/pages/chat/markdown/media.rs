@@ -52,18 +52,24 @@ pub fn render(
         let key = SharedString::from(format!("{id}-{index}"));
         column = column.child(match block {
             Block::Text(text) => reading(texts.answer(key, item, &text, growing, cx)),
-            Block::Card { url, text } if text.is_empty() => div()
-                .w_full()
-                .h(px(264.))
-                .rounded(px(crate::ui::radius::L))
-                .overflow_hidden()
-                .bg(surface)
-                .child(
-                    img(SharedUri::from(url))
-                        .size_full()
-                        .object_fit(ObjectFit::Contain),
+            Block::Card { url, text } if text.is_empty() => {
+                crate::pages::chat::messages::picture_menu::copy_menu(
+                    div()
+                        .id(key)
+                        .w_full()
+                        .h(px(264.))
+                        .rounded(px(crate::ui::radius::L))
+                        .overflow_hidden()
+                        .bg(surface)
+                        .child(
+                            img(SharedUri::from(url.clone()))
+                                .size_full()
+                                .object_fit(ObjectFit::Contain),
+                        ),
+                    SharedUri::from(url).into(),
+                    cx,
                 )
-                .into_any_element(),
+            }
             Block::Card { url, text } => div()
                 .flex()
                 .when(room < 360., |d| d.flex_col())
@@ -71,8 +77,9 @@ pub fn render(
                 .pb_4()
                 .border_b_1()
                 .border_color(border)
-                .child(
+                .child(crate::pages::chat::messages::picture_menu::copy_menu(
                     div()
+                        .id(SharedString::from(format!("cover-{id}-{index}")))
                         .w(px(COVER_W))
                         .max_w_full()
                         .h(px(COVER_H))
@@ -81,11 +88,13 @@ pub fn render(
                         .overflow_hidden()
                         .bg(surface)
                         .child(
-                            img(SharedUri::from(url))
+                            img(SharedUri::from(url.clone()))
                                 .size_full()
                                 .object_fit(ObjectFit::Cover),
                         ),
-                )
+                    SharedUri::from(url).into(),
+                    cx,
+                ))
                 .child(
                     div()
                         .when(room >= 360., |d| d.flex_1())

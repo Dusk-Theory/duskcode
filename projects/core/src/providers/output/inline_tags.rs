@@ -7,6 +7,7 @@
 
 use anyhow::{Context, Result, ensure};
 
+use super::text_calls::find_tag;
 use crate::providers::ModelEvent;
 
 const THINK_OPEN: &str = "<think>";
@@ -22,7 +23,9 @@ pub struct TagSplitter {
     /// Bytes at the start of `pending` already searched for a closing tag, so a long
     /// call fed a few bytes at a time is not searched again from its start.
     searched: usize,
-    calls: u32,
+    next_call: u64,
+    inline_seen: bool,
+    native: std::collections::BTreeMap<u32, u32>,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -34,6 +37,41 @@ enum State {
 }
 
 impl TagSplitter {
+    /// Inline tags and native calls can both start at zero. Preserve native
+    /// numbering until a tag appears, then allocate fresh slots for new calls.
+    pub(crate) fn native_event(&mut self, event: &mut ModelEvent) -> Result<()> {
+        match event {
+            ModelEvent::ToolCall { index, .. } => {
+                if let Some(slot) = self.native.get(index) {
+                    *index = *slot;
+                } else {
+                    let slot = if self.inline_seen {
+                        self.allocate()?
+                    } else {
+                        *index
+                    };
+                    self.next_call = self.next_call.max(u64::from(slot) + 1);
+                    self.native.insert(*index, slot);
+                    *index = slot;
+                }
+            }
+            ModelEvent::ToolArguments { index, .. } => {
+                *index = *self
+                    .native
+                    .get(index)
+                    .context("arguments for an unknown tool call")?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn allocate(&mut self) -> Result<u32> {
+        let index = u32::try_from(self.next_call).context("no free tool call index")?;
+        self.next_call += 1;
+        Ok(index)
+    }
+
     pub fn feed(&mut self, text: &str) -> Result<Vec<ModelEvent>> {
         self.pending.push_str(text);
         let mut events = Vec::new();
@@ -57,7 +95,7 @@ impl TagSplitter {
             State::Text => {
                 let next = [(THINK_OPEN, State::Think), (CALL_OPEN, State::ToolCall)]
                     .into_iter()
-                    .filter_map(|(tag, state)| Some((self.pending.find(tag)?, tag, state)))
+                    .filter_map(|(tag, state)| Some((find_tag(&self.pending, tag)?, tag, state)))
                     .min_by_key(|(at, _, _)| *at);
                 match next {
                     Some((at, tag, state)) => {
@@ -74,7 +112,7 @@ impl TagSplitter {
                     }
                 }
             }
-            State::Think => match self.pending.find(THINK_CLOSE) {
+            State::Think => match find_tag(&self.pending, THINK_CLOSE) {
                 Some(at) => {
                     let reasoning = self.take(at, THINK_CLOSE.len());
                     events.extend(self.text_event(reasoning));
@@ -113,7 +151,7 @@ impl TagSplitter {
         let from = self
             .pending
             .floor_char_boundary(self.searched.saturating_sub(CALL_CLOSE.len() - 1));
-        self.pending[from..].find(CALL_CLOSE).map(|at| from + at)
+        find_tag(&self.pending[from..], CALL_CLOSE).map(|at| from + at)
     }
 
     /// Removes and returns the first `len` bytes, then drops `skip` more (a tag).
@@ -130,7 +168,10 @@ impl TagSplitter {
         let held = tags
             .iter()
             .flat_map(|tag| (1..tag.len()).map(move |n| &tag[..n]))
-            .filter(|prefix| self.pending.ends_with(prefix))
+            .filter(|prefix| {
+                self.pending.as_bytes()[self.pending.len().saturating_sub(prefix.len())..]
+                    .eq_ignore_ascii_case(prefix.as_bytes())
+            })
             .map(str::len)
             .max()
             .unwrap_or(0);
@@ -151,8 +192,8 @@ impl TagSplitter {
     fn call_events(&mut self, body: &str) -> Result<[ModelEvent; 2]> {
         let (name, arguments) =
             super::text_calls::json(body.trim()).context("invalid inline tool call JSON")?;
-        let index = self.calls;
-        self.calls += 1;
+        self.inline_seen = true;
+        let index = self.allocate()?;
         Ok([
             ModelEvent::ToolCall {
                 index,
@@ -196,6 +237,49 @@ mod tests {
             }
         }
         merged
+    }
+
+    #[test]
+    fn inline_and_native_calls_share_no_argument_slots() {
+        let mut tags = TagSplitter::default();
+        let mut first = ModelEvent::ToolCall {
+            index: 0,
+            id: "a".into(),
+            name: "first".into(),
+        };
+        tags.native_event(&mut first).unwrap();
+        let inline = tags
+            .feed(r#"<tool_call>{"name":"middle","arguments":{}}</tool_call>"#)
+            .unwrap();
+        assert!(matches!(inline[0], ModelEvent::ToolCall { index: 1, .. }));
+        let mut last = ModelEvent::ToolCall {
+            index: 1,
+            id: "b".into(),
+            name: "last".into(),
+        };
+        tags.native_event(&mut last).unwrap();
+        assert!(matches!(last, ModelEvent::ToolCall { index: 2, .. }));
+        for (index, expected) in [(1, 2), (0, 0)] {
+            let mut args = ModelEvent::ToolArguments {
+                index,
+                fragment: "{}".into(),
+            };
+            tags.native_event(&mut args).unwrap();
+            assert!(matches!(args, ModelEvent::ToolArguments { index, .. } if index == expected));
+        }
+    }
+
+    #[test]
+    fn mixed_case_tags_can_split_anywhere() {
+        let input = r#"До<ToOl_CaLl>{"NAME":"Echo","ARGUMENTS":{"text":"MiXeD"}}</TOOL_CALL>После"#;
+        let expected = split(&[input]).unwrap();
+        assert!(matches!(&expected[1],ModelEvent::ToolCall{name,..} if name=="Echo"));
+        assert!(
+            matches!(&expected[2],ModelEvent::ToolArguments{fragment,..} if fragment.contains("MiXeD"))
+        );
+        for (i, _) in input.char_indices() {
+            assert_eq!(split(&[&input[..i], &input[i..]]).unwrap(), expected);
+        }
     }
 
     proptest! {

@@ -82,10 +82,15 @@ pub fn render(
             .whitespace_normal()
             .child(text.clone())
             .into_any_element(),
-        ViewerContent::Image => img(path.to_path_buf())
-            .max_w_full()
-            .object_fit(ObjectFit::Contain)
-            .into_any_element(),
+        ViewerContent::Image => crate::pages::chat::messages::picture_menu::copy_menu(
+            div().id("viewer-image").child(
+                img(path.to_path_buf())
+                    .max_w_full()
+                    .object_fit(ObjectFit::Contain),
+            ),
+            path.to_path_buf().into(),
+            cx,
+        ),
         ViewerContent::External => {
             widgets::muted(crate::i18n::UI_THIS_KIND_OF_FILE_OPENS_IN_ITS.get(), cx)
                 .into_any_element()

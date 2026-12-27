@@ -369,11 +369,13 @@ impl Workspace {
             return;
         }
         let id = thread_id.to_owned();
+        let navigation = self.history.begin_open();
         let asked = id.clone();
         self.core.call(
             cx,
             move |client| async move { client.threads().messages(&asked).await },
             move |ws, result, cx| match result {
+                _ if ws.history.navigation() != navigation => (),
                 Ok(history) => {
                     ws.chats
                         .insert(id.clone(), Transcript::from_history(&history));

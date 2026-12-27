@@ -87,6 +87,8 @@ impl RunCommand {
         name: &str,
         command: &str,
         timeout: u64,
+        dir: &Path,
+        env: CommandEnv,
         context: &ToolContext,
     ) -> Result<String> {
         let owner = self
@@ -94,7 +96,7 @@ impl RunCommand {
             .as_ref()
             .context("background jobs require a running thread")?;
         if let Some(closed) = crate::modes::team::closed_checkouts(context).await
-            && let Some(why) = closed.refusal(command, &self.start_dir(&context.scope))
+            && let Some(why) = closed.refusal(command, dir)
         {
             bail!("{why}");
         }
@@ -105,9 +107,9 @@ impl RunCommand {
                 name,
                 command,
                 Launch {
-                    cwd: &self.start_dir(&context.scope),
+                    cwd: dir,
                     confinement: confinement(context).await.as_ref(),
-                    env: &CommandEnv::default().secrets(project_env(context).await?),
+                    env: &env,
                 },
                 timeout,
                 context
@@ -121,16 +123,19 @@ impl RunCommand {
 
     async fn run_here(
         &self,
-        command: &str,
-        description: Option<&str>,
+        arguments: &RunCommandArguments,
         timeout: u64,
+        dir: &Path,
+        env: CommandEnv,
         context: &ToolContext,
     ) -> Result<crate::tools::ToolResult> {
+        let command = arguments.command.as_str();
+        let description = arguments.description.as_deref();
         let scope = &*context.scope;
         let closed = crate::modes::team::closed_checkouts(context).await;
         if let Some(why) = closed
             .as_ref()
-            .and_then(|closed| closed.refusal(command, &self.start_dir(scope)))
+            .and_then(|closed| closed.refusal(command, dir))
         {
             bail!("{why}");
         }
@@ -170,10 +175,8 @@ impl RunCommand {
         let watch = super::file_changes::watch(context).await;
         let ran = run(
             &script,
-            &self.start_dir(scope),
-            &CommandEnv::default()
-                .var("DUSK_CWD_FILE", &marker)
-                .secrets(project_env(context).await?),
+            dir,
+            &env.var("DUSK_CWD_FILE", &marker),
             confinement.as_ref(),
             timeout,
             handed.as_ref().map(|handed| handed.request()),
@@ -260,6 +263,9 @@ struct RunCommandArguments {
     /// false.
     #[serde(default)]
     background: bool,
+    /// Only when the project is missing: start a recovery command in the thread workspace.
+    #[serde(default)]
+    recover_in_workspace: bool,
 }
 
 /// The arguments and the timeout, checked. A background command's name comes back
@@ -342,28 +348,49 @@ impl Tool for RunCommand {
     fn call_result<'a>(
         &'a self,
         arguments: Value,
-        context: ToolContext,
+        mut context: ToolContext,
     ) -> BoxFuture<'a, crate::tools::ToolResult> {
         Box::pin(async move {
             let (arguments, timeout) = parse(arguments)?;
-            context
-                .approve_command(&arguments.command, &self.start_dir(&context.scope))
-                .await?;
+            let original = context.scope.clone();
+            let scope = original.clone();
+            context.scope = tokio::task::spawn_blocking(move || {
+                scope.command_scope(arguments.recover_in_workspace)
+            })
+            .await??;
+            let dir = if arguments.recover_in_workspace {
+                context.scope.workspace().to_owned()
+            } else {
+                self.start_dir(&context.scope)
+            };
+            context.approve_command(&arguments.command, &dir).await?;
+            // A new pathname may have settings belonging to a different project.
+            let mut env = CommandEnv::default();
+            if !arguments.recover_in_workspace {
+                env = env.secrets(project_env(&context, &original).await?);
+            }
             platform::login_path::load().await;
-            if arguments.background {
+            ensure!(
+                context.scope.command_root_matches(),
+                "command directory changed; retry the command"
+            );
+            let mut result = if arguments.background {
                 let name = arguments.name.as_deref().unwrap_or_default();
                 let started = self
-                    .start_job(name, &arguments.command, timeout, &context)
+                    .start_job(name, &arguments.command, timeout, &dir, env, &context)
                     .await?;
-                return Ok(crate::tools::ToolResult::text(started));
+                crate::tools::ToolResult::text(started)
+            } else {
+                self.run_here(&arguments, timeout, &dir, env, &context)
+                    .await?
+            };
+            if original.cwd() != context.scope.cwd() {
+                result.content.push_str(&format!(
+                    "\n[original project path unavailable; command started in {}]",
+                    printable(&dir.to_string_lossy())
+                ));
             }
-            self.run_here(
-                &arguments.command,
-                arguments.description.as_deref(),
-                timeout,
-                &context,
-            )
-            .await
+            Ok(result)
         })
     }
 }
@@ -470,7 +497,7 @@ pub async fn run_check_under(
     let ran = run(
         command,
         scope.cwd(),
-        &CommandEnv::default().secrets(project_env(context).await?),
+        &CommandEnv::default().secrets(project_env(context, &context.scope).await?),
         confinement.as_ref(),
         timeout_seconds,
         None,
@@ -484,11 +511,11 @@ pub async fn run_check_under(
 
 /// The variables the user set for the project the command runs in. The project is the
 /// scope's folder, not the folder a `cd` moved the shell to.
-async fn project_env(context: &ToolContext) -> Result<Vec<(String, String)>> {
+async fn project_env(context: &ToolContext, scope: &ToolScope) -> Result<Vec<(String, String)>> {
     let Some(state) = &context.state else {
         return Ok(Vec::new());
     };
-    let Some(dir) = context.scope.project_dir().to_str() else {
+    let Some(dir) = scope.project_dir().to_str() else {
         return Ok(Vec::new());
     };
     state.project_env_for_dir(dir).await
@@ -633,6 +660,58 @@ mod tests {
         RunCommand::default()
             .call(arguments, tool_context(scope))
             .await
+    }
+
+    #[tokio::test]
+    async fn shell_can_undo_its_own_project_rename() {
+        let scope = scope("shell-rename");
+        let tool = RunCommand::default();
+        let run = |command: &str| tool.call(json!({"command": command}), tool_context(&scope));
+        run("cd .. && mv cwd renamed").await.unwrap();
+        assert!(!scope.cwd().exists());
+        run("cd .. && mv renamed cwd").await.unwrap();
+        run("echo restored > proof").await.unwrap();
+        assert!(scope.cwd().join("proof").exists());
+    }
+
+    #[tokio::test]
+    async fn renamed_project_wins_over_a_replacement_at_the_old_path() {
+        let scope = scope("renamed-project");
+        let moved = scope.cwd().with_file_name("new name");
+        fs::rename(scope.cwd(), &moved).unwrap();
+        fs::create_dir(scope.cwd()).unwrap();
+        let result = run_tool(&scope, json!({"command":"echo ok > proof"}))
+            .await
+            .unwrap();
+        assert!(result.contains("new name"));
+        assert!(moved.join("proof").exists());
+        assert!(!scope.cwd().join("proof").exists());
+        fs::remove_dir(scope.cwd()).unwrap();
+        fs::rename(&moved, scope.cwd()).unwrap();
+        assert!(
+            run_tool(&scope, json!({"command":"cat proof"}))
+                .await
+                .unwrap()
+                .contains("ok")
+        );
+    }
+
+    #[tokio::test]
+    async fn missing_root_requires_explicit_workspace_recovery() {
+        let scope = scope("missing-project");
+        fs::rename(scope.cwd(), scope.workspace().join("moved")).unwrap();
+        let err = run_tool(&scope, json!({"command":"echo bad > proof"}))
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("recover_in_workspace"));
+        assert!(!scope.workspace().join("proof").exists());
+        run_tool(
+            &scope,
+            json!({"command":"echo ok > proof", "recover_in_workspace":true}),
+        )
+        .await
+        .unwrap();
+        assert!(scope.workspace().join("proof").exists());
     }
 
     /// A `cd` carries to the next call inside the project; one out of it does not.

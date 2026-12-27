@@ -10,7 +10,7 @@ mod shown;
 mod suggested;
 
 pub use lines::thread_lines;
-use lines::{Placed, append_entry, ends_turn, is_meta};
+use lines::{Placed, append_entry, ends_turn, separator_before};
 
 use super::theme::{
     ACCENT, DUSK, HAIRLINE, RAISED, SELECTED, SPINNER, SUN_GLYPH, TEXT_MUTED, TEXT_SOFT, bold, dim,
@@ -53,7 +53,7 @@ fn signature(transcript: &crate::app::Transcript, index: usize, browsed: Option<
     }
     transcript.is_folded_away(index).hash(&mut hash);
     (browsed == Some(index)).hash(&mut hash);
-    (index > 0 && is_meta(&entries[index - 1]) && is_meta(&entries[index])).hash(&mut hash);
+    separator_before(entries, index).hash(&mut hash);
     ends_turn(entries, index).hash(&mut hash);
     // A running card's clock moves once a second.
     if let Entry::Run { card, .. } = &entries[index]
@@ -227,10 +227,18 @@ impl TranscriptView<'_> {
             if !self.app.transcript.is_foldable(index) {
                 continue;
             }
-            // A folded entry opens from its header; a message with a paste, from any row.
-            let end = match self.app.transcript.entries[index] {
-                Entry::User { .. } => starts.get(index + 1).copied().unwrap_or(total),
-                _ => start + 1,
+            // Every visible row of an open entry folds it, even with its header
+            // above the viewport. Keep the separator before the next entry inert.
+            let entry = &self.app.transcript.entries[index];
+            let end = if self.app.transcript.is_open(index) || matches!(entry, Entry::User { .. }) {
+                starts.get(index + 1).map_or(total, |&next| {
+                    next.saturating_sub(usize::from(separator_before(
+                        &self.app.transcript.entries,
+                        index + 1,
+                    )))
+                })
+            } else {
+                start + 1
             };
             for line in start.max(top)..end.min(top + height) {
                 self.app.transcript_hits.push(TranscriptHit {

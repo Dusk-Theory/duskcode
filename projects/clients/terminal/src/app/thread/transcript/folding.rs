@@ -41,6 +41,10 @@ impl Transcript {
         }
     }
 
+    pub fn is_open(&self, index: usize) -> bool {
+        self.entries.get(index).and_then(open_of) == Some(true)
+    }
+
     pub fn toggle(&mut self, index: usize) {
         let Some(key) = self.keys.get(index) else {
             return;

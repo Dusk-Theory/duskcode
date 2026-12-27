@@ -67,3 +67,30 @@ async fn a_call_to_an_unknown_tool_gets_a_note_a_bounded_number_of_times() {
     // Two notes, then the turn ends instead of asking again.
     assert_eq!(provider.efforts.lock().unwrap().len(), 3);
 }
+
+#[tokio::test]
+async fn uppercase_native_call_is_recorded_with_the_offered_name() {
+    let state = thread_state("caps_native").await;
+    let config = live_config("caps_native_config");
+    let provider = provider(vec![
+        vec![
+            Step::Tool("ECHO".into(), json!({"text":"CaseSensitive"})),
+            Step::Done,
+        ],
+        vec![Step::Text("done"), Step::Done],
+    ]);
+    let (runner, input, mut output) = runner(&state, &provider, &config, model(None));
+    input.send("echo").await.unwrap();
+    drop(input);
+    runner.run().await;
+    assert_eq!(
+        next_turn_finished(&mut output).await.status,
+        TurnStatus::Completed
+    );
+    let messages = state.list_messages("thread").await.unwrap();
+    assert_eq!(messages[2].tool_calls[0].name, "echo");
+    assert_eq!(
+        messages[2].tool_calls[0].arguments,
+        json!({"text":"CaseSensitive"})
+    );
+}

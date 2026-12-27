@@ -2264,7 +2264,7 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 
 [[package]]
 name = "dusk_browser"
-version = "0.82.1-beta.1"
+version = "0.82.2-beta.1"
 dependencies = [
  "console_error_panic_hook",
  "dusk_client_ui",
@@ -2282,7 +2282,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_client_ui"
-version = "0.82.1-beta.1"
+version = "0.82.2-beta.1"
 dependencies = [
  "dusk_protocol",
  "proptest",
@@ -2291,7 +2291,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_core"
-version = "0.82.1-beta.1"
+version = "0.82.2-beta.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2328,6 +2328,7 @@ dependencies = [
  "regex",
  "reqwest",
  "rmcp",
+ "same-file",
  "schemars",
  "semver",
  "serde",
@@ -2347,7 +2348,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_desktop"
-version = "0.82.1-beta.1"
+version = "0.82.2-beta.1"
 dependencies = [
  "alacritty_terminal",
  "anyhow",
@@ -2355,6 +2356,7 @@ dependencies = [
  "base64 0.23.1",
  "block2 0.6.2",
  "chrono",
+ "dirs 6.0.0",
  "dusk_client_ui",
  "dusk_core",
  "dusk_protocol",
@@ -2386,7 +2388,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_evals"
-version = "0.82.1-beta.1"
+version = "0.82.2-beta.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -2402,7 +2404,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_protocol"
-version = "0.82.1-beta.1"
+version = "0.82.2-beta.1"
 dependencies = [
  "anyhow",
  "getrandom 0.4.4",
@@ -2417,7 +2419,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_server"
-version = "0.82.1-beta.1"
+version = "0.82.2-beta.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -2442,7 +2444,7 @@ dependencies = [
 
 [[package]]
 name = "dusk_terminal"
-version = "0.82.1-beta.1"
+version = "0.82.2-beta.1"
 dependencies = [
  "anyhow",
  "chrono",

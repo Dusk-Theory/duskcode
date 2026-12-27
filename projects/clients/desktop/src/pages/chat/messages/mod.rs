@@ -15,6 +15,7 @@ mod command;
 pub(crate) mod error_row;
 mod feedback;
 mod pictures;
+pub(crate) use pictures::menu as picture_menu;
 mod row;
 mod run_card;
 mod steps;

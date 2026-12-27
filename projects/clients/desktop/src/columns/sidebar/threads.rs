@@ -251,6 +251,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.select_project(project_id, cx);
+        self.history.moved();
         self.drafts.new_chat();
         self.shown = None;
         self.team_page.picked = None;
@@ -266,6 +267,9 @@ impl Workspace {
         self.plan.editing = false;
         self.touched.clear();
         self.refresh_inspector(cx);
+        // Enter may arrive before the first draw of the new chat.
+        self.record_place();
+        crate::pages::chat::composer::show_draft(self, window, cx);
         self.composer
             .update(cx, |composer, cx| composer.focus(window, cx));
         cx.notify();
@@ -358,11 +362,13 @@ impl Workspace {
             .clone()
             .map_or_else(|| self.home.clone(), PathBuf::from);
         let id = thread_id.to_owned();
+        let navigation = self.history.begin_open();
         let asked = id.clone();
         self.core.call(
             cx,
             move |client| async move { client.threads().messages(&asked).await },
             move |ws, result, cx| match result {
+                _ if ws.history.navigation() != navigation => (),
                 Ok(history) => {
                     // The chat is in place before the thread is resumed, so every
                     // event from then on lands in it: the answer that opens the
@@ -393,7 +399,9 @@ impl Workspace {
                                     chat.skills_loaded(skills);
                                 }
                                 ws.load_file_changes(&thread_id, cx);
-                                ws.show(thread_id, cx);
+                                if ws.history.navigation() == navigation {
+                                    ws.show(thread_id, cx);
+                                }
                             }
                             Err(error) => {
                                 ws.chats.remove(&id);
@@ -419,6 +427,7 @@ impl Workspace {
             .find(|thread| thread.id == thread_id)
             .and_then(|thread| thread.project.clone())
             .map_or_else(|| self.home.clone(), PathBuf::from);
+        let navigation = self.history.begin_open();
         let (from, message_id) = (thread_id.to_owned(), message_id.to_owned());
         self.core.call(
             cx,
@@ -428,12 +437,14 @@ impl Workspace {
                 let history = threads.messages(&thread_id).await?;
                 anyhow::Ok((thread_id, history))
             },
-            |ws, result, cx| match result {
+            move |ws, result, cx| match result {
                 Ok((thread_id, history)) => {
                     ws.chats
                         .insert(thread_id.clone(), Transcript::from_history(&history));
                     ws.reload_threads(cx);
-                    ws.show(thread_id, cx);
+                    if ws.history.navigation() == navigation {
+                        ws.show(thread_id, cx);
+                    }
                 }
                 Err(error) => ws.fail(error, cx),
             },

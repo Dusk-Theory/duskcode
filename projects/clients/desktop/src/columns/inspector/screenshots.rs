@@ -50,15 +50,18 @@ pub fn render(ws: &Workspace, cx: &mut Context<Workspace>) -> Div {
         list = list.child(
             widgets::row(("screenshot", index), false, cx)
                 .h(px(36.))
-                .child(
+                .child(crate::pages::chat::messages::picture_menu::copy_menu(
                     div()
+                        .id(("shot-image", index))
                         .size(px(24.))
                         .flex_none()
                         .rounded_sm()
                         .overflow_hidden()
                         .bg(surface)
-                        .child(img(path).size_full().object_fit(ObjectFit::Cover)),
-                )
+                        .child(img(path.clone()).size_full().object_fit(ObjectFit::Cover)),
+                    path.into(),
+                    cx,
+                ))
                 .child(div().flex_1().min_w_0().truncate().small().child(name))
                 .on_press(
                     "inspector.open_screenshot",

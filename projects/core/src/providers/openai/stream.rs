@@ -64,6 +64,8 @@ pub fn stream(response: Response, effort: Option<Effort>, model: String) -> Comp
 #[derive(Default)]
 pub struct CompletionParser {
     decoder: SseDecoder,
+    // Compatible servers may repeat a name without repeating the call ID.
+    call_ids: std::collections::HashMap<u32, String>,
     /// The level the request carried, to tell a refusal of it from another error.
     effort: Option<Effort>,
     /// Where the answer comes from, for the log of a chunk that does not parse.
@@ -196,7 +198,7 @@ impl CompletionParser {
         let mut events = Vec::new();
         for choice in chunk.choices.into_iter().filter(|choice| choice.index == 0) {
             if let Some(delta) = choice.delta {
-                events.extend(delta_events(delta));
+                events.extend(delta_events(delta, &mut self.call_ids));
             }
             if let Some(reason) = choice.finish_reason {
                 events.push(ModelEvent::Finished(finish_reason(&reason)?));
@@ -249,7 +251,7 @@ where
     Ok(Option::<Vec<T>>::deserialize(deserializer)?.unwrap_or_default())
 }
 
-fn delta_events(delta: Delta) -> Vec<ModelEvent> {
+fn delta_events(delta: Delta, ids: &mut std::collections::HashMap<u32, String>) -> Vec<ModelEvent> {
     let mut events = Vec::new();
     let non_empty = |text: Option<String>| text.filter(|text| !text.is_empty());
     events.extend(non_empty(delta.reasoning_content).map(ModelEvent::Reasoning));
@@ -259,8 +261,14 @@ fn delta_events(delta: Delta) -> Vec<ModelEvent> {
             Some(function) => (function.name, function.arguments),
             None => (None, None),
         };
-        if let Some(name) = name {
-            let id = call.id.unwrap_or_else(|| format!("call_{}", call.index));
+        if let Some(id) = non_empty(call.id) {
+            ids.insert(call.index, id);
+        }
+        if let Some(name) = non_empty(name) {
+            let id = ids
+                .get(&call.index)
+                .cloned()
+                .unwrap_or_else(|| format!("call_{}", call.index));
             events.push(ModelEvent::ToolCall {
                 index: call.index,
                 id,
@@ -417,6 +425,24 @@ mod tests {
                 ModelEvent::Finished(FinishReason::ToolCalls),
             ]
         );
+    }
+
+    #[test]
+    fn repeated_names_in_streamed_arguments_do_not_restart_the_call() {
+        let body = [
+            chunk(r#"{"content":"Hi"}"#),
+            chunk(r#"{"tool_calls":[{"index":3,"id":"a","function":{"name":"weather","arguments":"{"}}]}"#),
+            chunk(r#"{"tool_calls":[{"index":3,"function":{"name":"weather","arguments":"}"}}]}"#),
+            finish("tool_calls"),
+        ].concat();
+        let mut output = crate::providers::ModelOutput::default();
+        for mut event in CompletionParser::default().feed(body.as_bytes()).unwrap() {
+            output.apply_live(&mut event).unwrap();
+        }
+        let calls = output.finish().unwrap();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].id, "a");
+        assert_eq!(calls[0].arguments, serde_json::json!({}));
     }
 
     #[test]
